@@ -1464,6 +1464,116 @@ def make_shared_animations() -> dict[str, Any]:
                 "animation_length": 0.4,
                 "bones": {"root": {"rotation": {"0.0": [14, 0, 0], "0.4": [68, 25, 0]}, "position": {"0.0": [0, 0, 0], "0.4": [0, 0.8, 0]}}},
             },
+            # === AUTHENTIC ANIME SPECIAL MOVE 3D ANIMATIONS ===
+            "animation.beyblade.skill_rush": {
+                "loop": True,
+                "animation_length": 0.25,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [18, 0, 0], "0.12": [14, -360, 10], "0.25": [18, -720, 0]},
+                        "position": {"0.0": [0, 0.2, 0], "0.12": [0, 0.6, 0], "0.25": [0, 0.2, 0]},
+                    },
+                    "top_layer": {"rotation": {"0.0": [0, 0, 0], "0.12": [0, -25, 0], "0.25": [0, 0, 0]}},
+                },
+            },
+            "animation.beyblade.skill_flash": {
+                "loop": True,
+                "animation_length": 0.3,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [6, 0, 26], "0.15": [4, -540, 18], "0.3": [2, -1080, 0]},
+                        "position": {"0.0": [0, 0.4, 0], "0.15": [0, 0.8, 0], "0.3": [0, 0.2, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0.4, 0], "0.3": [0, 0.2, 0]}},
+                },
+            },
+            "animation.beyblade.skill_saber": {
+                "loop": True,
+                "animation_length": 0.3,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.08": [-6, -240, 6], "0.18": [8, -600, -4], "0.3": [0, -900, 0]},
+                        "position": {"0.0": [0, 0, 0], "0.08": [0, 0.5, 0], "0.3": [0, 0.1, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0, 0], "0.15": [0, 0.6, 0], "0.3": [0, 0.2, 0]}},
+                },
+            },
+            "animation.beyblade.skill_dragon_upper": {
+                "loop": True,
+                "animation_length": 0.35,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [16, 0, -12], "0.18": [-22, 450, 10], "0.35": [-14, 900, 0]},
+                        "position": {"0.0": [0, -0.2, 0], "0.18": [0, 2.2, 0], "0.35": [0, 0.4, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0, 0], "0.18": [0, 0.7, 0], "0.35": [0, 0.2, 0]}},
+                },
+            },
+            "animation.beyblade.skill_scythe": {
+                "loop": True,
+                "animation_length": 0.28,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [8, 0, -24], "0.14": [-6, -450, -22], "0.28": [8, -900, -24]},
+                        "position": {"0.0": [0, 0.1, 0], "0.14": [0, 0.4, 0], "0.28": [0, 0.1, 0]},
+                    },
+                },
+            },
+            "animation.beyblade.skill_quake": {
+                "loop": True,
+                "animation_length": 0.35,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [24, 0, 18], "0.16": [-24, -360, -18], "0.35": [24, -720, 18]},
+                        "position": {"0.0": [0, 0, 0], "0.16": [0, 3.6, 0], "0.35": [0, 0, 0]},
+                    },
+                },
+            },
+            "animation.beyblade.skill_spring": {
+                "loop": True,
+                "animation_length": 0.35,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.12": [-10, -180, 0], "0.24": [14, -600, 0], "0.35": [0, -900, 0]},
+                        "position": {"0.0": [0, 0, 0], "0.12": [0, -0.5, 0], "0.24": [0, 1.0, 0], "0.35": [0, 0.1, 0]},
+                    },
+                    "top_layer": {
+                        "rotation": {"0.0": [0, 0, 0], "0.12": [0, 48, 0], "0.24": [0, -110, 0], "0.35": [0, 0, 0]},
+                    },
+                },
+            },
+            "animation.beyblade.skill_reboot": {
+                "loop": True,
+                "animation_length": 0.4,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.14": [0, -240, 0], "0.4": [4, -1320, 0]},
+                        "position": {"0.0": [0, 0, 0], "0.14": [0, -0.6, 0], "0.26": [0, 1.4, 0], "0.4": [0, 0.3, 0]},
+                    },
+                    "performance_tip": {"position": {"0.0": [0, 0, 0], "0.14": [0, 0.75, 0], "0.4": [0, 0.55, 0]}},
+                    "top_layer": {"position": {"0.0": [0, 0, 0], "0.26": [0, 0.7, 0], "0.4": [0, 0.4, 0]}},
+                },
+            },
+            "animation.beyblade.skill_defend": {
+                "loop": True,
+                "animation_length": 0.25,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.25": [0, -540, 0]},
+                        "position": {"0.0": [0, -0.35, 0], "0.25": [0, -0.35, 0]},
+                    },
+                },
+            },
+            "animation.beyblade.skill_evade": {
+                "loop": True,
+                "animation_length": 0.25,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 28], "0.25": [0, -720, 28]},
+                        "position": {"0.0": [0, 0.5, 0], "0.25": [0, 0.5, 0]},
+                    },
+                },
+            },
         },
     }
 

@@ -332,11 +332,15 @@ public final class BladerBattleController {
 
     private static String skillStyleTag(BeybladeCatalog.SkillStyle style) {
         return switch (style) {
-            case RUSH -> "Rush";
-            case BREAKER -> "Breaker";
-            case UPPER -> "Upper";
-            case HOP_SLAM -> "Quake";
-            case REBOOT_SURGE -> "Surge+";
+            case RUSH_LAUNCH -> "Zig-Zag";
+            case FLASH_WHIP -> "Rim Whip";
+            case SABER_CHARGE -> "Saber";
+            case DRAGON_SPIRAL -> "Vortex";
+            case SCYTHE_REAP -> "Crescent";
+            case QUAKE_HOP -> "Quake";
+            case SPRING_BOUND -> "Spring";
+            case REBOOT_SURGE -> "Awaken+";
+            case METEOR_ORBIT -> "Meteor";
             case SPIN_STEAL -> "Steal";
             case FORTRESS -> "Guard";
         };

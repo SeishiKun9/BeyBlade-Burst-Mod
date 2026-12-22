@@ -84,6 +84,16 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private static final RawAnimation ANIM_RECOIL = RawAnimation.begin().then("animation.beyblade.hit_recoil", Animation.LoopType.PLAY_ONCE);
     private static final RawAnimation ANIM_BURST = RawAnimation.begin().then("animation.beyblade.burst_split", Animation.LoopType.HOLD_ON_LAST_FRAME);
     private static final RawAnimation ANIM_STOP = RawAnimation.begin().then("animation.beyblade.stop", Animation.LoopType.HOLD_ON_LAST_FRAME);
+    private static final RawAnimation ANIM_SKILL_RUSH = RawAnimation.begin().then("animation.beyblade.skill_rush", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_FLASH = RawAnimation.begin().then("animation.beyblade.skill_flash", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_SABER = RawAnimation.begin().then("animation.beyblade.skill_saber", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DRAGON = RawAnimation.begin().then("animation.beyblade.skill_dragon_upper", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_SCYTHE = RawAnimation.begin().then("animation.beyblade.skill_scythe", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_QUAKE = RawAnimation.begin().then("animation.beyblade.skill_quake", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_SPRING = RawAnimation.begin().then("animation.beyblade.skill_spring", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_REBOOT = RawAnimation.begin().then("animation.beyblade.skill_reboot", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DEFEND = RawAnimation.begin().then("animation.beyblade.skill_defend", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_EVADE = RawAnimation.begin().then("animation.beyblade.skill_evade", Animation.LoopType.LOOP);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -97,6 +107,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private int recoilTicks = 0;
     private int knockbackTicks = 0;
     private int commandTicks = 0;
+    private int skillElapsedTicks = 0;
+    private double skillDirX = 1.0;
+    private double skillDirZ = 0.0;
     private int evadeDodgeTicks = 0;
     private BeybladeCatalog.BeybladeSkill activeSkill = null;
     private int burstClicks = 0;
@@ -134,6 +147,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.launchTicks = 7;
         this.knockbackTicks = 0;
         this.commandTicks = 0;
+        this.skillElapsedTicks = 0;
         this.evadeDodgeTicks = 0;
         this.activeSkill = null;
         this.burstClicks = 0;
@@ -303,6 +317,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.entityData.set(DATA_CMD_MAX_COOLDOWN, cd);
             this.entityData.set(DATA_STAMINA, Math.min(this.maxStamina, Math.max(1.0f, curSta - cost + gain)));
             this.commandTicks = active;
+            this.skillElapsedTicks = 0;
             this.knockbackTicks = 0;
 
             BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
@@ -313,9 +328,20 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             } else {
                 dashDir = new Vec3(-rx * 0.72 + tx * 0.69, 0.0, -rz * 0.72 + tz * 0.69).normalize();
             }
+            this.skillDirX = dashDir.x;
+            this.skillDirZ = dashDir.z;
 
-            double yBoost = (skill != null && skill.style() == BeybladeCatalog.SkillStyle.HOP_SLAM) ? 0.20 : 0.0;
-            this.setDeltaMovement(dashDir.scale(speed).add(0.0, yBoost, 0.0));
+            // Initial kickoff impulse tailored to the move's anime opening phase
+            BeybladeCatalog.SkillStyle style = skill != null ? skill.style() : BeybladeCatalog.SkillStyle.RUSH_LAUNCH;
+            switch (style) {
+                case FLASH_WHIP -> this.setDeltaMovement(new Vec3(rx * 0.24 + tx * (speed * 0.85), 0.0, rz * 0.24 + tz * (speed * 0.85)));
+                case SABER_CHARGE -> this.setDeltaMovement(Vec3.ZERO); // Brief sword-alignment lock before thrust!
+                case QUAKE_HOP -> this.setDeltaMovement(dashDir.scale(speed * 0.85).add(0.0, 0.26, 0.0));
+                case REBOOT_SURGE -> this.setDeltaMovement(new Vec3(-rx * 0.20, 0.0, -rz * 0.20)); // Center retraction drop
+                case SCYTHE_REAP -> this.setDeltaMovement(new Vec3(tx * (speed * 0.95) + rx * 0.14, 0.0, tz * (speed * 0.95) + rz * 0.14));
+                case DRAGON_SPIRAL -> this.setDeltaMovement(new Vec3(tx * (speed * 0.90) - rx * 0.10, 0.0, tz * (speed * 0.90) - rz * 0.10));
+                default -> this.setDeltaMovement(dashDir.scale(speed));
+            }
 
             if (skill != null) {
                 announceNearby(Component.literal(
@@ -328,8 +354,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.16, 0.08, 0.16, 0.14);
                 float pitch = skillIndex == 2 ? 1.85f : (skillIndex == 1 ? 1.60f : 1.40f);
                 sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.95f, pitch);
-                if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.REBOOT_SURGE) {
-                    sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.75f, 1.55f);
+                if (style == BeybladeCatalog.SkillStyle.REBOOT_SURGE) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.85f, 1.75f);
+                } else if (style == BeybladeCatalog.SkillStyle.SABER_CHARGE) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.65f, 1.9f);
                 } else if (skillIndex == 2) {
                     sl.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.75f, 1.45f);
                 }
@@ -530,11 +558,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
         int activeCmd = this.entityData.get(DATA_ACTIVE_CMD);
         if (commandTicks > 0) {
+            skillElapsedTicks++;
             commandTicks--;
             if (commandTicks == 0) {
                 this.entityData.set(DATA_ACTIVE_CMD, 0);
                 this.entityData.set(DATA_ACTIVE_SKILL, -1);
                 this.activeSkill = null;
+                this.skillElapsedTicks = 0;
                 activeCmd = 0;
             }
         }
@@ -577,55 +607,49 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             double vTan = vel.x * tx + vel.z * tz;
 
             if (knockbackTicks == 0) {
-                // Desired orbital speed & Attack-type flower-pattern target radius based on current RPM
-                double maxOrbit = (0.145 + spec.agility() * 0.011) * Math.max(0.75, Math.min(1.30, launchGradeScale));
-                double targetTan = maxOrbit * (0.18 + 0.82 * Math.sqrt(spinRatio));
+                if (activeCmd == BeybladeCommandPayload.CMD_ATTACK && this.activeSkill != null) {
+                    // Execute authentic multi-phase anime attack trajectory!
+                    vel = applyAnimeSkillTrajectory(this.activeSkill, stadiumPos, vel, cx, cz, dx, dz, dist, rx, rz, tx, tz, spinSign);
+                } else {
+                    // Desired orbital speed & Attack-type flower-pattern target radius based on current RPM
+                    double maxOrbit = (0.145 + spec.agility() * 0.011) * Math.max(0.75, Math.min(1.30, launchGradeScale));
+                    double targetTan = maxOrbit * (0.18 + 0.82 * Math.sqrt(spinRatio));
 
-                double baseRadius = BeystadiumBlock.INNER_DISH_RADIUS * (0.10 + 0.62 * spinRatio);
-                double flowerWave = spinRatio > 0.28
-                        ? Math.sin(this.spinTicks * (0.11 + spec.agility() * 0.008)) * (0.55 * spinRatio)
-                        : 0.0;
-                double targetRadius = Math.max(0.12, Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.35, baseRadius + flowerWave));
+                    double baseRadius = BeystadiumBlock.INNER_DISH_RADIUS * (0.10 + 0.62 * spinRatio);
+                    double flowerWave = spinRatio > 0.28
+                            ? Math.sin(this.spinTicks * (0.11 + spec.agility() * 0.008)) * (0.55 * spinRatio)
+                            : 0.0;
+                    double targetRadius = Math.max(0.12, Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.35, baseRadius + flowerWave));
 
-                if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
-                    // Anchor tightly near center pit while guarding
-                    targetRadius = 0.45;
-                    targetTan *= 0.55;
-                } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
-                    // High-speed evasive orbit along mid-outer Tornado Ridge
-                    targetRadius = Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.48, 1.85);
-                    targetTan *= 1.65;
-                } else if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
-                    targetTan *= 1.30;
-                }
+                    if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+                        targetRadius = 0.45;
+                        targetTan *= 0.55;
+                    } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
+                        targetRadius = Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.48, 1.85);
+                        targetTan *= 1.65;
+                    }
 
-                // Smoothly steer tangential velocity & gently restore radial distance toward the flower orbit
-                vTan += (targetTan - vTan) * 0.16;
-                double radialPull = (targetRadius - dist) * (activeCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.065 : 0.032);
-                vRad = vRad * 0.86 + radialPull;
+                    vTan += (targetTan - vTan) * 0.16;
+                    double radialPull = (targetRadius - dist) * (activeCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.065 : 0.032);
+                    vRad = vRad * 0.86 + radialPull;
+                    vRad = Math.max(-0.18, Math.min(0.18, vRad));
+                    vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
 
-                // Clamp radial speed during normal spin so Beyblade glides gracefully without slamming walls
-                double radLimit = activeCmd == BeybladeCommandPayload.CMD_ATTACK ? 0.32 : 0.18;
-                vRad = Math.max(-radLimit, Math.min(radLimit, vRad));
-                vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
-
-                // In PvP / multi-Beyblade battles, bias Attack trajectories toward the active opponent (stronger during ATTACK command!)
-                if (activeCmd != BeybladeCommandPayload.CMD_DEFEND && activeCmd != BeybladeCommandPayload.CMD_EVADE && spinRatio > 0.25 && clashCooldown == 0) {
-                    BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
-                    if (foe != null) {
-                        Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
-                        double foeDist = toFoe.length();
-                        if (foeDist > 0.45 && foeDist < 4.5) {
-                            double hunt = (activeCmd == BeybladeCommandPayload.CMD_ATTACK ? 0.048 : 0.014) + spec.attack() * 0.0012;
-                            vel = vel.add(toFoe.x / foeDist * hunt, 0.0, toFoe.z / foeDist * hunt);
+                    if (activeCmd != BeybladeCommandPayload.CMD_DEFEND && activeCmd != BeybladeCommandPayload.CMD_EVADE && spinRatio > 0.25 && clashCooldown == 0) {
+                        BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
+                        if (foe != null) {
+                            Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
+                            double foeDist = toFoe.length();
+                            if (foeDist > 0.45 && foeDist < 4.5) {
+                                double hunt = 0.014 + spec.attack() * 0.0012;
+                                vel = vel.add(toFoe.x / foeDist * hunt, 0.0, toFoe.z / foeDist * hunt);
+                            }
                         }
                     }
                 }
 
                 // Active command trail particles
-                if (activeCmd == BeybladeCommandPayload.CMD_ATTACK && this.spinTicks % 3 == 0 && this.level() instanceof ServerLevel sl) {
-                    sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.14, this.getZ(), 2, 0.08, 0.04, 0.08, 0.01);
-                } else if (activeCmd == BeybladeCommandPayload.CMD_DEFEND && this.spinTicks % 4 == 0 && this.level() instanceof ServerLevel sl) {
+                if (activeCmd == BeybladeCommandPayload.CMD_DEFEND && this.spinTicks % 4 == 0 && this.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.16, this.getZ(), 2, 0.20, 0.03, 0.20, 0.01);
                 } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE && this.spinTicks % 3 == 0 && this.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.12, this.getZ(), 2, 0.12, 0.04, 0.12, 0.02);
@@ -811,8 +835,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * foeDefense
                 / Math.max(0.6, foeSpec.weight() * 0.12);
 
-        double selfLift = (foe.activeSkill != null && (foe.activeSkill.style() == BeybladeCatalog.SkillStyle.UPPER || foe.activeSkill.style() == BeybladeCatalog.SkillStyle.HOP_SLAM)) ? 0.14 : 0.07;
-        double foeLift = (this.activeSkill != null && (this.activeSkill.style() == BeybladeCatalog.SkillStyle.UPPER || this.activeSkill.style() == BeybladeCatalog.SkillStyle.HOP_SLAM)) ? 0.14 : 0.07;
+        double selfLift = (foe.activeSkill != null && (foe.activeSkill.style() == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL || foe.activeSkill.style() == BeybladeCatalog.SkillStyle.QUAKE_HOP)) ? 0.16 : 0.07;
+        double foeLift = (this.activeSkill != null && (this.activeSkill.style() == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL || this.activeSkill.style() == BeybladeCatalog.SkillStyle.QUAKE_HOP)) ? 0.16 : 0.07;
 
         this.setDeltaMovement(dir.scale(knockSelf).add(0.0, selfLift, 0.0));
         foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, foeLift, 0.0));
@@ -835,6 +859,188 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             Vec3 mid = this.position().lerp(foe.position(), 0.5).add(0.0, 0.2, 0.0);
             serverLevel.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 10, 0.16, 0.1, 0.16, 0.14);
             serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.NEUTRAL, 0.45f, 1.6f);
+        }
+    }
+
+    /**
+     * Multi-phase anime attack trajectory choreography inside the WBBA Beystadium.
+     */
+    private Vec3 applyAnimeSkillTrajectory(
+            BeybladeCatalog.BeybladeSkill skill,
+            BlockPos stadiumPos,
+            Vec3 vel,
+            double cx,
+            double cz,
+            double dx,
+            double dz,
+            double dist,
+            double rx,
+            double rz,
+            double tx,
+            double tz,
+            double spinSign
+    ) {
+        int t = this.skillElapsedTicks;
+        double speed = skill.dashSpeed();
+        BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
+        Vec3 targetVec = foe != null
+                ? new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ())
+                : new Vec3(-rx * 0.85 + tx * 0.52, 0.0, -rz * 0.85 + tz * 0.52);
+        Vec3 toTarget = targetVec.lengthSqr() > 1e-4 ? targetVec.normalize() : new Vec3(-rx, 0.0, -rz);
+
+        switch (skill.style()) {
+            case RUSH_LAUNCH -> {
+                // Iconic 3-hit zig-zag star barrage snapping across the opponent at ticks 1, 7, 14!
+                if (t == 7 || t == 14) {
+                    double snapAngle = (t == 7 ? 0.85 : -0.70) * spinSign;
+                    double cos = Math.cos(snapAngle);
+                    double sin = Math.sin(snapAngle);
+                    this.skillDirX = toTarget.x * cos - toTarget.z * sin;
+                    this.skillDirZ = toTarget.x * sin + toTarget.z * cos;
+                    if (this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.16, this.getZ(), 8, 0.12, 0.06, 0.12, 0.12);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.7f, 1.75f);
+                    }
+                }
+                return new Vec3(this.skillDirX * speed, vel.y, this.skillDirZ * speed);
+            }
+            case FLASH_WHIP -> {
+                // Phase 1 (ticks 1..10): Blast onto upper Tornado Ridge & whip around the rim building insane speed!
+                // Phase 2 (ticks 11..22): Snap straight across the bowl like a lightning bolt into the opponent!
+                if (t <= 10) {
+                    double rimPull = (2.25 - dist) * 0.16;
+                    double whipTan = speed * 1.15;
+                    return new Vec3(rx * rimPull + tx * whipTan, vel.y, rz * rimPull + tz * whipTan);
+                } else {
+                    if (t == 11) {
+                        this.skillDirX = toTarget.x;
+                        this.skillDirZ = toTarget.z;
+                        if (this.level() instanceof ServerLevel sl) {
+                            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.2, this.getZ(), 14, 0.2, 0.1, 0.2, 0.15);
+                            sl.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.85f, 1.7f);
+                        }
+                    }
+                    double bolt = speed * 1.25;
+                    return new Vec3(this.skillDirX * bolt, vel.y, this.skillDirZ * bolt);
+                }
+            }
+            case SABER_CHARGE -> {
+                // Phase 1 (ticks 1..4): Coiled sword-alignment lock!
+                // Phase 2 (ticks 5..14): Unstoppable dead-straight linear broadsword thrust!
+                // Phase 3 (ticks 15..20): Double/Triple Impact reverse slash!
+                if (t <= 4) {
+                    this.skillDirX = toTarget.x;
+                    this.skillDirZ = toTarget.z;
+                    return new Vec3(vel.x * 0.35, vel.y, vel.z * 0.35);
+                } else if (t <= 14) {
+                    if (t == 5 && this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), 14, 0.2, 0.08, 0.2, 0.06);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 1.85f);
+                    }
+                    double thrust = speed * 1.18;
+                    return new Vec3(this.skillDirX * thrust, vel.y, this.skillDirZ * thrust);
+                } else {
+                    if (t == 15) {
+                        this.skillDirX = toTarget.x;
+                        this.skillDirZ = toTarget.z;
+                        if (this.level() instanceof ServerLevel sl) {
+                            sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8f, 1.65f);
+                        }
+                    }
+                    return new Vec3(this.skillDirX * speed, vel.y, this.skillDirZ * speed);
+                }
+            }
+            case DRAGON_SPIRAL -> {
+                // Phase 1 (ticks 1..11): Tightening left-spin icy vortex spiral closing in!
+                // Phase 2 (ticks 12..22): Rising Metal Dragon Uppercut surge!
+                if (t <= 11) {
+                    double targetR = Math.max(0.55, 2.0 - t * 0.13);
+                    double rad = (targetR - dist) * 0.14;
+                    double tan = speed * 0.92;
+                    return new Vec3(rx * rad + tx * tan, vel.y, rz * rad + tz * tan);
+                } else {
+                    double lift = (t == 12) ? 0.16 : vel.y;
+                    if (t == 12 && this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.SNOWFLAKE, this.getX(), this.getY() + 0.2, this.getZ(), 12, 0.22, 0.12, 0.22, 0.05);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.45f, 1.85f);
+                    }
+                    double surge = speed * 1.12;
+                    return new Vec3(toTarget.x * surge, lift, toTarget.z * surge);
+                }
+            }
+            case SCYTHE_REAP -> {
+                // Wide crescent-moon flanking arc (ticks 1..10), then reverse crescent Double Strike (ticks 11..20)!
+                double side = t <= 10 ? 1.0 : -1.0;
+                if (t == 11 && this.level() instanceof ServerLevel sl) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.85f, 1.9f);
+                }
+                double perpX = -toTarget.z * side;
+                double perpZ = toTarget.x * side;
+                double arc = (t <= 10) ? Math.cos((t / 10.0) * Math.PI) * 0.65 : Math.cos(((t - 10) / 10.0) * Math.PI) * 0.55;
+                Vec3 dir = new Vec3(toTarget.x + perpX * arc, 0.0, toTarget.z + perpZ * arc).normalize();
+                return new Vec3(dir.x * speed, vel.y, dir.z * speed);
+            }
+            case QUAKE_HOP -> {
+                // Erratic multi-bounce airborne Quake-tip hop-slam (or towering Leopard Pounce!)
+                double vy = vel.y;
+                if (t == 8 || t == 15) {
+                    vy = 0.25;
+                    if (this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.08, this.getZ(), 10, 0.28, 0.04, 0.28, 0.04);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5f, 1.25f);
+                    }
+                }
+                return new Vec3(toTarget.x * (speed * 0.90), vy, toTarget.z * (speed * 0.90));
+            }
+            case SPRING_BOUND -> {
+                // Phase 1 (ticks 1..7): Fast initial clash -> Phase 2 (8..11): Bound-blade coil back -> Phase 3 (12..20): 1.32x rebound!
+                if (t <= 7) {
+                    return new Vec3(toTarget.x * speed, vel.y, toTarget.z * speed);
+                } else if (t <= 11) {
+                    if (t == 8 && this.level() instanceof ServerLevel sl) {
+                        sl.playSound(null, this.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.7f, 1.85f);
+                    }
+                    return new Vec3(-toTarget.x * 0.16, vel.y, -toTarget.z * 0.16);
+                } else {
+                    if (t == 12 && this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 14, 0.2, 0.1, 0.2, 0.18);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.75f, 1.65f);
+                    }
+                    double rebound = speed * 1.30;
+                    return new Vec3(toTarget.x * rebound, vel.y, toTarget.z * rebound);
+                }
+            }
+            case REBOOT_SURGE -> {
+                // Phase 1 (ticks 1..7): Driver retracts & drops into center pit -> Phase 2 (8..24): Awakened turbo overdrive!
+                if (t <= 7) {
+                    return new Vec3(-rx * 0.15 + tx * 0.10, vel.y, -rz * 0.15 + tz * 0.10);
+                } else {
+                    if (t == 8 && this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.22, this.getZ(), 18, 0.35, 0.08, 0.35, 0.06);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8f, 1.65f);
+                    }
+                    double turbo = speed * 1.15;
+                    Vec3 dir = new Vec3(toTarget.x * 0.78 + tx * 0.45, 0.0, toTarget.z * 0.78 + tz * 0.45).normalize();
+                    return new Vec3(dir.x * turbo, vel.y, dir.z * turbo);
+                }
+            }
+            case METEOR_ORBIT -> {
+                // High-speed elliptical comet slingshot (ticks 1..9) -> diagonal meteor dive through center (ticks 10..20)!
+                if (t <= 9) {
+                    double rimPull = (2.10 - dist) * 0.15;
+                    return new Vec3(rx * rimPull + tx * (speed * 1.12), vel.y, rz * rimPull + tz * (speed * 1.12));
+                } else {
+                    if (t == 10 && this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.22, this.getZ(), 12, 0.2, 0.1, 0.2, 0.08);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.7f, 1.55f);
+                    }
+                    double dive = speed * 1.20;
+                    return new Vec3(toTarget.x * dive, vel.y, toTarget.z * dive);
+                }
+            }
+            default -> {
+                return new Vec3(toTarget.x * speed, vel.y, toTarget.z * speed);
+            }
         }
     }
 
@@ -872,18 +1078,34 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         Vector3f c2 = rgbToVec(spec.secondaryTrailRgb());
 
         if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
-            // Blazing twin-color anime Special Move ribbon trail!
-            float scale = skillIdx == 2 ? 1.55f : 1.25f;
+            BeybladeCatalog.BeybladeSkill curSkill = spec.getAttackSkill(Math.max(0, skillIdx));
+            BeybladeCatalog.SkillStyle style = curSkill != null ? curSkill.style() : BeybladeCatalog.SkillStyle.RUSH_LAUNCH;
+
+            // Blazing twin-color anime Special Move ribbon trail tailored to the exact move!
+            float scale = skillIdx == 2 ? 1.65f : 1.30f;
             DustParticleOptions p1 = new DustParticleOptions(c1, scale);
-            DustParticleOptions p2 = new DustParticleOptions(c2, scale * 0.9f);
-            for (int i = 0; i < 4; i++) {
-                double f = i / 4.0;
+            DustParticleOptions p2 = new DustParticleOptions(c2, scale * 0.92f);
+            for (int i = 0; i < 5; i++) {
+                double f = i / 5.0;
                 double px = this.xo + (this.getX() - this.xo) * f;
                 double py = this.yo + (this.getY() - this.yo) * f + 0.14;
                 double pz = this.zo + (this.getZ() - this.zo) * f;
                 this.level().addParticle((i & 1) == 0 ? p1 : p2, px, py, pz, 0.0, 0.015, 0.0);
             }
-            if (this.tickCount % 2 == 0) {
+            // Signature move-specific anime energy accents!
+            if (style == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL) {
+                double ang = this.tickCount * 1.1;
+                double h = (this.tickCount % 8) * 0.06;
+                this.level().addParticle(p1, this.getX() + Math.cos(ang) * 0.34, this.getY() + 0.12 + h, this.getZ() + Math.sin(ang) * 0.34, 0.0, 0.04, 0.0);
+                this.level().addParticle(p2, this.getX() - Math.cos(ang) * 0.34, this.getY() + 0.12 + h, this.getZ() - Math.sin(ang) * 0.34, 0.0, 0.04, 0.0);
+            } else if (style == BeybladeCatalog.SkillStyle.SABER_CHARGE && this.tickCount % 2 == 0) {
+                this.level().addParticle(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), 0.0, 0.03, 0.0);
+            } else if (style == BeybladeCatalog.SkillStyle.REBOOT_SURGE) {
+                double ang = this.tickCount * 1.4;
+                this.level().addParticle(ParticleTypes.END_ROD, this.getX() + Math.cos(ang) * 0.38, this.getY() + 0.18, this.getZ() + Math.sin(ang) * 0.38, 0.0, 0.03, 0.0);
+            } else if (style == BeybladeCatalog.SkillStyle.FLASH_WHIP || style == BeybladeCatalog.SkillStyle.METEOR_ORBIT) {
+                this.level().addParticle(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.16, this.getZ(), 0.0, 0.02, 0.0);
+            } else if (this.tickCount % 2 == 0) {
                 this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 0.0, 0.04, 0.0);
             }
         } else if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
@@ -994,13 +1216,50 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     }
 
     private PlayState animationPredicate(AnimationState<BeybladeEntity> state) {
-        return switch (getSpinState()) {
-            case STATE_LAUNCH -> state.setAndContinue(ANIM_LAUNCH);
+        int spinState = getSpinState();
+        if (spinState == STATE_BURST) {
+            return state.setAndContinue(ANIM_BURST);
+        }
+        if (spinState == STATE_STOP) {
+            return state.setAndContinue(ANIM_STOP);
+        }
+        if (spinState == STATE_LAUNCH) {
+            return state.setAndContinue(ANIM_LAUNCH);
+        }
+        if (spinState == STATE_RECOIL) {
+            return state.setAndContinue(ANIM_RECOIL);
+        }
+
+        // Play the matching 3D GeckoLib anime animation whenever an Attack Skill / Defend / Evade is active!
+        int activeCmd = getActiveCommand();
+        if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+            return state.setAndContinue(ANIM_SKILL_DEFEND);
+        }
+        if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
+            return state.setAndContinue(ANIM_SKILL_EVADE);
+        }
+        if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
+            int idx = getActiveSkillIndex();
+            BeybladeCatalog.BeybladeSkill skill = idx >= 0 ? getSpec().getAttackSkill(idx) : null;
+            if (skill != null) {
+                return switch (skill.style()) {
+                    case RUSH_LAUNCH -> state.setAndContinue(ANIM_SKILL_RUSH);
+                    case FLASH_WHIP, METEOR_ORBIT -> state.setAndContinue(ANIM_SKILL_FLASH);
+                    case SABER_CHARGE -> state.setAndContinue(ANIM_SKILL_SABER);
+                    case DRAGON_SPIRAL -> state.setAndContinue(ANIM_SKILL_DRAGON);
+                    case SCYTHE_REAP -> state.setAndContinue(ANIM_SKILL_SCYTHE);
+                    case QUAKE_HOP -> state.setAndContinue(ANIM_SKILL_QUAKE);
+                    case SPRING_BOUND -> state.setAndContinue(ANIM_SKILL_SPRING);
+                    case REBOOT_SURGE -> state.setAndContinue(ANIM_SKILL_REBOOT);
+                    default -> state.setAndContinue(isLeftSpin() ? ANIM_SPIN_LEFT : ANIM_SPIN_RIGHT);
+                };
+            }
+            return state.setAndContinue(ANIM_SKILL_RUSH);
+        }
+
+        return switch (spinState) {
             case STATE_SPIN -> state.setAndContinue(isLeftSpin() ? ANIM_SPIN_LEFT : ANIM_SPIN_RIGHT);
             case STATE_WOBBLE -> state.setAndContinue(ANIM_WOBBLE);
-            case STATE_RECOIL -> state.setAndContinue(ANIM_RECOIL);
-            case STATE_BURST -> state.setAndContinue(ANIM_BURST);
-            case STATE_STOP -> state.setAndContinue(ANIM_STOP);
             default -> state.setAndContinue(ANIM_IDLE);
         };
     }
