@@ -75,9 +75,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private String ownerName = "Blader";
     private String lastAttackerLabel = null;
     private float maxStamina = 320.0f;
+    private float launchGradeScale = 1.0f;
     private int spinTicks = 0;
     private int launchTicks = 0;
     private int recoilTicks = 0;
+    private int knockbackTicks = 0;
     private int burstClicks = 0;
     private int clashCooldown = 0;
     private int stoppedTicks = 0;
@@ -87,10 +89,17 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.blocksBuilding = true;
     }
 
-    public void initializeLaunch(BeybladeCatalog.BeybladeSpec spec, Vec3 initialVel, float powerMultiplier, Player owner) {
+    public void initializeLaunch(
+            BeybladeCatalog.BeybladeSpec spec,
+            Vec3 initialVel,
+            float powerMultiplier,
+            float gradeScale,
+            Player owner
+    ) {
         this.entityData.set(DATA_BEYBLADE_ID, spec.id());
         this.entityData.set(DATA_LEFT_SPIN, spec.leftSpin());
         this.maxStamina = spec.maxStaminaTicks() * powerMultiplier;
+        this.launchGradeScale = gradeScale;
         this.entityData.set(DATA_STAMINA, this.maxStamina);
         this.entityData.set(DATA_SPIN_STATE, STATE_LAUNCH);
         this.ownerUuid = owner != null ? owner.getUUID() : null;
@@ -98,6 +107,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.lastAttackerLabel = null;
         this.spinTicks = 0;
         this.launchTicks = 7;
+        this.knockbackTicks = 0;
         this.burstClicks = 0;
         this.stoppedTicks = 0;
         this.setDeltaMovement(initialVel);
@@ -269,8 +279,17 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (clashCooldown > 0) {
             clashCooldown--;
         }
+        if (knockbackTicks > 0) {
+            knockbackTicks--;
+        }
 
-        // WBBA Beystadium concave bowl slope + Tornado Ridge containment + 3 Ring-Out Pockets!
+        float spinRatio = maxStamina > 0.0f ? Math.min(1.0f, stamina / maxStamina) : 0.0f;
+
+        // Authentic concave Beystadium orbital physics:
+        //   - Smooth bounded orbital speed driven by live RPM (spinRatio) & launch timing grade
+        //   - Flower-pattern radial sweep for Attack types at high RPM; spirals into center pit as stamina drains
+        //   - Banked Tornado Ridge containment during normal spin (NO self-ring-out!)
+        //   - Ring-Out Pockets trigger ONLY when knocked back hard from a real clash!
         if (stadiumPos != null) {
             double cx = stadiumPos.getX() + 0.5;
             double cz = stadiumPos.getZ() + 0.5;
@@ -279,58 +298,94 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             double dist = Math.hypot(dx, dz);
             double floorY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist);
 
-            if (this.getY() <= floorY + 0.08 && vel.y <= 0.04) {
+            if (this.getY() <= floorY + 0.12 && vel.y <= 0.05) {
                 this.setPos(this.getX(), floorY, this.getZ());
                 vel = new Vec3(vel.x, 0.0, vel.z);
                 this.setOnGround(true);
             }
 
-            if (dist > 0.12 && stamina > 35.0f) {
-                double inv = 1.0 / dist;
-                double rx = dx * inv;
-                double rz = dz * inv;
-                double slopePull = 0.015 + 0.011 * Math.min(1.2, dist / BeystadiumBlock.INNER_DISH_RADIUS);
-                double spinSign = spec.leftSpin() ? -1.0 : 1.0;
-                double tangentDrive = 0.011 + spec.agility() * 0.0022;
-                vel = vel.add(
-                        (-rx * slopePull) + (-rz * spinSign * tangentDrive),
-                        0.0,
-                        (-rz * slopePull) + (rx * spinSign * tangentDrive)
-                );
+            double spinSign = spec.leftSpin() ? -1.0 : 1.0;
+            if (dist < 0.06) {
+                double ang = this.spinTicks * 0.25 * spinSign;
+                dx = Math.cos(ang) * 0.08;
+                dz = Math.sin(ang) * 0.08;
+                dist = 0.08;
             }
 
-            if (dist >= BeystadiumBlock.INNER_DISH_RADIUS) {
-                if (dist >= BeystadiumBlock.POCKET_RINGOUT_RADIUS && BeystadiumBlock.isInRingOutPocket(dx, dz)) {
+            double rx = dx / dist;
+            double rz = dz / dist;
+            double tx = -rz * spinSign;
+            double tz = rx * spinSign;
+
+            double vRad = vel.x * rx + vel.z * rz;
+            double vTan = vel.x * tx + vel.z * tz;
+
+            if (knockbackTicks == 0) {
+                // Desired orbital speed & Attack-type flower-pattern target radius based on current RPM
+                double maxOrbit = (0.145 + spec.agility() * 0.011) * Math.max(0.75, Math.min(1.30, launchGradeScale));
+                double targetTan = maxOrbit * (0.18 + 0.82 * Math.sqrt(spinRatio));
+
+                double baseRadius = BeystadiumBlock.INNER_DISH_RADIUS * (0.10 + 0.62 * spinRatio);
+                double flowerWave = spinRatio > 0.28
+                        ? Math.sin(this.spinTicks * (0.11 + spec.agility() * 0.008)) * (0.55 * spinRatio)
+                        : 0.0;
+                double targetRadius = Math.max(0.12, Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.35, baseRadius + flowerWave));
+
+                // Smoothly steer tangential velocity & gently restore radial distance toward the flower orbit
+                vTan += (targetTan - vTan) * 0.16;
+                double radialPull = (targetRadius - dist) * 0.032;
+                vRad = vRad * 0.86 + radialPull;
+
+                // Clamp radial speed during normal spin so Beyblade glides gracefully without slamming walls
+                vRad = Math.max(-0.18, Math.min(0.18, vRad));
+                vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
+
+                // Subtle Tornado Ridge friction sparks during a high-RPM PERFECT launch
+                if (launchGradeScale >= 1.3f && spinRatio > 0.65 && dist > 1.75 && this.spinTicks % 6 == 0 && this.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.08, this.getZ(), 1, 0.05, 0.02, 0.05, 0.02);
+                }
+            } else {
+                // During clash knockback, apply concave gravity inward while letting heavy hits threaten the Ring-Out Pockets
+                double bowlPull = 0.014 * (dist / BeystadiumBlock.INNER_DISH_RADIUS);
+                vel = vel.add(-rx * bowlPull, 0.0, -rz * bowlPull);
+            }
+
+            double wallRadius = BeystadiumBlock.INNER_DISH_RADIUS - 0.08;
+            if (dist >= wallRadius) {
+                double outward = vel.x * rx + vel.z * rz;
+                boolean knockedOutIntoPocket = knockbackTicks > 0
+                        && outward > 0.12
+                        && BeystadiumBlock.isInRingOutPocket(dx, dz);
+
+                if (knockedOutIntoPocket) {
                     this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
                     this.entityData.set(DATA_STAMINA, 0.0f);
                     this.setDeltaMovement(Vec3.ZERO);
                     if (this.level() instanceof ServerLevel sl) {
-                        sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.2, this.getZ(), 10, 0.12, 0.1, 0.12, 0.04);
+                        sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.2, this.getZ(), 12, 0.14, 0.1, 0.14, 0.04);
                         sl.playSound(null, this.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.8f, 0.65f);
                     }
                     announceFinish(mode, stadiumPos, "RING-OUT FINISH", 1, ChatFormatting.RED);
                     return;
                 } else {
-                    double nx = dx / dist;
-                    double nz = dz / dist;
-                    double outward = vel.x * nx + vel.z * nz;
+                    // Smooth banked rim deflection keeps the Beyblade riding the Tornado Ridge instead of ramming
+                    double bounce = knockbackTicks > 0 ? 1.55 : 1.15;
                     if (outward > 0.0) {
-                        vel = new Vec3(vel.x - 1.72 * outward * nx, vel.y, vel.z - 1.72 * outward * nz);
+                        vel = new Vec3(vel.x - bounce * outward * rx, vel.y, vel.z - bounce * outward * rz);
                     }
-                    double clamped = BeystadiumBlock.INNER_DISH_RADIUS - 0.02;
-                    this.setPos(cx + nx * clamped, this.getY(), cz + nz * clamped);
+                    this.setPos(cx + rx * (wallRadius - 0.03), this.getY(), cz + rz * (wallRadius - 0.03));
                 }
             }
         } else if (this.onGround() && stamina > 40.0f && (state == STATE_SPIN || state == STATE_LAUNCH)) {
             double speed = Math.hypot(vel.x, vel.z);
-            double targetSpeed = 0.09 + spec.agility() * 0.015;
+            double targetSpeed = 0.09 + spec.agility() * 0.012;
             if (speed > 0.01) {
                 double turn = spec.leftSpin() ? 0.14 : -0.14;
                 double cos = Math.cos(turn);
                 double sin = Math.sin(turn);
                 double nx = vel.x * cos - vel.z * sin;
                 double nz = vel.x * sin + vel.z * cos;
-                double boost = speed < targetSpeed ? 1.04 : 0.99;
+                double boost = speed < targetSpeed ? 1.03 : 0.99;
                 vel = new Vec3(nx * boost, vel.y, nz * boost);
             }
         }
@@ -354,14 +409,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         } else if (recoilTicks > 0) {
             recoilTicks--;
             if (recoilTicks == 0 && getSpinState() == STATE_RECOIL) {
-                this.entityData.set(DATA_SPIN_STATE, stamina < 80.0f ? STATE_WOBBLE : STATE_SPIN);
+                this.entityData.set(DATA_SPIN_STATE, spinRatio < 0.22f ? STATE_WOBBLE : STATE_SPIN);
             }
         } else if (stamina <= 0.0f) {
             this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
             if (stadiumPos != null) {
                 announceFinish(mode, stadiumPos, "SURVIVOR FINISH", 1, ChatFormatting.YELLOW);
             }
-        } else if (stamina < 80.0f && getSpinState() == STATE_SPIN) {
+        } else if (spinRatio < 0.22f && getSpinState() == STATE_SPIN) {
             this.entityData.set(DATA_SPIN_STATE, STATE_WOBBLE);
         }
     }
@@ -406,11 +461,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         Vec3 sep = this.position().subtract(foe.position());
         Vec3 dir = sep.horizontalDistanceSqr() > 1e-4 ? new Vec3(sep.x, 0.0, sep.z).normalize() : new Vec3(1.0, 0.0, 0.0);
 
-        double knockSelf = (0.24 + foeSpec.attack() * 0.032) / Math.max(0.6, selfSpec.weight() * 0.12);
-        double knockFoe = (0.24 + selfSpec.attack() * 0.032) / Math.max(0.6, foeSpec.weight() * 0.12);
+        double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale / Math.max(0.6, selfSpec.weight() * 0.12);
+        double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale / Math.max(0.6, foeSpec.weight() * 0.12);
 
-        this.setDeltaMovement(dir.scale(knockSelf).add(0.0, 0.06, 0.0));
-        foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, 0.06, 0.0));
+        this.setDeltaMovement(dir.scale(knockSelf).add(0.0, 0.07, 0.0));
+        foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, 0.07, 0.0));
+        this.knockbackTicks = 20;
+        foe.knockbackTicks = 20;
 
         this.lastAttackerLabel = foe.getOwnerName() + "'s " + foeSpec.displayName();
         foe.lastAttackerLabel = this.getOwnerName() + "'s " + selfSpec.displayName();
@@ -458,6 +515,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_SPIN_STATE, tag.getInt("SpinState"));
         this.entityData.set(DATA_STAMINA, tag.getFloat("Stamina"));
         this.maxStamina = tag.contains("MaxStamina") ? tag.getFloat("MaxStamina") : Math.max(1.0f, tag.getFloat("Stamina"));
+        this.launchGradeScale = tag.contains("LaunchGradeScale") ? tag.getFloat("LaunchGradeScale") : 1.0f;
         this.spinTicks = tag.getInt("SpinTicks");
         this.entityData.set(DATA_LEFT_SPIN, tag.getBoolean("LeftSpin"));
         this.burstClicks = tag.getInt("BurstClicks");
@@ -475,6 +533,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         tag.putInt("SpinState", getSpinState());
         tag.putFloat("Stamina", this.entityData.get(DATA_STAMINA));
         tag.putFloat("MaxStamina", this.maxStamina);
+        tag.putFloat("LaunchGradeScale", this.launchGradeScale);
         tag.putInt("SpinTicks", this.spinTicks);
         tag.putBoolean("LeftSpin", isLeftSpin());
         tag.putInt("BurstClicks", this.burstClicks);

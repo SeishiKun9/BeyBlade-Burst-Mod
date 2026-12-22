@@ -11,23 +11,72 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 
 /**
- * Show-accurate 3D Beyblade Burst Launcher with instant physical loading:
+ * Show-accurate 3D Beyblade Burst Launcher with instant physical loading and timing-based launches:
  *   1. Hold Launcher in Main Hand + put a Beyblade in Offhand -> Beyblade instantly snaps onto the Launcher prongs (3D model visible!).
- *   2. Shift + Right-Click with loaded Launcher -> LAUNCH ("3... 2... 1... Let It Rip!").
+ *   2. Hold Shift + Right-Click to pull back through "3... 2... 1... LET IT RIP!" and release on the golden sweet spot for PERFECT power!
  *   3. Normal Right-Click with empty Offhand -> Unload Beyblade back to inventory (or Right-Click with another Beyblade in Offhand to swap).
  */
 public class LauncherItem extends Item {
+    public enum LaunchGrade {
+        WEAK("WEAK LAUNCH", 0.55f, ChatFormatting.GRAY),
+        NORMAL("NORMAL LAUNCH", 0.85f, ChatFormatting.YELLOW),
+        STRONG("STRONG LAUNCH!", 1.08f, ChatFormatting.GREEN),
+        PERFECT("PERFECT! LET IT RIP!!", 1.38f, ChatFormatting.GOLD),
+        OVERPULL("OVERPULL! (SLIPPED)", 0.65f, ChatFormatting.RED);
+
+        private final String label;
+        private final float powerScale;
+        private final ChatFormatting color;
+
+        LaunchGrade(String label, float powerScale, ChatFormatting color) {
+            this.label = label;
+            this.powerScale = powerScale;
+            this.color = color;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public float powerScale() {
+            return powerScale;
+        }
+
+        public ChatFormatting color() {
+            return color;
+        }
+
+        public static LaunchGrade fromChargeTicks(int ticks) {
+            if (ticks < 13) {
+                return WEAK;
+            }
+            if (ticks < 25) {
+                return NORMAL;
+            }
+            if (ticks < 33) {
+                return STRONG;
+            }
+            if (ticks <= 41) {
+                return PERFECT;
+            }
+            return OVERPULL;
+        }
+    }
+
     private static final String TAG_LOADED_BEY = "LoadedBeyblade";
+    private static final int MAX_USE_TICKS = 72000;
 
     private final float powerMultiplier;
     private final int cooldownTicks;
@@ -90,6 +139,105 @@ public class LauncherItem extends Item {
         return super.getName(stack);
     }
 
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return MAX_USE_TICKS;
+    }
+
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.BOW;
+    }
+
+    /**
+     * Live "3... 2... 1... LET IT RIP!" timing meter while holding Shift + Right-Click.
+     */
+    @Override
+    public void onUseTick(Level level, LivingEntity livingEntity, ItemStack stack, int remainingUseDuration) {
+        if (level.isClientSide || !(livingEntity instanceof Player player)) {
+            return;
+        }
+        int charge = getUseDuration(stack, livingEntity) - remainingUseDuration;
+        LaunchGrade grade = LaunchGrade.fromChargeTicks(charge);
+
+        // Rising countdown chimes at 3, 2, 1, PERFECT sweet-spot open, and OVERPULL slip
+        if (charge == 1) {
+            level.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.55f, 0.85f);
+        } else if (charge == 13) {
+            level.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.65f, 1.15f);
+        } else if (charge == 25) {
+            level.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.75f, 1.45f);
+        } else if (charge == 33) {
+            level.playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.85f, 1.85f);
+        } else if (charge == 42) {
+            level.playSound(null, player.blockPosition(), SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.6f, 0.7f);
+        }
+
+        if (charge % 2 == 0 || charge == 1 || charge == 33 || charge == 42) {
+            String countText = switch (grade) {
+                case WEAK -> "3... ";
+                case NORMAL -> "3... 2... ";
+                case STRONG -> "3... 2... 1... ";
+                case PERFECT -> "★ LET IT RIP! ";
+                case OVERPULL -> "OVERPULL! ";
+            };
+            int bars = Math.min(20, (charge * 20) / 40);
+            StringBuilder gauge = new StringBuilder("[");
+            for (int i = 0; i < 20; i++) {
+                if (i == 16 || i == 19) {
+                    gauge.append(i < bars ? '★' : '|');
+                } else {
+                    gauge.append(i < bars ? '█' : '·');
+                }
+            }
+            gauge.append("] ");
+            String hint = grade == LaunchGrade.PERFECT ? "RELEASE NOW!" : grade.label();
+            player.displayClientMessage(
+                    Component.literal(countText + gauge + hint)
+                            .withStyle(grade.color(), grade == LaunchGrade.PERFECT ? ChatFormatting.BOLD : ChatFormatting.RESET),
+                    true
+            );
+        }
+    }
+
+    /**
+     * Releases the ripcord/string and launches the loaded Beyblade at power scaled by release timing.
+     */
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity livingEntity, int timeCharged) {
+        if (!(livingEntity instanceof Player player)) {
+            return;
+        }
+        String loadedId = getLoadedBeybladeId(stack);
+        if (loadedId == null) {
+            return;
+        }
+        if (player.getCooldowns().isOnCooldown(this)) {
+            return;
+        }
+
+        int chargeTicks = getUseDuration(stack, livingEntity) - timeCharged;
+        LaunchGrade grade = LaunchGrade.fromChargeTicks(chargeTicks);
+
+        var beyHolder = ModItems.BEYBLADES.get(loadedId);
+        if (beyHolder == null) {
+            setLoadedBeybladeId(stack, null);
+            return;
+        }
+
+        float effectivePower = powerMultiplier * grade.powerScale();
+        boolean launched = beyHolder.get().launchFromLoadedLauncher(level, player, effectivePower, grade);
+        if (launched) {
+            if (!level.isClientSide) {
+                setLoadedBeybladeId(stack, null);
+                if (swordClang) {
+                    level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.85f);
+                }
+            }
+            player.getCooldowns().addCooldown(this, cooldownTicks);
+        }
+    }
+
     /**
      * Instantly snaps a compatible Beyblade from the player's Offhand onto the Main Hand Launcher prongs.
      */
@@ -123,7 +271,7 @@ public class LauncherItem extends Item {
         offhand.shrink(1);
         level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.65f, 1.65f);
         player.displayClientMessage(
-                Component.literal("Loaded " + spec.displayName() + " onto Launcher! Shift + Right-Click to launch!")
+                Component.literal("Loaded " + spec.displayName() + "! Hold Shift + Right-Click & release on LET IT RIP!")
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 true
         );
@@ -148,7 +296,7 @@ public class LauncherItem extends Item {
         ItemStack launcher = player.getItemInHand(hand);
         String loadedId = getLoadedBeybladeId(launcher);
 
-        // SHIFT + RIGHT-CLICK: Launch the currently loaded Beyblade!
+        // SHIFT + HOLD RIGHT-CLICK: Pull back string for timing-based power launch!
         if (player.isShiftKeyDown()) {
             if (loadedId == null) {
                 if (!level.isClientSide) {
@@ -160,29 +308,11 @@ public class LauncherItem extends Item {
                 }
                 return InteractionResultHolder.fail(launcher);
             }
-
             if (player.getCooldowns().isOnCooldown(this)) {
                 return InteractionResultHolder.fail(launcher);
             }
-
-            var beyHolder = ModItems.BEYBLADES.get(loadedId);
-            if (beyHolder == null) {
-                setLoadedBeybladeId(launcher, null);
-                return InteractionResultHolder.fail(launcher);
-            }
-
-            boolean launched = beyHolder.get().launchFromLoadedLauncher(level, player, powerMultiplier);
-            if (launched) {
-                if (!level.isClientSide) {
-                    setLoadedBeybladeId(launcher, null);
-                    if (swordClang) {
-                        level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.85f);
-                    }
-                }
-                player.getCooldowns().addCooldown(this, cooldownTicks);
-                return InteractionResultHolder.sidedSuccess(launcher, level.isClientSide);
-            }
-            return InteractionResultHolder.fail(launcher);
+            player.startUsingItem(hand);
+            return InteractionResultHolder.consume(launcher);
         }
 
         // NORMAL RIGHT-CLICK (Main Hand): Load/swap from Offhand or unload when Offhand is empty
@@ -210,7 +340,6 @@ public class LauncherItem extends Item {
                 return InteractionResultHolder.sidedSuccess(launcher, level.isClientSide);
             }
 
-            // Normal right-click with empty offhand while loaded: unload Beyblade back to main inventory
             if (loadedId != null && offhand.isEmpty()) {
                 if (!level.isClientSide) {
                     setLoadedBeybladeId(launcher, null);
@@ -224,7 +353,7 @@ public class LauncherItem extends Item {
 
         if (!level.isClientSide) {
             String msg = loadedId != null
-                    ? "Shift + Right-Click to launch your loaded Beyblade!"
+                    ? "Hold Shift + Right-Click and release on LET IT RIP! to launch!"
                     : "Put a Beyblade in your Offhand to snap it onto the Launcher!";
             player.displayClientMessage(Component.literal(msg).withStyle(ChatFormatting.YELLOW), true);
         }
@@ -236,7 +365,7 @@ public class LauncherItem extends Item {
         String loadedId = getLoadedBeybladeId(stack);
         if (loadedId != null) {
             BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.getOrDefault(loadedId);
-            tooltip.add(Component.literal("Loaded: " + spec.displayName() + " (Shift + Right-Click to Launch!)")
+            tooltip.add(Component.literal("Loaded: " + spec.displayName() + " (Hold Shift + Right-Click to Launch!)")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         } else {
             tooltip.add(Component.literal("Loaded: Empty (Put Beyblade in Offhand)").withStyle(ChatFormatting.DARK_GRAY));

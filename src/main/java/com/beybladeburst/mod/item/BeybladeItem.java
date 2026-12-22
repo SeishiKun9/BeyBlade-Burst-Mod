@@ -6,7 +6,9 @@ import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -17,14 +19,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
 /**
- * Playable Beyblade item. Must be loaded onto a Launcher (Main Hand) from Offhand,
- * then launched with Shift + Right-Click.
+ * Playable 3D Beyblade item. Snaps onto a Main Hand Launcher from Offhand,
+ * then launches via timed Hold Shift + Right-Click release.
  */
 public class BeybladeItem extends Item {
     private final BeybladeCatalog.BeybladeSpec spec;
@@ -39,19 +40,29 @@ public class BeybladeItem extends Item {
     }
 
     /**
-     * Server-authoritative launch invoked ONLY by a loaded LauncherItem on Shift + Right-Click.
-     * Enforces stadium mode selection (must choose TRAINING or PVP first) and PvP 1v1 match rules.
+     * Server-authoritative launch invoked ONLY by a loaded LauncherItem on timed Shift + Right-Click release.
+     * Drops the Beyblade cleanly onto the stadium bowl with proper orbital spin velocity scaled by LaunchGrade.
      */
-    public boolean launchFromLoadedLauncher(Level level, Player player, float powerMultiplier) {
+    public boolean launchFromLoadedLauncher(
+            Level level,
+            Player player,
+            float powerMultiplier,
+            LauncherItem.LaunchGrade grade
+    ) {
         if (level.isClientSide) {
             return true;
         }
         Vec3 look = player.getLookAngle();
         Vec3 horiz = new Vec3(look.x, 0.0, look.z);
         horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(0.0, 0.0, 1.0) : horiz.normalize();
-        Vec3 spawnPos = player.position().add(horiz.scale(1.45)).add(0.0, 0.95, 0.0);
+        Vec3 aimPoint = player.position().add(horiz.scale(2.1)).add(0.0, 0.6, 0.0);
 
-        BlockPos stadiumPos = BeystadiumBlock.findStadiumCenter(level, spawnPos);
+        // Search near the player's aim point first, then near the player's feet
+        BlockPos stadiumPos = BeystadiumBlock.findStadiumCenter(level, aimPoint);
+        if (stadiumPos == null) {
+            stadiumPos = BeystadiumBlock.findStadiumCenter(level, player.position().add(horiz.scale(1.1)));
+        }
+
         BeystadiumBlock.StadiumMode mode = null;
         List<BeybladeEntity> activeInStadium = List.of();
         if (stadiumPos != null) {
@@ -97,28 +108,82 @@ public class BeybladeItem extends Item {
         if (entity == null) {
             return false;
         }
-        entity.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
 
-        double launchSpeed = (0.28 + spec.agility() * 0.022) * powerMultiplier;
-        entity.initializeLaunch(spec, horiz.scale(launchSpeed).add(0.0, -0.04, 0.0), powerMultiplier, player);
+        Vec3 spawnPos;
+        Vec3 initialVel;
+        if (stadiumPos != null) {
+            // Guide the drop-in cleanly onto the stadium bowl (never overshooting out of the arena!)
+            double cx = stadiumPos.getX() + 0.5;
+            double cz = stadiumPos.getZ() + 0.5;
+            double relX = aimPoint.x - cx;
+            double relZ = aimPoint.z - cz;
+            double dist = Math.hypot(relX, relZ);
+            double maxDropRadius = BeystadiumBlock.INNER_DISH_RADIUS * 0.68;
+
+            if (dist < 0.35) {
+                // Drop onto the outer-mid track slightly toward the player's aim side
+                relX = horiz.x * 1.15;
+                relZ = horiz.z * 1.15;
+                dist = Math.hypot(relX, relZ);
+            } else if (dist > maxDropRadius) {
+                double scale = maxDropRadius / dist;
+                relX *= scale;
+                relZ *= scale;
+                dist = maxDropRadius;
+            }
+
+            double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist) + 0.45;
+            spawnPos = new Vec3(cx + relX, dropY, cz + relZ);
+
+            // Launch cleanly along the bowl's tangential orbit (so it catches the Tornado Ridge smoothly!)
+            double rx = relX / dist;
+            double rz = relZ / dist;
+            double spinSign = spec.leftSpin() ? -1.0 : 1.0;
+            double tx = -rz * spinSign;
+            double tz = rx * spinSign;
+
+            double orbitSpeed = (0.11 + spec.agility() * 0.011) * grade.powerScale();
+            double inwardSpeed = 0.025;
+            initialVel = new Vec3(tx * orbitSpeed - rx * inwardSpeed, -0.06, tz * orbitSpeed - rz * inwardSpeed);
+        } else {
+            spawnPos = player.position().add(horiz.scale(1.25)).add(0.0, 0.75, 0.0);
+            double launchSpeed = (0.14 + spec.agility() * 0.012) * grade.powerScale();
+            initialVel = horiz.scale(launchSpeed).add(0.0, -0.05, 0.0);
+        }
+
+        entity.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        entity.initializeLaunch(spec, initialVel, powerMultiplier, grade.powerScale(), player);
         level.addFreshEntity(entity);
-        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.7f, 1.35f);
+
+        float pitch = grade == LauncherItem.LaunchGrade.PERFECT ? 1.65f : (grade == LauncherItem.LaunchGrade.WEAK ? 0.85f : 1.25f);
+        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.75f, pitch);
+        if (grade == LauncherItem.LaunchGrade.PERFECT && level instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.CRIT, spawnPos.x, spawnPos.y, spawnPos.z, 14, 0.25, 0.12, 0.25, 0.16);
+            sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.65f, 1.55f);
+        }
+
+        player.displayClientMessage(
+                Component.literal("[" + grade.label() + "] " + spec.displayName() + String.format(" (%.0f%% Power)", grade.powerScale() * 100.0f))
+                        .withStyle(grade.color(), ChatFormatting.BOLD),
+                true
+        );
 
         if (stadiumPos != null && mode == BeystadiumBlock.StadiumMode.PVP) {
             if (activeInStadium.isEmpty()) {
                 entity.announceNearby(Component.literal(
-                        "PVP Arena: " + player.getName().getString() + " launched " + spec.displayName() + "! Waiting for opponent..."
+                        "PVP Arena: " + player.getName().getString() + " launched " + spec.displayName()
+                                + " [" + grade.label() + "]! Waiting for opponent..."
                 ).withStyle(ChatFormatting.AQUA));
             } else {
                 BeybladeEntity opponent = activeInStadium.getFirst();
                 entity.announceNearby(Component.literal(
                         "3... 2... 1... LET IT RIP! " + opponent.getOwnerName() + " (" + opponent.getSpec().displayName()
-                                + ") vs " + player.getName().getString() + " (" + spec.displayName() + ")!"
+                                + ") vs " + player.getName().getString() + " (" + spec.displayName() + " - " + grade.label() + ")!"
                 ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             }
         } else if (stadiumPos != null && mode == BeystadiumBlock.StadiumMode.TRAINING) {
             player.displayClientMessage(
-                    Component.literal("Training Stamina Test Started: " + spec.displayName() + " — Right-Click stadium to stop!")
+                    Component.literal("Training Test [" + grade.label() + "]: " + spec.displayName() + " — Right-Click stadium to stop!")
                             .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
                     false
             );
@@ -131,7 +196,7 @@ public class BeybladeItem extends Item {
         ItemStack beyStack = player.getItemInHand(hand);
         if (!level.isClientSide) {
             player.displayClientMessage(
-                    Component.literal("Hold a Launcher in Main Hand and " + spec.displayName() + " in Offhand, Right-Click to load, Shift+Right-Click to launch!")
+                    Component.literal("Hold a Launcher in Main Hand and put " + spec.displayName() + " in Offhand, then Hold Shift + Right-Click to launch!")
                             .withStyle(ChatFormatting.RED),
                     true
             );

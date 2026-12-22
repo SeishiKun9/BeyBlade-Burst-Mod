@@ -1564,7 +1564,7 @@ def main() -> None:
         "item.beybladeburst.blue_logger_launcher": "Blue BeyLogger String Launcher",
         "item.beybladeburst.purple_logger_launcher": "Purple BeyLogger String Launcher",
         "item.beybladeburst.sword_launcher": "Xcalibur Sword Launcher",
-        "tooltip.beybladeburst.launcher": "Put Beyblade in Offhand to snap onto Launcher, then Shift+Right-Click to Launch!",
+        "tooltip.beybladeburst.launcher": "Put Beyblade in Offhand to snap on; Hold Shift+Right-Click & release on LET IT RIP!",
         "tooltip.beybladeburst.requires_launcher": "Place in Offhand while holding a Launcher in Main Hand to snap it on.",
         "tooltip.beybladeburst.stadium": "Anime WBBA Tournament Arena (Choose Training or PvP Mode).",
         "tooltip.beybladeburst.stadium_modes": "Right-click stadium to choose Training / PvP (or stop a Training test).",
