@@ -1504,13 +1504,22 @@ ALL_ATTACK_ROSTER: list[dict[str, Any]] = [
 S1_ATTACK_ROSTER = ALL_ATTACK_ROSTER
 
 
+SYS_DIR = {
+    "single_layer": "burst_single_layer",
+    "dual_layer": "burst_dual_layer",
+    "god_layer": "evolution_god",
+    "cho_z": "turbo_cho_z",
+}
+
+
 def validate_outputs(catalog: list[dict[str, Any]], anim_data: dict[str, Any]) -> None:
     expected_bones = {"root", "performance_tip", "weight_disc", "top_layer", "center_emblem", "effects"}
     assert len(catalog) == 26
     for entry in catalog:
         mid = entry["id"]
+        era = SYS_DIR[entry["system"]]
         for p in (
-            ART_BB / mid / f"{mid}.bbmodel",
+            ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel",
             MOD_ASSETS / "geo" / f"{mid}.geo.json",
             MOD_ASSETS / "textures" / "entity" / f"{mid}.png",
             MOD_ASSETS / "textures" / "item" / f"{mid}.png",
@@ -1525,7 +1534,7 @@ def validate_outputs(catalog: list[dict[str, Any]], anim_data: dict[str, Any]) -
     for el in st_model["elements"]:
         for v in el["from"] + el["to"]:
             assert -16.0 <= v <= 32.0, f"Stadium element out of MC bounds: {el['name']} -> {v}"
-    assert (ART_BB / "wbba_beystadium" / "wbba_beystadium.bbmodel").is_file()
+    assert (ART_BB / "stadium" / "wbba_beystadium" / "wbba_beystadium.bbmodel").is_file()
     assert (MOD_ASSETS / "blockstates" / "wbba_beystadium.json").is_file()
 
 
@@ -1571,14 +1580,16 @@ def main() -> None:
             "center_emblem": emblem_cubes,
         }
 
-        bb_dir = ART_BB / mid
+        era = SYS_DIR[spec["system"]]
+        bb_dir = ART_BB / "beyblades" / era / mid
         bb_dir.mkdir(parents=True, exist_ok=True)
+        (ART_TEX / "beyblades").mkdir(parents=True, exist_ok=True)
         bb_json = json.dumps(make_bbmodel(spec, png_bytes, bones), indent=2)
         geo_json = json.dumps(make_geo_json(spec, bones), indent=2)
         item_model = json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/{mid}"}}, indent=2)
 
         (bb_dir / f"{mid}.bbmodel").write_text(bb_json, encoding="utf-8")
-        (ART_TEX / f"{mid}.png").write_bytes(png_bytes)
+        (ART_TEX / "beyblades" / f"{mid}.png").write_bytes(png_bytes)
         (STAGING / "textures" / "entity" / f"{mid}.png").write_bytes(png_bytes)
         (STAGING / "geo" / f"{mid}.geo.json").write_text(geo_json, encoding="utf-8")
 

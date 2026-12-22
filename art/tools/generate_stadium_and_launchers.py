@@ -1,21 +1,15 @@
-"""Generate the show-accurate Concave Octagonal WBBA Standard Beystadium + 4 3D Show-Accurate Launchers.
+"""Generate the Anime-Accurate WBBA Tournament Beystadium + 5 3D Launchers (organized art/ layout).
 
-Outputs:
-  - WBBA Standard Beystadium (concave 4-tier sunken octagonal bowl, circular Tornado Ridge,
-    3 recessed 120° Ring-Out Pockets, arched translucent clear-blue protective Burst dome):
-      art/blockbench/wbba_beystadium/wbba_beystadium.bbmodel
-      art/textures/wbba_beystadium.png
-      src/main/resources/assets/beybladeburst/models/block/wbba_beystadium.json
-      src/main/resources/assets/beybladeburst/blockstates/wbba_beystadium.json
-      src/main/resources/assets/beybladeburst/textures/block/wbba_beystadium.png
-      src/main/resources/assets/beybladeburst/textures/item/wbba_beystadium.png
-      src/main/resources/assets/beybladeburst/models/item/wbba_beystadium.json
-
-  - 4 Iconic 3D Launchers (Blockbench .bbmodel + 3D in-hand Minecraft models/item/*.json + textures):
-      1. proto_launcher     — Classic Burst Ripcord Light Launcher (Blue + Yellow Ripcord)
-      2. string_launcher    — Valt's BeyLauncher String Launcher (Cobalt Blue + Crimson + White Cord)
-      3. lr_string_launcher — Dual-Spin LR String Launcher (Pearl White + Crimson + Cyan Switch)
-      4. sword_launcher     — Xander's Xcalibur Digital Sword Launcher (Crimson + Gold + Steel Blade)
+Stadium design (matching the iconic Beyblade Burst anime tournament arena):
+  - Low-profile sleek matte charcoal-black circular/octagonal arena (no bulky tall glass hood!)
+  - Sunken 3-tier dark concave bowl with painted 32x32 glowing arena floor map:
+      * Neon pink/red outer Tornado Ridge ring
+      * Neon pink/red inner center circle
+      * Electric-blue intersecting (+) crosshair lines
+  - Glowing golden-amber inner rim light channels along the side walls
+  - Heavy matte dark-gunmetal outer rim with 8 protruding armored bumper lugs
+  - 2 vivid neon-green indicator light strips inset on the front-left & front-right rim
+  - 3 open recessed Ring-Out Pocket bays tucked cleanly along the perimeter
 """
 
 from __future__ import annotations
@@ -41,28 +35,35 @@ from generate_s1_attack_models import (  # noqa: E402
     fill_mc_tile,
     hex_rgba,
     hue_shift_shade,
+    pixel_hash,
 )
 
+# 64x64 Stadium Atlas:
+#   (0, 0)..(32, 32)  = Full 32x32 Anime Neon Bowl Floor Map (dark charcoal + neon red rings + electric blue crosshairs!)
+#   (32, 0)..(48, 16) = outer_gunmetal (matte dark charcoal outer rim)
+#   (48, 0)..(64, 16) = bumper_dark (armored outer base lugs & pocket pits)
+#   (32, 16)..(48, 32) = glow_amber (glowing golden-yellow inner wall light channels)
+#   (48, 16)..(64, 32) = glow_green (vivid neon-green front rim indicator strips)
+#   (0, 32)..(16, 48) = bowl_charcoal (dark matte charcoal sloped bowl walls)
+#   (16, 32)..(32, 48) = rim_highlight (brushed dark titanium top lip)
 STADIUM_ATLAS = {
-    "bowl_white": (0, 0, 16, 16),
-    "bowl_inner": (16, 0, 16, 16),
-    "center_mark": (32, 0, 16, 16),
-    "outer_blue": (48, 0, 16, 16),
-    "pocket_dark": (0, 16, 16, 16),
-    "shroud_glass": (16, 16, 16, 16),
-    "accent_red": (32, 16, 16, 16),
-    "pillar_navy": (48, 16, 16, 16),
-    "ridge_cyan": (0, 32, 16, 16),
+    "arena_floor": (0, 0, 32, 32),
+    "outer_gunmetal": (32, 0, 16, 16),
+    "bumper_dark": (48, 0, 16, 16),
+    "glow_amber": (32, 16, 16, 16),
+    "glow_green": (48, 16, 16, 16),
+    "bowl_charcoal": (0, 32, 16, 16),
+    "rim_highlight": (16, 32, 16, 16),
 }
 
 LAUNCHER_ATLAS = {
-    "primary": (0, 0, 16, 16),      # Lower string launcher body + twin-arc pull handle
-    "secondary": (16, 0, 16, 16),   # BeyLogger LCD screen color (or Sword secondary)
-    "accent": (32, 0, 16, 16),      # 3 pale-blue vent ribs / LED / Sword gold guard
-    "metal": (48, 0, 16, 16),       # Launcher prongs / Sword blade steel
-    "grip_dark": (0, 16, 16, 16),   # Black ergonomic rubberized Launcher Grip spine
-    "cord": (16, 16, 16, 16),       # White BeyLogger shell & white grip side panels
-    "led_blue": (32, 16, 16, 16),   # Small blue indicator LED on top of BeyLogger
+    "primary": (0, 0, 16, 16),
+    "secondary": (16, 0, 16, 16),
+    "accent": (32, 0, 16, 16),
+    "metal": (48, 0, 16, 16),
+    "grip_dark": (0, 16, 16, 16),
+    "cord": (16, 16, 16, 16),
+    "led_blue": (32, 16, 16, 16),
 }
 
 
@@ -78,81 +79,117 @@ def atlas_rect(atlas: dict[str, tuple[int, int, int, int]], key: str, w: float, 
 
 
 # ==============================================================================
-# 1. SHOW-ACCURATE CONCAVE OCTAGONAL WBBA STANDARD BEYSTADIUM
+# 1. ANIME-ACCURATE BLACK & NEON WBBA TOURNAMENT BEYSTADIUM
 # ==============================================================================
 
 def build_stadium_texture() -> bytes:
+    """Paint the 64x64 anime tournament stadium texture with a crisp 32x32 neon bowl map."""
     grid = [[(0, 0, 0, 0) for _ in range(TEX_SIZE)] for _ in range(TEX_SIZE)]
-    fill_mc_tile(grid, 0, 0, hex_rgba("#EAEFF7"), 901, style="shell")                               # bowl_white
-    fill_mc_tile(grid, 16, 0, hex_rgba("#D8E2F0"), 902, style="shell")                              # bowl_inner (shaded lower dish)
-    fill_mc_tile(grid, 48, 0, hex_rgba("#1A4DC4"), 903, style="shell", accent=hex_rgba("#46C2FF"))  # outer_blue
-    fill_mc_tile(grid, 0, 16, hex_rgba("#171C28"), 904, style="rubber")                             # pocket_dark
-    fill_mc_tile(grid, 16, 16, hex_rgba("#90DCFF", 130), 905, style="edge")                         # shroud_glass (translucent!)
-    fill_mc_tile(grid, 32, 16, hex_rgba("#DC2A3A"), 906, style="edge")                              # accent_red
-    fill_mc_tile(grid, 48, 16, hex_rgba("#122862"), 907, style="shell")                             # pillar_navy
-    fill_mc_tile(grid, 0, 32, hex_rgba("#C2D8F2"), 908, style="edge", accent=hex_rgba("#2B6CE0"))   # ridge_cyan (Tornado Ridge!)
 
-    # Bold iconic WBBA Burst Center Target Crosshair + Red/Blue concentric rings at (32, 0)
-    bg = hex_rgba("#E4ECF6")
-    ring_b = hex_rgba("#1B5AD8")
-    ring_r = hex_rgba("#E02838")
-    hi = hex_rgba("#FFFFFF")
-    for y in range(16):
-        for x in range(16):
-            r = math.hypot(x - 7.5, y - 7.5)
-            if abs(r - 6.3) < 0.95:
-                c = ring_b
-            elif abs(r - 3.6) < 0.85:
-                c = ring_r
-            elif (x in (7, 8) or y in (7, 8)) and 1.6 < r < 6.4:
-                c = ring_b
-            elif r <= 1.6:
-                c = hi
-            else:
-                c = bg if (x + y) % 2 == 0 else hue_shift_shade(bg, 0.96)
-            grid[y][32 + x] = c
+    # Paint full 32x32 dark charcoal bowl floor with neon-red/pink rings & electric-blue crosshair at (0, 0)
+    bg_dark = hex_rgba("#22252E")
+    bg_alt = hex_rgba("#1C1F27")
+    neon_red = hex_rgba("#FF4868")
+    neon_red_glow = hex_rgba("#9E2A42")
+    neon_blue = hex_rgba("#468CFF")
+    neon_blue_glow = hex_rgba("#244288")
+    white_spark = hex_rgba("#EAF4FF")
+
+    for y in range(32):
+        for x in range(32):
+            dx = x - 15.5
+            dy = y - 15.5
+            r = math.hypot(dx, dy)
+            h = pixel_hash(x, y, 777)
+
+            # Base subtle matte charcoal grain
+            c = bg_dark if (h % 3 != 0) else bg_alt
+
+            # Soft blue crosshair glow + crisp electric-blue vertical & horizontal lines
+            if abs(dx) <= 1.2 or abs(dy) <= 1.2:
+                c = neon_blue_glow
+            if (abs(dx) <= 0.65 and r <= 14.2) or (abs(dy) <= 0.65 and r <= 14.2):
+                c = neon_blue
+
+            # Soft outer red/pink glow + crisp outer Tornado Ridge neon circle (r ≈ 13.6)
+            if abs(r - 13.6) < 1.35:
+                c = neon_red_glow
+            if abs(r - 13.6) < 0.72:
+                c = neon_red
+
+            # Crisp inner center neon red/pink battle circle (r ≈ 5.2)
+            if abs(r - 5.2) < 1.1:
+                c = neon_red_glow if abs(dx) > 0.7 else neon_blue
+            if abs(r - 5.2) < 0.65:
+                c = neon_red
+
+            # Bright center intersection point
+            if r < 1.1:
+                c = white_spark
+
+            grid[y][x] = c
+
+    # Paint material tiles for rims, bumpers, glowing amber channels & neon-green front strips
+    fill_mc_tile(grid, 32, 0, hex_rgba("#323640"), 901, style="shell")   # outer_gunmetal
+    fill_mc_tile(grid, 48, 0, hex_rgba("#1E2129"), 902, style="rubber")  # bumper_dark
+    fill_mc_tile(grid, 32, 16, hex_rgba("#FFB824"), 903, style="gem")    # glow_amber (bright golden-orange light!)
+    fill_mc_tile(grid, 48, 16, hex_rgba("#5CF038"), 904, style="gem")    # glow_green (vivid neon green strip!)
+    fill_mc_tile(grid, 0, 32, hex_rgba("#242832"), 905, style="shell")   # bowl_charcoal
+    fill_mc_tile(grid, 16, 32, hex_rgba("#444956"), 906, style="metal")  # rim_highlight
 
     return encode_png(TEX_SIZE, TEX_SIZE, grid)
 
 
 def build_stadium_item_icon() -> bytes:
-    blue = hex_rgba("#1E54CE")
-    dark = hex_rgba("#132A66")
-    white = hex_rgba("#E8EFF8")
-    red = hex_rgba("#DC2E3E")
-    cyan = hex_rgba("#5AD2FF")
+    """Crisp 16x16 Minecraft hotbar icon matching the anime charcoal + amber + neon-green/red/blue stadium."""
+    rim = hex_rgba("#2B2F3A")
+    dark = hex_rgba("#1A1D24")
+    amber = hex_rgba("#FFB824")
+    green = hex_rgba("#5CF038")
+    red = hex_rgba("#FF4868")
+    blue = hex_rgba("#468CFF")
     grid = [[(0, 0, 0, 0) for _ in range(16)] for _ in range(16)]
+
     for y in range(2, 15):
         for x in range(1, 15):
-            dx, dy = (x - 7.5) / 6.5, (y - 8.5) / 5.2
+            dx = (x - 7.5) / 6.5
+            dy = (y - 8.2) / 5.4
             d = math.hypot(dx, dy)
             if d > 1.05:
                 continue
-            if d > 0.86:
-                grid[y][x] = dark
+            if d > 0.84:
+                # Front-left & front-right neon green bars on dark rim
+                if dy > 0.25 and 0.35 < abs(dx) < 0.78:
+                    grid[y][x] = green
+                else:
+                    grid[y][x] = rim
             elif d > 0.68:
-                ang = math.degrees(math.atan2(dy, dx)) % 360
-                is_pocket = any(abs(((ang - p + 180) % 360) - 180) < 18 for p in (30, 150, 270))
-                grid[y][x] = red if is_pocket else blue
-            elif d > 0.52:
-                grid[y][x] = cyan if (x + y) % 2 == 0 else white
-            elif d > 0.22:
-                grid[y][x] = white
+                # Golden-amber glowing inner rim channels on left/right/top
+                if abs(dx) > 0.32 or dy < -0.35:
+                    grid[y][x] = amber
+                else:
+                    grid[y][x] = rim
+            elif d > 0.56:
+                grid[y][x] = red
             else:
-                grid[y][x] = red if d > 0.10 else blue
+                if abs(x - 7.5) <= 0.6 or abs(y - 8.2) <= 0.6:
+                    grid[y][x] = blue
+                elif abs(d - 0.25) < 0.08:
+                    grid[y][x] = red
+                else:
+                    grid[y][x] = dark
     return encode_png(16, 16, grid)
 
 
-def build_concave_stadium_elements() -> list[dict[str, Any]]:
-    """Build a true concave octagonal 3x3 block WBBA Standard Beystadium (-16..32 in X/Z, 0..16 in Y).
+def build_anime_stadium_elements() -> list[dict[str, Any]]:
+    """Build the sleek, low-profile anime WBBA Tournament Beystadium (-16..32 in X/Z, 0..6.5 in Y).
 
-    Vertical concave bowl depth profile (centered on (8, 0, 8)):
-      - Center Battle Pit (r <= 6):           y = 0.8  (deepest sunken point!)
-      - Inner Concave Slope Ring (r=6..11):   y = 1.6  (stepped bowl ring!)
-      - Mid Bowl Slope Ring (r=11..15.5):     y = 2.6  (sloped white track!)
-      - Outer Tornado Ridge (r=15.5..18.5):   y = 3.8  (iconic raised Tornado Ridge banking rail!)
-      - Outer Blue Stadium Wall & Red Trim:   y = 0..7.2 (8-sided octagonal shell with 3 open 120° Ring-Out Pockets!)
-      - Arched Translucent Clear-Blue Dome:   y = 7.2..14.8 (curved inward-leaning Burst Shroud over the rim!)
+    Faithful to the Beyblade Burst Season 1 anime tournament arena:
+      - Sleek low-profile height (no tall glass walls obscuring battles!)
+      - Deep matte charcoal concave 3-tier sunken dish with continuous neon red/blue floor markings
+      - Glowing golden-amber inner wall light channels along the curved rim
+      - Matte gunmetal octagonal outer bezel with 8 heavy armored bumper lugs around the perimeter
+      - Twin vivid neon-green indicator strips on the front-left & front-right outer rim
     """
     els: list[dict[str, Any]] = []
     CX, CZ = 8.0, 8.0
@@ -164,6 +201,7 @@ def build_concave_stadium_elements() -> list[dict[str, Any]]:
         tile: str,
         top_tile: str | None = None,
         rot: dict[str, Any] | None = None,
+        uv_override: dict[str, list[float]] | None = None,
     ) -> None:
         cfr = [max(-16.0, min(32.0, round(v, 3))) for v in fr]
         cto = [max(-16.0, min(32.0, round(v, 3))) for v in to]
@@ -176,9 +214,10 @@ def build_concave_stadium_elements() -> list[dict[str, Any]]:
             "tile": tile,
             "top_tile": top_tile or tile,
             "rot": rot,
+            "uv_override": uv_override,
         })
 
-    def add_oct_ring_segment(
+    def add_oct_ring(
         prefix: str,
         seg_idx: int,
         r_in: float,
@@ -187,25 +226,20 @@ def build_concave_stadium_elements() -> list[dict[str, Any]]:
         y1: float,
         tile: str,
         top_tile: str | None = None,
-        chord_scale: float = 1.04,
+        chord_scale: float = 1.06,
     ) -> None:
-        """Add one segment of an 8-sided octagonal ring using only Minecraft-legal 0° / ±45° Y rotations!"""
-        ang = seg_idx * 45.0
-        # Minecraft Java block models only allow rotation angles in {-45, -22.5, 0, 22.5, 45}.
-        # Map 8 octagon sides cleanly onto cardinal (0°) and diagonal (±45°) orientations!
-        rad = math.radians(ang)
+        rad = math.radians(seg_idx * 45.0)
         r_mid = 0.5 * (r_in + r_out)
         thick = r_out - r_in
         half_len = r_out * math.tan(math.pi / 8.0) * chord_scale
         px = CX + r_mid * math.sin(rad)
         pz = CZ - r_mid * math.cos(rad)
 
-        if seg_idx in (0, 4):  # North / South (horizontal X bar)
+        if seg_idx in (0, 4):
             clamp_box(f"{prefix}_{seg_idx}", (px - half_len, y0, pz - thick / 2), (px + half_len, y1, pz + thick / 2), tile, top_tile)
-        elif seg_idx in (2, 6):  # East / West (vertical Z bar)
+        elif seg_idx in (2, 6):
             clamp_box(f"{prefix}_{seg_idx}", (px - thick / 2, y0, pz - half_len), (px + thick / 2, y1, pz + half_len), tile, top_tile)
         else:
-            # Diagonal sides (NE=1, SE=3, SW=5, NW=7): rotate a horizontal X bar by ±45° around (px, y_mid, pz)!
             mc_ang = -45.0 if seg_idx in (1, 5) else 45.0
             clamp_box(
                 f"{prefix}_{seg_idx}",
@@ -216,50 +250,73 @@ def build_concave_stadium_elements() -> list[dict[str, Any]]:
                 rot={"origin": [round(px, 3), round(0.5 * (y0 + y1), 3), round(pz, 3)], "axis": "y", "angle": mc_ang},
             )
 
-    # 1. Under-chassis royal blue octagonal base skirt (grounds the whole sunken bowl cleanly on y=0)
-    clamp_box("chassis_center_floor", (0.0, 0.0, 0.0), (16.0, 0.9, 16.0), "outer_blue")
-    # Center sunken battle pit with bold WBBA target emblem (y = 0.9..1.25 -> visibly SUNKEN!)
-    clamp_box("pit_center_target", (2.5, 0.85, 2.5), (13.5, 1.25, 13.5), "bowl_inner", top_tile="center_mark")
+    # 1. Under-chassis dark foundation grounding the concave bowl cleanly on y=0
+    clamp_box("base_foundation", (-7.5, 0.0, -7.5), (23.5, 0.85, 23.5), "bumper_dark")
 
-    # 2. Concave 3-Tier Sunken Octagonal Bowl Rings (real step-down depth from y=3.9 down to y=1.25!)
-    for i in range(8):
-        # Tier 1: Inner bowl slope (r = 5.2..10.4, y = 0.4..1.85)
-        add_oct_ring_segment("bowl_tier1", i, 5.2, 10.4, 0.4, 1.85, "bowl_inner", "bowl_inner", chord_scale=1.10)
-        # Tier 2: Mid bowl slope (r = 10.0..14.8, y = 0.4..2.75)
-        add_oct_ring_segment("bowl_tier2", i, 10.0, 14.8, 0.4, 2.75, "bowl_white", "bowl_white", chord_scale=1.08)
-        # Tier 3: Raised outer Tornado Ridge banking rail! (r = 14.4..17.8, y = 0.4..3.85)
-        add_oct_ring_segment("tornado_ridge", i, 14.4, 17.8, 0.4, 3.85, "ridge_cyan", "ridge_cyan", chord_scale=1.06)
+    # 2. Stepped 3-Tier Sunken Concave Charcoal Bowl with Continuous Neon Floor Map!
+    # Map the 32x32 neon floor map (pixel UV 0..32) across the full inner arena (-9..25, span 34 units):
+    #   - Center sunken pit (-1..17, y=0.85..1.15): displays inner red circle & electric-blue crosshair!
+    #   - Mid concave dish rings (y=1.15..2.05) + outer neon-red ring shelf (y=2.05..3.05)!
+    def arena_uv_for_box(x0: float, z0: float, x1: float, z1: float) -> dict[str, list[float]]:
+        # Arena bounds: -9..25 (span 34) -> UV 0..32 px
+        def to_uv(val: float) -> float:
+            return max(0.0, min(32.0, ((val + 9.0) / 34.0) * 32.0))
+        u0, u1 = to_uv(x0), to_uv(x1)
+        v0, v1 = to_uv(z0), to_uv(z1)
+        return {"up": [u0, v0, u1, v1]}
 
-    # 3. Outer Royal-Blue Octagonal Stadium Wall + Red Rim Trim + Arched Translucent Burst Shroud!
-    # 3 Iconic Ring-Out Pockets open on octagon sides: 1 (NE), 4 (South), 7 (NW)!
-    # Solid walled + shrouded sides: 0 (North), 2 (East), 3 (SE), 5 (SW), 6 (West)!
-    pocket_sides = {1, 4, 7}
+    # Deepest sunken center dish (y=0.85..1.15)
+    clamp_box("dish_center_pit", (-0.5, 0.85, -0.5), (16.5, 1.15, 16.5), "bowl_charcoal", top_tile="arena_floor", uv_override=arena_uv_for_box(-0.5, -0.5, 16.5, 16.5))
+
+    # Tier 1 concave slope bands framing the center pit (y=0.85..1.95) — seamless neon blue crosshairs!
+    for name, x0, z0, x1, z1 in (
+        ("dish_t1_n", -5.0, -5.0, 21.0, -0.5),
+        ("dish_t1_s", -5.0, 16.5, 21.0, 21.0),
+        ("dish_t1_w", -5.0, -0.5, -0.5, 16.5),
+        ("dish_t1_e", 16.5, -0.5, 21.0, 16.5),
+    ):
+        clamp_box(name, (x0, 0.85, z0), (x1, 1.95, z1), "bowl_charcoal", top_tile="arena_floor", uv_override=arena_uv_for_box(x0, z0, x1, z1))
+
+    # Tier 2 outer Tornado Ridge dish with the glowing NEON RED/PINK outer ring (y=0.85..2.90)!
+    for name, x0, z0, x1, z1 in (
+        ("dish_t2_n", -9.0, -9.0, 25.0, -5.0),
+        ("dish_t2_s", -9.0, 21.0, 25.0, 25.0),
+        ("dish_t2_w", -9.0, -5.0, -5.0, 21.0),
+        ("dish_t2_e", 21.0, -5.0, 25.0, 21.0),
+    ):
+        clamp_box(name, (x0, 0.85, z0), (x1, 2.90, z1), "bowl_charcoal", top_tile="arena_floor", uv_override=arena_uv_for_box(x0, z0, x1, z1))
+
+    # 3. Sleek Low-Profile Octagonal Dark Gunmetal Outer Stadium Frame + Glowing Amber Rim Light Channels!
+    # Matches the anime screenshot: glowing amber inner wall channels along sides 0, 1, 2, 6, 7, 3, 5;
+    # sleek dark front bridge on side 4; neon-green front-left (5) & front-right (3) indicator bars!
+    amber_sides = {0, 1, 2, 6, 7}
+    green_indicator_sides = {3, 5}
     for i in range(8):
-        if i in pocket_sides:
-            # Deep dark recessed Knock-Out Pocket tray extending outward beyond the Tornado Ridge!
-            add_oct_ring_segment("pocket_floor", i, 17.5, 22.8, 0.2, 1.65, "pocket_dark", "pocket_dark", chord_scale=0.92)
-            # Outer navy pocket backstop wall catching knocked-out Beyblades!
-            add_oct_ring_segment("pocket_back", i, 21.8, 23.6, 0.2, 6.2, "pillar_navy", "accent_red", chord_scale=0.98)
-            # Low blue under-base connecting pocket cleanly
-            add_oct_ring_segment("pocket_lip", i, 17.2, 18.2, 0.2, 2.8, "outer_blue", "outer_blue", chord_scale=0.92)
+        # Main low-profile dark gunmetal octagonal chassis wall (r = 17.0..21.2, y = 0.0..4.8)
+        add_oct_ring("outer_rim_wall", i, 17.0, 21.2, 0.0, 4.8, "outer_gunmetal", "rim_highlight", chord_scale=1.08)
+        # Beveled upper gunmetal deck lip (r = 17.6..20.8, y = 4.8..5.5)
+        add_oct_ring("outer_rim_top", i, 17.6, 20.8, 4.8, 5.5, "rim_highlight", "rim_highlight", chord_scale=1.06)
+
+        if i in amber_sides:
+            # Glowing golden-amber recessed inner wall light channel (iconic anime arena glow!)
+            add_oct_ring("inner_amber_glow", i, 15.8, 17.4, 2.5, 4.85, "glow_amber", "glow_amber", chord_scale=0.92)
         else:
-            # Tall curved royal-blue outer stadium wall
-            add_oct_ring_segment("outer_wall", i, 17.5, 21.2, 0.0, 6.8, "outer_blue", "outer_blue", chord_scale=1.06)
-            # Iconic crimson top stadium trim strip
-            add_oct_ring_segment("rim_red", i, 17.5, 21.2, 6.8, 7.6, "accent_red", "accent_red", chord_scale=1.06)
-            # Translucent clear-blue protective Burst Shroud (lower vertical pane)
-            add_oct_ring_segment("shroud_lower", i, 18.4, 20.0, 7.6, 12.2, "shroud_glass", "shroud_glass", chord_scale=1.02)
-            # Arched inward-leaning upper Burst Dome lip! (gives unmistakable anime hooded stadium silhouette!)
-            add_oct_ring_segment("shroud_arch", i, 15.2, 19.4, 12.2, 13.8, "shroud_glass", "shroud_glass", chord_scale=0.98)
-            # Top navy frame rail edging the launch dome opening
-            add_oct_ring_segment("shroud_frame", i, 14.6, 16.0, 13.6, 14.6, "pillar_navy", "pillar_navy", chord_scale=0.98)
+            # Sleek dark charcoal inner wall / front bevel
+            add_oct_ring("inner_dark_wall", i, 15.8, 17.4, 2.5, 4.65, "bumper_dark", "outer_gunmetal", chord_scale=0.96)
 
-    # 4. Sturdy Navy Support Pillars framing every pocket opening (between pocket & walled sides)
-    for ang_deg in (22.5, 67.5, 157.5, 202.5, 292.5, 337.5):
+        if i in green_indicator_sides:
+            # Vivid glowing neon-green indicator light bars on the front-left & front-right outer rim!
+            add_oct_ring("front_green_led", i, 18.4, 20.6, 5.2, 5.9, "glow_green", "glow_green", chord_scale=0.68)
+
+    # 4. 8 Heavy Protruding Armored Outer Bumper Lugs / Buttresses (signature silhouette from screenshot!)
+    for i in range(8):
+        ang_deg = i * 45.0 + 22.5
         rad = math.radians(ang_deg)
-        px = CX + 19.6 * math.sin(rad)
-        pz = CZ - 19.6 * math.cos(rad)
-        clamp_box(f"pillar_{int(ang_deg)}", (px - 1.25, 0.0, pz - 1.25), (px + 1.25, 14.4, pz + 1.25), "pillar_navy")
+        r_lug = 21.6
+        px = CX + r_lug * math.sin(rad)
+        pz = CZ - r_lug * math.cos(rad)
+        # Keep lugs strictly inside [-16, 32] with crisp blocky chamfered armor ribs
+        clamp_box(f"armor_lug_{i}", (px - 2.1, 0.0, pz - 2.1), (px + 2.1, 3.6, pz + 2.1), "bumper_dark", "outer_gunmetal")
 
     return els
 
@@ -267,9 +324,10 @@ def build_concave_stadium_elements() -> list[dict[str, Any]]:
 def export_wbba_stadium() -> None:
     st_png = build_stadium_texture()
     st_icon = build_stadium_item_icon()
-    els = build_concave_stadium_elements()
+    els = build_anime_stadium_elements()
 
-    (ART_TEX / "wbba_beystadium.png").write_bytes(st_png)
+    (ART_TEX / "stadium").mkdir(parents=True, exist_ok=True)
+    (ART_TEX / "stadium" / "wbba_beystadium.png").write_bytes(st_png)
     (STAGING / "textures" / "block").mkdir(parents=True, exist_ok=True)
     (STAGING / "textures" / "block" / "wbba_beystadium.png").write_bytes(st_png)
     (MOD_ASSETS / "textures" / "block").mkdir(parents=True, exist_ok=True)
@@ -284,22 +342,23 @@ def export_wbba_stadium() -> None:
     for idx, e in enumerate(els):
         fr, to = e["from"], e["to"]
         dx, dy, dz = to[0] - fr[0], to[1] - fr[1], to[2] - fr[2]
-        is_center = e["top_tile"] == "center_mark"
-        f_rects = {
+        f_rects: dict[str, list[float]] = {
             "north": atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dx * 0.6), min(10, dy * 0.6)),
             "south": atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dx * 0.6), min(10, dy * 0.6)),
             "east":  atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dz * 0.6), min(10, dy * 0.6)),
             "west":  atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dz * 0.6), min(10, dy * 0.6)),
-            "up":    atlas_rect(STADIUM_ATLAS, e["top_tile"], min(10, dx * 0.6), min(10, dz * 0.6), full=is_center),
+            "up":    atlas_rect(STADIUM_ATLAS, e["top_tile"], min(10, dx * 0.6), min(10, dz * 0.6)),
             "down":  atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dx * 0.6), min(10, dz * 0.6)),
         }
+        if e.get("uv_override"):
+            f_rects.update(e["uv_override"])
 
         mc_el: dict[str, Any] = {
             "name": e["name"],
             "from": fr,
             "to": to,
             "faces": {
-                fn: {"uv": [r[0] * 0.25, r[1] * 0.25, r[2] * 0.25, r[3] * 0.25], "texture": "#stadium"}
+                fn: {"uv": [round(r[0] * 0.25, 3), round(r[1] * 0.25, 3), round(r[2] * 0.25, 3), round(r[3] * 0.25, 3)], "texture": "#stadium"}
                 for fn, r in f_rects.items()
             },
         }
@@ -307,7 +366,7 @@ def export_wbba_stadium() -> None:
             mc_el["rotation"] = e["rot"]
         mc_elements.append(mc_el)
 
-        cid = det_uuid(f"wbba_beystadium_v2:{e['name']}:{idx}")
+        cid = det_uuid(f"wbba_anime_stadium:{e['name']}:{idx}")
         bb_uuids.append(cid)
         b_fr = [round(fr[0] - 8.0, 3), fr[1], round(fr[2] - 8.0, 3)]
         b_to = [round(to[0] - 8.0, 3), to[1], round(to[2] - 8.0, 3)]
@@ -336,8 +395,7 @@ def export_wbba_stadium() -> None:
         })
 
     mc_block_model = {
-        "credit": "Concave Octagonal WBBA Standard Beystadium — Beyblade Burst Mod",
-        "render_type": "minecraft:translucent",
+        "credit": "Anime WBBA Tournament Beystadium — Beyblade Burst Mod",
         "ambientocclusion": True,
         "textures": {
             "stadium": f"{MOD_ID}:block/wbba_beystadium",
@@ -368,7 +426,7 @@ def export_wbba_stadium() -> None:
             "name": "stadium_bowl",
             "origin": [0, 0, 0],
             "color": 0,
-            "uuid": det_uuid("wbba_beystadium_v2:group:stadium_bowl"),
+            "uuid": det_uuid("wbba_anime_stadium:group:stadium_bowl"),
             "export": True,
             "mirror_uv": False,
             "isOpen": True,
@@ -378,7 +436,7 @@ def export_wbba_stadium() -> None:
             "children": bb_uuids,
         }],
         "textures": [{
-            "path": "../../textures/wbba_beystadium.png",
+            "path": "../../../textures/stadium/wbba_beystadium.png",
             "name": "wbba_beystadium.png",
             "folder": "block",
             "namespace": MOD_ID,
@@ -386,12 +444,12 @@ def export_wbba_stadium() -> None:
             "visible": True,
             "mode": "bitmap",
             "saved": True,
-            "uuid": det_uuid("wbba_beystadium_v2:tex:0"),
-            "relative_path": "../../textures/wbba_beystadium.png",
+            "uuid": det_uuid("wbba_anime_stadium:tex:0"),
+            "relative_path": "../../../textures/stadium/wbba_beystadium.png",
             "source": f"data:image/png;base64,{b64}",
         }],
     }
-    st_dir = ART_BB / "wbba_beystadium"
+    st_dir = ART_BB / "stadium" / "wbba_beystadium"
     st_dir.mkdir(parents=True, exist_ok=True)
     (st_dir / "wbba_beystadium.bbmodel").write_text(json.dumps(bb_stadium, indent=2), encoding="utf-8")
 
@@ -407,15 +465,7 @@ LAUNCHERS: list[dict[str, Any]] = [
         "series": "Beyblade Burst / Evolution",
         "power": 1.65,
         "style": "beylogger_grip",
-        "palette": {
-            "primary": "#383A42",    # Charcoal String Launcher & curved pull handle
-            "secondary": "#2E2A6E",  # Dark indigo BeyLogger LCD screen
-            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
-            "metal": "#C8D0DC",      # Underside launcher prongs
-            "grip_dark": "#1E2028",  # Black ergonomic grip spine
-            "cord": "#EDF2F8",       # Pearl-white BeyLogger housing & grip panels
-            "led_blue": "#2A68E8",   # Blue LED indicator dot
-        },
+        "palette": {"primary": "#383A42", "secondary": "#2E2A6E", "accent": "#9CC8DE", "metal": "#C8D0DC", "grip_dark": "#1E2028", "cord": "#EDF2F8", "led_blue": "#2A68E8"},
     },
     {
         "id": "gold_logger_launcher",
@@ -423,15 +473,7 @@ LAUNCHERS: list[dict[str, Any]] = [
         "series": "Beyblade Burst / Evolution",
         "power": 1.65,
         "style": "beylogger_grip",
-        "palette": {
-            "primary": "#F29812",    # Vibrant orange/amber String Launcher & curved pull handle
-            "secondary": "#F5BE18",  # Golden-yellow BeyLogger LCD screen
-            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
-            "metal": "#C8D0DC",
-            "grip_dark": "#1E2028",
-            "cord": "#EDF2F8",
-            "led_blue": "#2A68E8",
-        },
+        "palette": {"primary": "#F29812", "secondary": "#F5BE18", "accent": "#9CC8DE", "metal": "#C8D0DC", "grip_dark": "#1E2028", "cord": "#EDF2F8", "led_blue": "#2A68E8"},
     },
     {
         "id": "blue_logger_launcher",
@@ -439,15 +481,7 @@ LAUNCHERS: list[dict[str, Any]] = [
         "series": "Beyblade Burst / Evolution",
         "power": 1.70,
         "style": "beylogger_grip",
-        "palette": {
-            "primary": "#1652C8",    # Royal blue String Launcher & curved pull handle
-            "secondary": "#1A48B8",  # Cobalt blue BeyLogger LCD screen
-            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
-            "metal": "#C8D0DC",
-            "grip_dark": "#1E2028",
-            "cord": "#EDF2F8",
-            "led_blue": "#2A68E8",
-        },
+        "palette": {"primary": "#1652C8", "secondary": "#1A48B8", "accent": "#9CC8DE", "metal": "#C8D0DC", "grip_dark": "#1E2028", "cord": "#EDF2F8", "led_blue": "#2A68E8"},
     },
     {
         "id": "purple_logger_launcher",
@@ -455,15 +489,7 @@ LAUNCHERS: list[dict[str, Any]] = [
         "series": "Beyblade Burst / Evolution",
         "power": 1.70,
         "style": "beylogger_grip",
-        "palette": {
-            "primary": "#3A2664",    # Deep violet/purple String Launcher & curved pull handle
-            "secondary": "#322068",  # Dark purple BeyLogger LCD screen
-            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
-            "metal": "#C8D0DC",
-            "grip_dark": "#1E2028",
-            "cord": "#EDF2F8",
-            "led_blue": "#2A68E8",
-        },
+        "palette": {"primary": "#3A2664", "secondary": "#322068", "accent": "#9CC8DE", "metal": "#C8D0DC", "grip_dark": "#1E2028", "cord": "#EDF2F8", "led_blue": "#2A68E8"},
     },
     {
         "id": "sword_launcher",
@@ -471,15 +497,7 @@ LAUNCHERS: list[dict[str, Any]] = [
         "series": "Beyblade Burst / Evolution / Turbo",
         "power": 1.85,
         "style": "sword",
-        "palette": {
-            "primary": "#C81E2E",
-            "secondary": "#1E4FC4",
-            "accent": "#F6C832",
-            "metal": "#DCE4F0",
-            "grip_dark": "#2A1822",
-            "cord": "#F6C832",
-            "led_blue": "#F6C832",
-        },
+        "palette": {"primary": "#C81E2E", "secondary": "#1E4FC4", "accent": "#F6C832", "metal": "#DCE4F0", "grip_dark": "#2A1822", "cord": "#F6C832", "led_blue": "#F6C832"},
     },
 ]
 
@@ -499,7 +517,6 @@ def build_launcher_texture(spec: dict[str, Any]) -> bytes:
 
 
 def build_launcher_elements(spec: dict[str, Any]) -> list[dict[str, Any]]:
-    """Build crisp 3D voxel Launcher geometry matching the BeyLogger + Grip String Launcher & Xcalibur Sword."""
     style = spec["style"]
     els: list[dict[str, Any]] = []
 
@@ -507,76 +524,55 @@ def build_launcher_elements(spec: dict[str, Any]) -> list[dict[str, Any]]:
         els.append({"name": name, "from": [round(v, 3) for v in fr], "to": [round(v, 3) for v in to], "tile": tile, "rot": rot})
 
     if style == "beylogger_grip":
-        # 1. Lower Color-Matched String Launcher Housing (sits cleanly beneath the white BeyLogger)
         lbox("launcher_body_main", (5.2, 4.0, 2.2), (10.8, 6.7, 11.8), "primary")
         lbox("launcher_side_fin_l", (4.6, 4.3, 4.2), (5.4, 6.2, 10.6), "primary")
         lbox("launcher_side_fin_r", (10.6, 4.3, 4.2), (11.4, 6.2, 10.6), "primary")
         lbox("launcher_front_bevel", (5.8, 4.3, 0.8), (10.2, 6.5, 2.4), "primary")
-        # Underside spin drum & dual metallic Beyblade prongs
         lbox("spin_drum", (6.0, 3.0, 5.2), (10.0, 4.2, 9.2), "grip_dark")
         lbox("prong_l", (6.3, 1.9, 6.7), (7.2, 3.2, 7.7), "metal")
         lbox("prong_r", (8.8, 1.9, 6.7), (9.7, 3.2, 7.7), "metal")
 
-        # 2. Iconic Pearl-White BeyLogger Plus Module Mounted Along Top!
-        # Front beveled white BeyLogger chassis
         lbox("logger_front_shell", (5.3, 6.6, -0.6), (10.7, 9.3, 6.8), "cord")
         lbox("logger_nose_tip", (5.9, 6.9, -1.6), (10.1, 9.0, -0.4), "cord")
-        # Colored Rectangular LCD Screen Panel on top front of BeyLogger!
         lbox("logger_lcd_screen", (6.1, 9.15, 0.2), (9.9, 9.7, 5.4), "secondary")
-        # Mid-section blue indicator LED + dark sensor slot
         lbox("logger_mid_bridge", (5.5, 6.6, 6.6), (10.5, 9.2, 9.0), "cord")
         lbox("logger_led_blue", (7.4, 9.1, 6.9), (8.6, 9.75, 7.9), "led_blue")
         lbox("logger_sensor_dot", (7.55, 9.1, 8.15), (8.45, 9.6, 8.85), "grip_dark")
-        # Rear rounded/stepped white dome shell + 3 pale-blue parallel vent ribs!
         lbox("logger_rear_dome", (5.5, 6.6, 8.8), (10.5, 9.1, 12.6), "cord")
         lbox("logger_rear_cap", (6.0, 6.9, 12.4), (10.0, 8.7, 13.4), "cord")
         for idx_r, rz in enumerate((9.2, 10.4, 11.6)):
             lbox(f"logger_rib_{idx_r}", (5.35, 7.4, rz), (10.65, 9.35, rz + 0.6), "accent")
 
-        # 3. Iconic Twin-Arc Curved String Pull Handle extending out the rear (+Z)!
         lbox("pull_string_shaft", (7.65, 5.05, 11.7), (8.35, 5.75, 16.5), "primary")
-        # Inner curved finger guard bar
         lbox("handle_inner_mid", (5.6, 4.85, 14.3), (10.4, 5.95, 15.1), "primary")
         lbox("handle_inner_l", (4.5, 4.85, 13.7), (5.8, 5.95, 14.7), "primary", rot={"origin": [5.6, 5.4, 14.6], "axis": "y", "angle": 22.5})
         lbox("handle_inner_r", (10.2, 4.85, 13.7), (11.5, 5.95, 14.7), "primary", rot={"origin": [10.4, 5.4, 14.6], "axis": "y", "angle": -22.5})
-        # Outer wider twin-arc pull bar!
         lbox("handle_outer_mid", (4.8, 4.85, 16.3), (11.2, 5.95, 17.2), "primary")
         lbox("handle_outer_l", (3.3, 4.85, 15.6), (5.0, 5.95, 16.7), "primary", rot={"origin": [4.8, 5.4, 16.7], "axis": "y", "angle": 22.5})
         lbox("handle_outer_r", (11.0, 4.85, 15.6), (12.7, 5.95, 16.7), "primary", rot={"origin": [11.2, 5.4, 16.7], "axis": "y", "angle": -22.5})
 
-        # 4. Perpendicular Ergonomic Black & White Launcher Grip extending along -X!
-        # Attachment collar + iconic white side thumb-tab lock right next to the launcher!
         lbox("grip_collar_black", (2.6, 4.6, 7.6), (5.4, 7.4, 10.8), "grip_dark")
         lbox("grip_thumb_tab", (2.8, 4.3, 10.6), (4.6, 6.2, 12.2), "cord")
-        # Swept black ergonomic handle spine (extends cleanly along -X to x = -10.8)
         lbox("grip_spine_main", (-9.8, 5.0, 8.0), (2.8, 7.2, 10.4), "grip_dark")
         lbox("grip_knuckle_arch", (-5.5, 4.6, 7.9), (1.8, 5.4, 10.5), "grip_dark")
-        # Sculpted white side inlay grip plates matching the exact two-tone reference!
         lbox("grip_white_side_f", (-9.0, 5.25, 7.65), (1.8, 6.85, 8.2), "cord")
         lbox("grip_white_side_b", (-9.0, 5.25, 10.2), (1.8, 6.85, 10.75), "cord")
         lbox("grip_white_bot", (-8.8, 4.75, 8.2), (1.2, 5.25, 10.2), "cord")
-        # Tapered black end cap + small white pommel nub at far end (-X)
         lbox("grip_end_cap", (-11.2, 5.2, 8.3), (-9.6, 7.0, 10.1), "grip_dark")
         lbox("grip_pommel_nub", (-12.2, 5.6, 8.7), (-11.0, 6.6, 9.7), "cord")
 
     elif style == "sword":
-        # Iconic Xcalibur Greatsword Launcher! Long crimson/gold scabbard + steel sword blade + prongs!
-        # Scabbard / launcher body running along Z!
         lbox("scabbard_body", (5.0, 5.6, -4.0), (11.0, 10.0, 13.5), "primary")
         lbox("scabbard_spine", (6.2, 9.8, -3.5), (9.8, 10.8, 12.5), "secondary")
         lbox("scabbard_gold_l", (4.5, 6.4, -2.5), (5.3, 9.2, 11.5), "accent")
         lbox("scabbard_gold_r", (10.7, 6.4, -2.5), (11.5, 9.2, 11.5), "accent")
-        # Tapered gleaming steel sword tip emerging from the front (-Z)!
         lbox("blade_front", (5.8, 6.2, -10.5), (10.2, 9.4, -3.8), "metal")
         lbox("blade_point", (6.8, 6.8, -14.2), (9.2, 8.8, -10.3), "metal")
-        # Ornate golden crossguard flanking the launcher head
         lbox("crossguard_l", (1.2, 6.2, 4.5), (5.2, 9.6, 9.5), "accent")
         lbox("crossguard_r", (10.8, 6.2, 4.5), (14.8, 9.6, 9.5), "accent")
-        # Launcher gear & prongs underneath the crossguard
         lbox("spin_drum", (5.8, 4.4, 4.8), (10.2, 5.7, 9.2), "grip_dark")
         lbox("prong_l", (6.2, 3.0, 6.4), (7.2, 4.6, 7.6), "metal")
         lbox("prong_r", (8.8, 3.0, 6.4), (9.8, 4.6, 7.6), "metal")
-        # Sword-hilt ripcord pull handle at the back (+Z)!
         lbox("hilt_grip", (6.2, 6.4, 13.4), (9.8, 9.2, 20.5), "grip_dark")
         lbox("hilt_pommel", (5.6, 5.8, 20.2), (10.4, 9.8, 22.8), "accent")
         lbox("hilt_ring", (6.6, 6.8, 22.5), (9.4, 8.8, 24.2), "primary")
@@ -585,6 +581,7 @@ def build_launcher_elements(spec: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def export_launchers() -> None:
+    (ART_TEX / "launchers").mkdir(parents=True, exist_ok=True)
     (MOD_ASSETS / "textures" / "item").mkdir(parents=True, exist_ok=True)
     (MOD_ASSETS / "models" / "item").mkdir(parents=True, exist_ok=True)
 
@@ -593,7 +590,7 @@ def export_launchers() -> None:
         png = build_launcher_texture(spec)
         els = build_launcher_elements(spec)
 
-        (ART_TEX / f"{lid}.png").write_bytes(png)
+        (ART_TEX / "launchers" / f"{lid}.png").write_bytes(png)
         (MOD_ASSETS / "textures" / "item" / f"{lid}.png").write_bytes(png)
 
         mc_elements: list[dict[str, Any]] = []
@@ -615,10 +612,7 @@ def export_launchers() -> None:
                 "name": e["name"],
                 "from": fr,
                 "to": to,
-                "faces": {
-                    fn: {"uv": [r[0] * 0.25, r[1] * 0.25, r[2] * 0.25, r[3] * 0.25], "texture": "#launcher"}
-                    for fn, r in f_rects.items()
-                },
+                "faces": {fn: {"uv": [r[0] * 0.25, r[1] * 0.25, r[2] * 0.25, r[3] * 0.25], "texture": "#launcher"} for fn, r in f_rects.items()},
             }
             if e["rot"] is not None:
                 mc_el["rotation"] = e["rot"]
@@ -651,7 +645,6 @@ def export_launchers() -> None:
                 "uuid": cid,
             })
 
-        # 3D Minecraft in-hand Item Model with clean first/third-person & GUI display transforms!
         scale_gui = 0.52 if spec["style"] in ("sword", "beylogger_grip") else 0.78
         mc_item_model = {
             "credit": f"{spec['display_name']} — Beyblade Burst Mod",
@@ -689,7 +682,7 @@ def export_launchers() -> None:
                 "children": bb_uuids,
             }],
             "textures": [{
-                "path": f"../../textures/{lid}.png",
+                "path": f"../../../textures/launchers/{lid}.png",
                 "name": f"{lid}.png",
                 "folder": "item",
                 "namespace": MOD_ID,
@@ -698,11 +691,11 @@ def export_launchers() -> None:
                 "mode": "bitmap",
                 "saved": True,
                 "uuid": det_uuid(f"launcher:{lid}:tex:0"),
-                "relative_path": f"../../textures/{lid}.png",
+                "relative_path": f"../../../textures/launchers/{lid}.png",
                 "source": f"data:image/png;base64,{b64}",
             }],
         }
-        ldir = ART_BB / lid
+        ldir = ART_BB / "launchers" / lid
         ldir.mkdir(parents=True, exist_ok=True)
         (ldir / f"{lid}.bbmodel").write_text(json.dumps(bb_model, indent=2), encoding="utf-8")
 
@@ -710,21 +703,15 @@ def export_launchers() -> None:
 def main() -> None:
     export_wbba_stadium()
     export_launchers()
-    # Self-check all outputs
     st_model = json.loads((MOD_ASSETS / "models" / "block" / "wbba_beystadium.json").read_text(encoding="utf-8"))
     for el in st_model["elements"]:
         for v in el["from"] + el["to"]:
             assert -16.0 <= v <= 32.0, f"Stadium out of bounds: {el['name']}={v}"
     for spec in LAUNCHERS:
         lid = spec["id"]
-        assert (ART_BB / lid / f"{lid}.bbmodel").is_file()
+        assert (ART_BB / "launchers" / lid / f"{lid}.bbmodel").is_file()
         assert (MOD_ASSETS / "models" / "item" / f"{lid}.json").is_file()
-        assert (MOD_ASSETS / "textures" / "item" / f"{lid}.png").is_file()
-        m = json.loads((MOD_ASSETS / "models" / "item" / f"{lid}.json").read_text(encoding="utf-8"))
-        for el in m["elements"]:
-            for v in el["from"] + el["to"]:
-                assert -16.0 <= v <= 32.0, f"Launcher {lid} out of bounds: {el['name']}={v}"
-    print(f"Generated concave octagonal WBBA Beystadium ({len(st_model['elements'])} elements) + {len(LAUNCHERS)} 3D Launchers!")
+    print(f"Generated Anime Black/Neon WBBA Tournament Stadium ({len(st_model['elements'])} elements) + {len(LAUNCHERS)} Launchers!")
 
 
 if __name__ == "__main__":

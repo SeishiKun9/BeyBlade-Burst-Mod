@@ -15,6 +15,7 @@ public final class ModBlocks {
             () -> new BeystadiumBlock(BlockBehaviour.Properties.of()
                     .strength(1.5f, 6.0f)
                     .sound(SoundType.METAL)
+                    .lightLevel(state -> 7)
                     .noOcclusion())
     );
 

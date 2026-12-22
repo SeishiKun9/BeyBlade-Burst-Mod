@@ -1,7 +1,8 @@
-"""Build Minecraft-native voxel Blender scenes & renders for all 26 Attack Beyblades + WBBA Beystadium.
+"""Build Minecraft-native voxel Blender scenes & renders using the organized art/ folder hierarchy.
 
 Run inside Blender headless:
   blender --background --python-exit-code 1 --python art/tools/generate_s1_attack_blender.py
+  Optional flags: --stadium-only | --launchers-only
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from mathutils import Euler, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "art" / "tools"))
-from generate_s1_attack_models import ALL_ATTACK_ROSTER, encode_png, pixel_hash  # noqa: E402
+from generate_s1_attack_models import ALL_ATTACK_ROSTER, SYS_DIR, encode_png, pixel_hash  # noqa: E402
 
 ART_BB = ROOT / "art" / "blockbench"
 ART_TEX = ROOT / "art" / "textures"
@@ -46,7 +47,12 @@ def bb_to_bl(x: float, y: float, z: float) -> Vector:
 
 
 def make_minecraft_material(
-    name: str, tex_path: Path, roughness: float = 0.78, metallic: float = 0.06, use_alpha: bool = False
+    name: str,
+    tex_path: Path,
+    roughness: float = 0.78,
+    metallic: float = 0.06,
+    use_alpha: bool = False,
+    emission_strength: float = 0.0,
 ) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     nt = ensure_node_tree(mat)
@@ -60,6 +66,12 @@ def make_minecraft_material(
         nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
         if use_alpha and "Alpha" in bsdf.inputs:
             nt.links.new(tex_node.outputs["Alpha"], bsdf.inputs["Alpha"])
+        if emission_strength > 0.0:
+            for ekey in ("Emission Color", "Emission"):
+                if ekey in bsdf.inputs:
+                    nt.links.new(tex_node.outputs["Color"], bsdf.inputs[ekey])
+                    break
+            set_bsdf(bsdf, "Emission Strength", emission_strength)
         set_bsdf(bsdf, "Roughness", roughness)
         set_bsdf(bsdf, "Metallic", metallic)
         set_bsdf(bsdf, "Specular IOR Level", 0.22, ("Specular",))
@@ -73,6 +85,7 @@ def make_minecraft_material(
 
 
 def make_mc_stone_floor_texture(out_path: Path) -> Path:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     base_shades = [(132, 136, 142, 255), (124, 128, 134, 255), (114, 118, 124, 255), (142, 146, 152, 255)]
     border_hi = (154, 158, 164, 255)
     border_lo = (96, 100, 108, 255)
@@ -153,6 +166,7 @@ def import_bbmodel_tree(
     tex_h: int,
     mat: bpy.types.Material,
     parent: bpy.types.Object | None,
+    glow_mat: bpy.types.Material | None = None,
 ) -> bpy.types.Object:
     grp = bpy.data.objects.new(node["name"], None)
     bpy.context.scene.collection.objects.link(grp)
@@ -161,17 +175,26 @@ def import_bbmodel_tree(
     grp["bb_pivot"] = node.get("origin", [0.0, 0.0, 0.0])
     for child in node.get("children", []):
         if isinstance(child, str):
-            build_cube_mesh_from_bb(el_by_uuid[child], tex_w, tex_h, mat, grp)
+            el = el_by_uuid[child]
+            use_mat = glow_mat if (glow_mat is not None and any(k in el["name"] for k in ("amber", "green_led"))) else mat
+            build_cube_mesh_from_bb(el, tex_w, tex_h, use_mat, grp)
         elif isinstance(child, dict):
-            import_bbmodel_tree(child, el_by_uuid, tex_w, tex_h, mat, grp)
+            import_bbmodel_tree(child, el_by_uuid, tex_w, tex_h, mat, grp, glow_mat=glow_mat)
     return grp
 
 
-def load_bbmodel_into_scene(model_id: str, use_alpha: bool = False, loc: tuple[float, float, float] = (0, 0, 0), rot_z_deg: float = 0.0) -> bpy.types.Object:
-    bb_path = ART_BB / model_id / f"{model_id}.bbmodel"
-    tex_path = ART_TEX / f"{model_id}.png"
+def load_bbmodel_from_paths(
+    model_id: str,
+    bb_path: Path,
+    tex_path: Path,
+    use_alpha: bool = False,
+    loc: tuple[float, float, float] = (0, 0, 0),
+    rot_z_deg: float = 0.0,
+    stadium_glow: bool = False,
+) -> bpy.types.Object:
     bb = json.loads(bb_path.read_text(encoding="utf-8"))
     mat = make_minecraft_material(f"mat_{model_id}", tex_path, roughness=0.76, metallic=0.06, use_alpha=use_alpha)
+    glow_mat = make_minecraft_material(f"mat_{model_id}_glow", tex_path, roughness=0.35, metallic=0.0, emission_strength=1.45) if stadium_glow else None
     el_by_uuid = {el["uuid"]: el for el in bb["elements"]}
     tex_w, tex_h = bb["resolution"]["width"], bb["resolution"]["height"]
     wrapper = bpy.data.objects.new(f"asset_{model_id}", None)
@@ -179,15 +202,15 @@ def load_bbmodel_into_scene(model_id: str, use_alpha: bool = False, loc: tuple[f
     wrapper.rotation_euler = Euler((0.0, 0.0, math.radians(rot_z_deg)), "XYZ")
     bpy.context.scene.collection.objects.link(wrapper)
     for root_node in bb["outliner"]:
-        import_bbmodel_tree(root_node, el_by_uuid, tex_w, tex_h, mat, wrapper)
+        import_bbmodel_tree(root_node, el_by_uuid, tex_w, tex_h, mat, wrapper, glow_mat=glow_mat)
     return wrapper
 
 
 def setup_minecraft_stage(
     scene: bpy.types.Scene,
     floor_tex: Path,
-    cam_loc: tuple[float, float, float] = (0.94, -1.16, 0.84),
-    cam_target: tuple[float, float, float] = (0.0, 0.0, 0.19),
+    cam_loc: tuple[float, float, float] = (0.76, -0.94, 0.58),
+    cam_target: tuple[float, float, float] = (0.0, 0.0, 0.18),
     res: int = 512,
 ) -> None:
     bm = bmesh.new()
@@ -221,7 +244,7 @@ def setup_minecraft_stage(
         bg.inputs["Strength"].default_value = 0.78
 
     sun_data = bpy.data.lights.new("MinecraftSun", type="SUN")
-    sun_data.energy = 3.2
+    sun_data.energy = 3.1
     sun_data.angle = math.radians(4.0)
     sun_data.color = (1.0, 0.98, 0.92)
     sun = bpy.data.objects.new("MinecraftSun", sun_data)
@@ -263,6 +286,7 @@ def setup_minecraft_stage(
 
 
 def build_contact_sheet(render_paths: list[Path], out_path: Path, cols: int, rows: int, tile: int = 256) -> None:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     width, height = cols * tile, rows * tile
     sheet = bpy.data.images.new(out_path.stem, width=width, height=height, alpha=True)
     buf = [0.08, 0.10, 0.13, 1.0] * (width * height)
@@ -287,98 +311,111 @@ def build_contact_sheet(render_paths: list[Path], out_path: Path, cols: int, row
 
 
 def main() -> None:
-    ART_BLENDER.mkdir(parents=True, exist_ok=True)
-    ART_RENDERS.mkdir(parents=True, exist_ok=True)
-    floor_tex = make_mc_stone_floor_texture(ART_TEX / "_mc_stadium_floor_ref.png")
+    floor_tex = make_mc_stone_floor_texture(ART_TEX / "_ref" / "_mc_stadium_floor_ref.png")
+    stadium_only = "--stadium-only" in sys.argv
     launchers_only = "--launchers-only" in sys.argv
+    showcases = ART_RENDERS / "showcases"
+    showcases.mkdir(parents=True, exist_ok=True)
 
-    render_paths: list[Path] = []
-    evo_turbo_paths: list[Path] = []
-    if not launchers_only:
+    # 1. Beyblades (unless skipped)
+    if not stadium_only and not launchers_only:
+        render_paths: list[Path] = []
+        evo_turbo_paths: list[Path] = []
+        by_id: dict[str, Path] = {}
         for spec in ALL_ATTACK_ROSTER:
             mid = spec["id"]
+            era = SYS_DIR[spec["system"]]
             bpy.ops.wm.read_factory_settings(use_empty=True)
             scene = bpy.context.scene
-            scene["beyblade_id"] = mid
-            scene["beyblade_series"] = spec["series"]
-            load_bbmodel_into_scene(mid)
-            # Closer, lower 3/4 hero camera so 3D blade pitch, Forge Disc, Disc Frame & Driver depth show crisply!
-            setup_minecraft_stage(scene, floor_tex, cam_loc=(0.76, -0.94, 0.58), cam_target=(0.0, 0.0, 0.18), res=512)
+            load_bbmodel_from_paths(mid, ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel", ART_TEX / "beyblades" / f"{mid}.png")
+            setup_minecraft_stage(scene, floor_tex)
 
-            out_dir = ART_BLENDER / mid
-            out_dir.mkdir(parents=True, exist_ok=True)
-            bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / f"{mid}.blend"))
+            bdir = ART_BLENDER / "beyblades" / era / mid
+            bdir.mkdir(parents=True, exist_ok=True)
+            bpy.ops.wm.save_as_mainfile(filepath=str(bdir / f"{mid}.blend"))
 
-            render_path = ART_RENDERS / f"{mid}_preview.png"
-            scene.render.filepath = str(render_path)
+            rdir = ART_RENDERS / "beyblades" / era
+            rdir.mkdir(parents=True, exist_ok=True)
+            rpath = rdir / f"{mid}_preview.png"
+            scene.render.filepath = str(rpath)
             bpy.ops.render.render(write_still=True)
-            render_paths.append(render_path)
+            render_paths.append(rpath)
+            by_id[mid] = rpath
             if spec["system"] in ("god_layer", "cho_z"):
-                evo_turbo_paths.append(render_path)
+                evo_turbo_paths.append(rpath)
 
-        build_contact_sheet(render_paths[:12], ART_RENDERS / "s1_attack_showcase.png", cols=4, rows=3, tile=320)
-        build_contact_sheet(evo_turbo_paths, ART_RENDERS / "evo_turbo_attack_showcase.png", cols=4, rows=4, tile=288)
-        build_contact_sheet(render_paths, ART_RENDERS / "all_attack_showcase.png", cols=6, rows=5, tile=224)
-
+        build_contact_sheet(render_paths[:12], showcases / "s1_attack_showcase.png", cols=4, rows=3, tile=320)
+        build_contact_sheet(evo_turbo_paths, showcases / "evo_turbo_attack_showcase.png", cols=4, rows=4, tile=288)
+        build_contact_sheet(render_paths, showcases / "all_attack_showcase.png", cols=6, rows=5, tile=224)
         hero_ids = [
             "valkyrie_wing_accel", "victory_valkyrie_boost_variable", "xeno_xcalibur_magnum_impact", "lost_longinus_nine_spiral",
             "god_valkyrie_6vortex_reboot", "nightmare_longinus_destroy", "buster_xcalibur_1dash_sword", "cho_z_valkyrie_zenith_evolution",
         ]
-        hero_paths = [ART_RENDERS / f"{hid}_preview.png" for hid in hero_ids]
-        build_contact_sheet(hero_paths, ART_RENDERS / "hero_anime_comparison.png", cols=4, rows=2, tile=448)
+        build_contact_sheet([by_id[h] for h in hero_ids], showcases / "hero_anime_comparison.png", cols=4, rows=2, tile=448)
 
-    # Render all 4 BeyLogger + Grip String Launchers + Xcalibur Sword Launcher!
-    launcher_ids = [
-        "dark_logger_launcher",
-        "gold_logger_launcher",
-        "blue_logger_launcher",
-        "purple_logger_launcher",
-        "sword_launcher",
-    ]
-    launcher_paths: list[Path] = []
-    for lid in launcher_ids:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        scene = bpy.context.scene
-        scene["asset_id"] = lid
-        load_bbmodel_into_scene(lid)
-        if lid == "sword_launcher":
-            cam_loc, cam_tgt = (1.55, -1.75, 1.15), (0.05, 0.0, 0.42)
-        else:
-            cam_loc, cam_tgt = (-0.95, -2.15, 1.45), (-0.20, -0.05, 0.40)
-        setup_minecraft_stage(scene, floor_tex, cam_loc=cam_loc, cam_target=cam_tgt, res=512)
-        ldir = ART_BLENDER / lid
-        ldir.mkdir(parents=True, exist_ok=True)
-        bpy.ops.wm.save_as_mainfile(filepath=str(ldir / f"{lid}.blend"))
-        rpath = ART_RENDERS / f"{lid}_preview.png"
-        scene.render.filepath = str(rpath)
-        bpy.ops.render.render(write_still=True)
-        launcher_paths.append(rpath)
-    build_contact_sheet(launcher_paths[:4], ART_RENDERS / "launchers_showcase.png", cols=2, rows=2, tile=448)
+    # 2. Launchers (unless stadium-only)
+    if not stadium_only:
+        launcher_ids = ["dark_logger_launcher", "gold_logger_launcher", "blue_logger_launcher", "purple_logger_launcher", "sword_launcher"]
+        launcher_paths: list[Path] = []
+        (ART_RENDERS / "launchers").mkdir(parents=True, exist_ok=True)
+        for lid in launcher_ids:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            scene = bpy.context.scene
+            load_bbmodel_from_paths(lid, ART_BB / "launchers" / lid / f"{lid}.bbmodel", ART_TEX / "launchers" / f"{lid}.png")
+            if lid == "sword_launcher":
+                cam_loc, cam_tgt = (1.55, -1.75, 1.15), (0.05, 0.0, 0.42)
+            else:
+                cam_loc, cam_tgt = (-0.95, -2.15, 1.45), (-0.20, -0.05, 0.40)
+            setup_minecraft_stage(scene, floor_tex, cam_loc=cam_loc, cam_target=cam_tgt, res=512)
+            ldir = ART_BLENDER / "launchers" / lid
+            ldir.mkdir(parents=True, exist_ok=True)
+            bpy.ops.wm.save_as_mainfile(filepath=str(ldir / f"{lid}.blend"))
+            rpath = ART_RENDERS / "launchers" / f"{lid}_preview.png"
+            scene.render.filepath = str(rpath)
+            bpy.ops.render.render(write_still=True)
+            launcher_paths.append(rpath)
+        build_contact_sheet(launcher_paths[:4], showcases / "launchers_showcase.png", cols=2, rows=2, tile=448)
+        if launchers_only:
+            return
 
-    if launchers_only:
-        print("ALL 5 LAUNCHERS RENDERED!")
-        return
-
-    # Render Concave Octagonal WBBA Standard Beystadium + Live Battle Diorama (down in the sunken pit!)
+    # 3. Anime Charcoal & Neon WBBA Tournament Beystadium + Battle Showcase!
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene["asset_id"] = "wbba_beystadium"
-    load_bbmodel_into_scene("wbba_beystadium", use_alpha=True)
-    setup_minecraft_stage(scene, floor_tex, cam_loc=(3.2, -3.9, 3.25), cam_target=(0.0, 0.0, 0.32), res=800)
+    load_bbmodel_from_paths(
+        "wbba_beystadium",
+        ART_BB / "stadium" / "wbba_beystadium" / "wbba_beystadium.bbmodel",
+        ART_TEX / "stadium" / "wbba_beystadium.png",
+        stadium_glow=True,
+    )
+    # Match the iconic front-elevated anime viewing angle!
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(0.0, -4.25, 2.85), cam_target=(0.0, 0.0, 0.14), res=800)
 
-    st_dir = ART_BLENDER / "wbba_beystadium"
-    st_dir.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(st_dir / "wbba_beystadium.blend"))
-    scene.render.filepath = str(ART_RENDERS / "wbba_beystadium_preview.png")
+    sdir = ART_BLENDER / "stadium" / "wbba_beystadium"
+    sdir.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(sdir / "wbba_beystadium.blend"))
+
+    (ART_RENDERS / "stadium").mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(ART_RENDERS / "stadium" / "wbba_beystadium_preview.png")
     bpy.ops.render.render(write_still=True)
 
-    # Live Battle Showcase: Cho-Z Valkyrie vs Bloody Longinus down inside the sunken concave pit (z=0.08)!
-    load_bbmodel_into_scene("cho_z_valkyrie_zenith_evolution", loc=(-0.38, 0.18, 0.085), rot_z_deg=25.0)
-    load_bbmodel_into_scene("bloody_longinus_13_jolt", loc=(0.38, -0.18, 0.085), rot_z_deg=-40.0)
-    scene.render.filepath = str(ART_RENDERS / "wbba_stadium_battle.png")
+    # Battle Diorama: Victory Valkyrie vs Lost Longinus clashing over the neon blue crosshairs & red ring!
+    load_bbmodel_from_paths(
+        "victory_valkyrie_boost_variable",
+        ART_BB / "beyblades" / "burst_dual_layer" / "victory_valkyrie_boost_variable" / "victory_valkyrie_boost_variable.bbmodel",
+        ART_TEX / "beyblades" / "victory_valkyrie_boost_variable.png",
+        loc=(-0.45, 0.15, 0.08),
+        rot_z_deg=25.0,
+    )
+    load_bbmodel_from_paths(
+        "lost_longinus_nine_spiral",
+        ART_BB / "beyblades" / "burst_dual_layer" / "lost_longinus_nine_spiral" / "lost_longinus_nine_spiral.bbmodel",
+        ART_TEX / "beyblades" / "lost_longinus_nine_spiral.png",
+        loc=(0.45, -0.15, 0.08),
+        rot_z_deg=-40.0,
+    )
+    scene.render.filepath = str(showcases / "wbba_stadium_battle.png")
     bpy.ops.render.render(write_still=True)
-
-    print("ALL 26 3D-DEPTH ANIME MODELS + 4 3D LAUNCHERS + CONCAVE WBBA BEYSTADIUM COMPLETE!")
+    print("RENDERED ANIME BLACK & NEON WBBA BEYSTADIUM + BATTLE DIORAMA!")
 
 
 if __name__ == "__main__":
