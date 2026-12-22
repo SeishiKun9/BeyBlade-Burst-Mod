@@ -155,7 +155,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_BEYBLADE_ID, spec.id());
         this.entityData.set(DATA_LEFT_SPIN, spec.leftSpin());
         this.maxStamina = spec.maxStaminaTicks() * powerMultiplier;
-        this.maxHealth = 100.0f + spec.defense() * 14.0f + spec.weight() * 6.0f;
+        this.maxHealth = spec.maxHealthPoints();
         this.launchGradeScale = gradeScale;
         this.entityData.set(DATA_MAX_STAMINA, this.maxStamina);
         this.entityData.set(DATA_STAMINA, this.maxStamina);
@@ -406,7 +406,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             int active = skill != null ? skill.activeTicks() : 14;
             float cost = skill != null ? skill.staminaCost() : 9.0f;
             float gain = skill != null ? skill.staminaGain() : 0.0f;
-            float speed = skill != null ? skill.dashSpeed() : (0.35f + spec.attack() * 0.013f);
+            float baseDash = skill != null ? skill.dashSpeed() : (0.33f + spec.attack() * 0.012f);
+            float speed = baseDash * (0.86f + spec.speed() * 0.020f);
 
             boolean awakened = skill != null && this.entityData.get(DATA_RESONANCE) >= 100.0f;
             if (awakened) {
@@ -528,17 +529,19 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 }
             }
         } else if (cmd == BeybladeCommandPayload.CMD_EVADE) {
+            int evadeCd = Math.max(16, 25 - (spec.speed() / 2));
+            double evadeBurst = 0.26 + spec.speed() * 0.015;
             this.activeSkill = null;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_EVADE);
             this.entityData.set(DATA_ACTIVE_SKILL, -1);
-            this.entityData.set(DATA_CMD_COOLDOWN, 22);
-            this.entityData.set(DATA_CMD_MAX_COOLDOWN, 22);
+            this.entityData.set(DATA_CMD_COOLDOWN, evadeCd);
+            this.entityData.set(DATA_CMD_MAX_COOLDOWN, evadeCd);
             this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 7.0f));
             this.commandTicks = 11;
             this.evadeDodgeTicks = 9;
             this.knockbackTicks = 0;
 
-            this.setDeltaMovement(new Vec3(tx * 0.38 - rx * 0.10, 0.0, tz * 0.38 - rz * 0.10));
+            this.setDeltaMovement(new Vec3(tx * evadeBurst - rx * 0.10, 0.0, tz * evadeBurst - rz * 0.10));
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.15, this.getZ(), 12, 0.18, 0.06, 0.18, 0.05);
                 sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.7f, 1.85f);
@@ -692,16 +695,19 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
 
-        // Defense types conserve stamina while holding calm center stage
-        float drainRate = (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE && stadiumPos != null
-                && Math.hypot(this.getX() - (stadiumPos.getX() + 0.5), this.getZ() - (stadiumPos.getZ() + 0.5)) < 0.85)
-                ? 0.84f : 1.0f;
+        // Stamina types conserve spin best; Defense types conserve stamina while holding calm center stage
+        boolean holdingCenter = stadiumPos != null
+                && Math.hypot(this.getX() - (stadiumPos.getX() + 0.5), this.getZ() - (stadiumPos.getZ() + 0.5)) < 0.85;
+        float drainRate = spec.type() == BeybladeCatalog.BeybladeType.STAMINA
+                ? 0.80f
+                : ((spec.type() == BeybladeCatalog.BeybladeType.DEFENSE && holdingCenter) ? 0.86f : 1.0f);
         float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - drainRate);
         this.entityData.set(DATA_STAMINA, stamina);
         this.spinTicks++;
 
-        // Smooth Defense Shield / Balance recovery while spinning stably
-        float shieldRegen = (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE && drainRate < 1.0f) ? 0.65f : 0.30f;
+        // Smooth Defense Shield / Balance recovery scaled directly by the Defense stat
+        float shieldRegen = 0.18f + spec.defense() * 0.042f
+                + (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE && holdingCenter ? 0.15f : 0.0f);
         float curShield = this.entityData.get(DATA_DEFENSE_SHIELD);
         if (curShield < 100.0f) {
             this.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, curShield + shieldRegen));
@@ -802,7 +808,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     // Defense-Type Logic: Most go straight to Center Stage and anchor the center pit!
                     boolean counterPatrol = isCounterDefenseStyle(spec.id());
                     double targetRadius = counterPatrol ? (0.34 + 0.24 * spinRatio) : (0.12 + 0.18 * spinRatio);
-                    double maxOrbit = (counterPatrol ? 0.115 : 0.072) + spec.agility() * 0.007;
+                    double maxOrbit = (counterPatrol ? 0.105 : 0.068) + spec.speed() * 0.008;
                     double targetTan = maxOrbit * (0.25 + 0.75 * Math.sqrt(spinRatio));
 
                     if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
@@ -833,14 +839,33 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                             }
                         }
                     }
+                } else if (spec.type() == BeybladeCatalog.BeybladeType.STAMINA) {
+                    // Stamina-Type Logic: Smooth, low-friction inner-mid orbit at Average Speed to outlast & spin-steal!
+                    double maxOrbit = (0.110 + spec.speed() * 0.009) * Math.max(0.80, Math.min(1.25, launchGradeScale));
+                    double targetTan = maxOrbit * (0.22 + 0.78 * Math.sqrt(spinRatio));
+                    double targetRadius = 0.34 + 0.32 * spinRatio;
+
+                    if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+                        targetRadius = 0.26;
+                        targetTan *= 0.65;
+                    } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
+                        targetRadius = Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.50, 1.70);
+                        targetTan *= 1.65;
+                    }
+
+                    vTan += (targetTan - vTan) * 0.17;
+                    double radialPull = (targetRadius - dist) * 0.055;
+                    vRad = vRad * 0.84 + radialPull;
+                    vRad = Math.max(-0.18, Math.min(0.18, vRad));
+                    vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
                 } else {
-                    // Desired orbital speed & Attack-type flower-pattern target radius based on current RPM
-                    double maxOrbit = (0.145 + spec.agility() * 0.011) * Math.max(0.75, Math.min(1.30, launchGradeScale));
+                    // Desired orbital speed & Attack-type flower-pattern target radius driven by High Speed!
+                    double maxOrbit = (0.140 + spec.speed() * 0.012) * Math.max(0.75, Math.min(1.30, launchGradeScale));
                     double targetTan = maxOrbit * (0.18 + 0.82 * Math.sqrt(spinRatio));
 
                     double baseRadius = BeystadiumBlock.INNER_DISH_RADIUS * (0.10 + 0.62 * spinRatio);
                     double flowerWave = spinRatio > 0.28
-                            ? Math.sin(this.spinTicks * (0.11 + spec.agility() * 0.008)) * (0.55 * spinRatio)
+                            ? Math.sin(this.spinTicks * (0.10 + spec.speed() * 0.008)) * (0.55 * spinRatio)
                             : 0.0;
                     double targetRadius = Math.max(0.12, Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.35, baseRadius + flowerWave));
 
@@ -864,7 +889,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                             Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
                             double foeDist = toFoe.length();
                             if (foeDist > 0.45 && foeDist < 4.5) {
-                                double hunt = 0.014 + spec.attack() * 0.0012;
+                                double hunt = 0.010 + spec.speed() * 0.0010 + spec.attack() * 0.0005;
                                 vel = vel.add(toFoe.x / foeDist * hunt, 0.0, toFoe.z / foeDist * hunt);
                             }
                         }
@@ -920,7 +945,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
         } else if (this.onGround() && stamina > 40.0f && (state == STATE_SPIN || state == STATE_LAUNCH)) {
             double speed = Math.hypot(vel.x, vel.z);
-            double targetSpeed = 0.09 + spec.agility() * 0.012;
+            double targetSpeed = 0.09 + spec.speed() * 0.012;
             if (speed > 0.01) {
                 double turn = spec.leftSpin() ? 0.14 : -0.14;
                 double cos = Math.cos(turn);
@@ -1153,9 +1178,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
 
         double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale * foeOffense * selfDefense
-                / Math.max(0.6, selfSpec.weight() * 0.12);
+                / Math.max(0.75, 0.55 + selfSpec.weight() * 0.065 + selfSpec.defense() * 0.055);
         double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * foeDefense
-                / Math.max(0.6, foeSpec.weight() * 0.12);
+                / Math.max(0.75, 0.55 + foeSpec.weight() * 0.065 + foeSpec.defense() * 0.055);
 
         double selfLift = computeClashLift(foe.activeSkill, foeCmd);
         double foeLift = computeClashLift(this.activeSkill, selfCmd);
@@ -1699,8 +1724,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         float nextStamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - staDmg);
         this.entityData.set(DATA_STAMINA, nextStamina);
 
-        // Drain Defense Shield on heavy hits (gives real tactical depth to guarding!)
-        float shieldDrain = (10.0f + attacker.attack() * 1.4f) * (attackerBoosted ? 1.25f : 1.0f) * (defenderGuarding ? 0.65f : 1.0f);
+        // Drain Defense Shield on heavy hits (High Defense resists guard break!)
+        float shieldDrain = ((10.0f + attacker.attack() * 1.4f) * (attackerBoosted ? 1.25f : 1.0f) * (defenderGuarding ? 0.65f : 1.0f))
+                / (1.0f + self.defense() * 0.05f);
         this.entityData.set(DATA_DEFENSE_SHIELD, Math.max(0.0f, this.entityData.get(DATA_DEFENSE_SHIELD) - shieldDrain));
 
         // Deterministic Health (Structural Burst Integrity) damage -> Burst Finish at 0 HP!
@@ -1737,7 +1763,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.maxStamina = tag.contains("MaxStamina") ? tag.getFloat("MaxStamina") : Math.max(1.0f, tag.getFloat("Stamina"));
         this.entityData.set(DATA_MAX_STAMINA, this.maxStamina);
         BeybladeCatalog.BeybladeSpec spec = getSpec();
-        this.maxHealth = tag.contains("MaxHealth") ? tag.getFloat("MaxHealth") : (100.0f + spec.defense() * 14.0f + spec.weight() * 6.0f);
+        this.maxHealth = tag.contains("MaxHealth") ? tag.getFloat("MaxHealth") : spec.maxHealthPoints();
         this.entityData.set(DATA_MAX_HEALTH, this.maxHealth);
         this.entityData.set(DATA_HEALTH, tag.contains("BeyHealth") ? tag.getFloat("BeyHealth") : this.maxHealth);
         this.entityData.set(DATA_DEFENSE_SHIELD, tag.contains("DefenseShield") ? tag.getFloat("DefenseShield") : 100.0f);

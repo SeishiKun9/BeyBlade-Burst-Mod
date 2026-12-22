@@ -124,6 +124,12 @@ public class BeybladePartItem extends Item {
         if (beyId != null) {
             BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.getOrDefault(beyId);
             tooltip.add(Component.literal("From: " + spec.displayName() + " (" + spec.systemLabel() + ")").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.empty()
+                    .append(Component.literal("HP " + spec.health()).withStyle(ChatFormatting.RED))
+                    .append(Component.literal("  ATK " + spec.attack()).withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal("  DEF " + spec.defense()).withStyle(ChatFormatting.AQUA))
+                    .append(Component.literal("  STA " + spec.stamina()).withStyle(ChatFormatting.GREEN))
+                    .append(Component.literal("  SPD " + spec.speed()).withStyle(ChatFormatting.YELLOW)));
         } else {
             tooltip.add(Component.literal("Blank Part Template — Craft specific parts at the Beyblade Workbench!").withStyle(ChatFormatting.GRAY));
         }

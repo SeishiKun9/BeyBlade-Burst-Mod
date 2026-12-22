@@ -133,22 +133,24 @@ public class BeybladeItem extends Item {
             }
 
             boolean isDef = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE;
-            double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist) + (isDef ? 0.32 : 0.45);
+            boolean isSta = spec.type() == BeybladeCatalog.BeybladeType.STAMINA;
+            double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist) + (isDef ? 0.32 : (isSta ? 0.36 : 0.45));
             spawnPos = new Vec3(cx + relX, dropY, cz + relZ);
 
-            // Launch cleanly along the bowl's tangential orbit (Defense glides straight toward Center Stage!)
+            // Launch cleanly along the bowl's tangential orbit (Defense -> Center Stage, Stamina -> smooth inner orbit, Attack -> high-speed track!)
             double rx = relX / dist;
             double rz = relZ / dist;
             double spinSign = spec.leftSpin() ? -1.0 : 1.0;
             double tx = -rz * spinSign;
             double tz = rx * spinSign;
 
-            double orbitSpeed = (isDef ? (0.075 + spec.agility() * 0.008) : (0.11 + spec.agility() * 0.011)) * grade.powerScale();
-            double inwardSpeed = isDef ? 0.085 : 0.025;
+            double orbitSpeed = (isDef ? (0.072 + spec.speed() * 0.008)
+                    : (isSta ? (0.095 + spec.speed() * 0.010) : (0.110 + spec.speed() * 0.012))) * grade.powerScale();
+            double inwardSpeed = isDef ? 0.085 : (isSta ? 0.055 : 0.025);
             initialVel = new Vec3(tx * orbitSpeed - rx * inwardSpeed, -0.06, tz * orbitSpeed - rz * inwardSpeed);
         } else {
             spawnPos = player.position().add(horiz.scale(1.25)).add(0.0, 0.75, 0.0);
-            double launchSpeed = (0.14 + spec.agility() * 0.012) * grade.powerScale();
+            double launchSpeed = (0.14 + spec.speed() * 0.012) * grade.powerScale();
             initialVel = horiz.scale(launchSpeed).add(0.0, -0.05, 0.0);
         }
 
@@ -210,10 +212,15 @@ public class BeybladeItem extends Item {
         tooltip.add(Component.literal(spec.series() + " • " + spec.systemLabel()).withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.literal("Type: " + spec.type().label() + " | Spin: " + (spec.leftSpin() ? "Left" : "Right"))
                 .withStyle(spec.leftSpin() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD));
-        tooltip.add(Component.literal(
-                "ATK " + spec.attack() + "  BST " + spec.burst() + "  DEF " + spec.defense()
-                        + "  WGT " + spec.weight() + "  AGL " + spec.agility() + "  STA " + spec.stamina()
-        ).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.empty()
+                .append(Component.literal("HP " + spec.health()).withStyle(ChatFormatting.RED))
+                .append(Component.literal("  ATK " + spec.attack()).withStyle(ChatFormatting.GOLD))
+                .append(Component.literal("  DEF " + spec.defense()).withStyle(ChatFormatting.AQUA))
+                .append(Component.literal("  STA " + spec.stamina()).withStyle(ChatFormatting.GREEN))
+                .append(Component.literal("  SPD " + spec.speed()).withStyle(ChatFormatting.YELLOW)));
+        tooltip.add(Component.literal("Burst " + spec.burst() + "  •  Weight " + spec.weight()
+                + "  •  Max HP " + Math.round(spec.maxHealthPoints()))
+                .withStyle(ChatFormatting.GRAY));
         if (!spec.attackSkills().isEmpty()) {
             StringBuilder sb = new StringBuilder("Attack Skills [1]: ");
             for (int i = 0; i < spec.attackSkills().size(); i++) {

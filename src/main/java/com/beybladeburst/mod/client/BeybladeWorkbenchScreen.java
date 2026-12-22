@@ -41,7 +41,7 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
     public BeybladeWorkbenchScreen(BeybladeWorkbenchMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title);
         this.imageWidth = 236;
-        this.imageHeight = 206;
+        this.imageHeight = 217;
         rebuildFilter();
     }
 
@@ -202,7 +202,11 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             boolean hov = mouseX >= listX + 1 && mouseX < listX + 83 && mouseY >= ry && mouseY < ry + 13;
             McUiHelper.drawStoneRow(gg, listX + 1, ry, 82, 13, sel, hov);
 
-            int typeColor = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0xFF2888D8 : 0xFFD84828;
+            int typeColor = switch (spec.type()) {
+                case DEFENSE -> 0xFF2888D8;
+                case STAMINA -> 0xFF2CB844;
+                default -> 0xFFD84828;
+            };
             gg.fill(listX + 3, ry + 4, listX + 6, ry + 9, typeColor);
             String label = trimToWidth(spec.displayName(), 71);
             gg.drawString(this.font, label, listX + 9, ry + 3, sel ? 0xFFFFFFA0 : 0xFF222222, sel);
@@ -259,19 +263,29 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             rx += step;
         }
 
+        // Selected Beyblade 5-Stat Readout Strip (HP / ATK / DEF / STA / SPD)
+        McUiHelper.drawRecessedBox(gg, x + 8, y + 113, imageWidth - 16, 12, 0xFF2C2C2C);
+        int sx = x + 13;
+        int sy = y + 115;
+        gg.drawString(this.font, "HP:" + selSpec.health(), sx, sy, 0xFFFF6666, true);
+        gg.drawString(this.font, "ATK:" + selSpec.attack(), sx + 40, sy, 0xFFFFBB44, true);
+        gg.drawString(this.font, "DEF:" + selSpec.defense(), sx + 86, sy, 0xFF55DDFF, true);
+        gg.drawString(this.font, "STA:" + selSpec.stamina(), sx + 132, sy, 0xFF66EE66, true);
+        gg.drawString(this.font, "SPD:" + selSpec.speed(), sx + 177, sy, 0xFFFFFF66, true);
+
         // Crafting Table assembly hint bar above player inventory
         String hint = "Assemble Head + Body + Driver in a Crafting Table";
-        gg.drawString(this.font, hint, x + (imageWidth - this.font.width(hint)) / 2, y + 114, McUiHelper.TEXT_DARK, false);
+        gg.drawString(this.font, hint, x + (imageWidth - this.font.width(hint)) / 2, y + 126, McUiHelper.TEXT_DARK, false);
 
         // Centered Authentic Vanilla Player Inventory slots
         int invX = x + 36;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                McUiHelper.drawVanillaSlot(gg, invX + col * 18, y + 123 + row * 18);
+                McUiHelper.drawVanillaSlot(gg, invX + col * 18, y + 134 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            McUiHelper.drawVanillaSlot(gg, invX + col * 18, y + 181);
+            McUiHelper.drawVanillaSlot(gg, invX + col * 18, y + 192);
         }
     }
 
