@@ -123,6 +123,88 @@ def render_3d_parts_previews(floor_tex: Path, showcases: Path) -> None:
     print("ALL 3D PARTS SHOWCASE PREVIEWS RENDERED OK!")
 
 
+def clear_object_tree(root: bpy.types.Object) -> None:
+    """Delete an object, its children, and its mesh/material data blocks cleanly."""
+    to_remove: list[bpy.types.Object] = []
+
+    def walk(obj: bpy.types.Object) -> None:
+        for ch in list(obj.children):
+            walk(ch)
+        to_remove.append(obj)
+
+    walk(root)
+    meshes = []
+    mats = set()
+    for obj in to_remove:
+        if obj.type == "MESH" and obj.data is not None:
+            meshes.append(obj.data)
+            for m in obj.data.materials:
+                if m is not None:
+                    mats.add(m)
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for msh in meshes:
+        if msh.users == 0:
+            bpy.data.meshes.remove(msh)
+    for mat in mats:
+        if mat.users == 0:
+            bpy.data.materials.remove(mat)
+
+
+def render_all_31_parts_catalog(floor_tex: Path, showcases: Path) -> None:
+    """Render all 93 standalone 3D parts (Head, Body, Driver) for all 31 Beyblades and build 4 era catalog sheets."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(0.68, -0.82, 0.62), cam_target=(0.0, 0.0, 0.09), res=320)
+    cam = scene.camera
+
+    part_defs = [
+        ("head", "top_layer", -0.17, 1.15, (0.68, -0.82, 0.62), (0.0, 0.0, 0.09)),
+        ("body", "weight_disc", -0.10, 1.30, (0.66, -0.80, 0.56), (0.0, 0.0, 0.08)),
+        ("driver", "performance_tip", 0.01, 1.95, (0.62, -0.78, 0.36), (0.0, 0.0, 0.14)),
+    ]
+
+    era_order = [
+        ("single_layer", "catalog_01_burst_single_layer.png"),
+        ("dual_layer", "catalog_02_burst_dual_layer.png"),
+        ("god_layer", "catalog_03_evolution_god.png"),
+        ("cho_z", "catalog_04_turbo_cho_z.png"),
+    ]
+    by_sys: dict[str, list[dict[str, Any]]] = {k: [] for k, _ in era_order}
+    for spec in ALL_ATTACK_ROSTER:
+        by_sys[spec["system"]].append(spec)
+
+    total_parts = 0
+    for sys_key, sheet_name in era_order:
+        era = SYS_DIR[sys_key]
+        era_parts_dir = ART_RENDERS / "parts" / era
+        era_parts_dir.mkdir(parents=True, exist_ok=True)
+        row_paths: list[Path] = []
+        specs = by_sys[sys_key]
+
+        for spec in specs:
+            mid = spec["id"]
+            bb_path = ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel"
+            tex_path = ART_TEX / "beyblades" / f"{mid}.png"
+            full_preview = ART_RENDERS / "beyblades" / era / f"{mid}_preview.png"
+            row_paths.append(full_preview)
+
+            for short_name, bone_name, z_off, sc, cam_loc, cam_tgt in part_defs:
+                cam.location = Vector(cam_loc)
+                cam.rotation_euler = (Vector(cam_tgt) - cam.location).to_track_quat("-Z", "Y").to_euler()
+                wrapper = load_bbmodel_part(mid, bb_path, tex_path, bone_name, loc=(0.0, 0.0, z_off * sc), scale=sc)
+                rpath = era_parts_dir / f"{mid}_{short_name}_3d_preview.png"
+                scene.render.filepath = str(rpath)
+                bpy.ops.render.render(write_still=True)
+                clear_object_tree(wrapper)
+                row_paths.append(rpath)
+                total_parts += 1
+
+        build_contact_sheet(row_paths, showcases / sheet_name, cols=4, rows=len(specs), tile=288)
+        print(f"BUILT {sheet_name}: {len(specs)} Beyblades ({len(row_paths)} tiles)")
+
+    print(f"ALL 31 BEYBLADES ({total_parts} 3D PARTS) RENDERED & CATALOGED OK!")
+
+
 def load_mc_block_model(
     name: str,
     model_json: Path,
@@ -188,6 +270,10 @@ def main() -> None:
     showcases.mkdir(parents=True, exist_ok=True)
     wb_renders = ART_RENDERS / "workbenches"
     wb_renders.mkdir(parents=True, exist_ok=True)
+
+    if "--all-parts" in sys.argv:
+        render_all_31_parts_catalog(floor_tex, showcases)
+        return
 
     if "--parts-only" in sys.argv:
         render_3d_parts_previews(floor_tex, showcases)
