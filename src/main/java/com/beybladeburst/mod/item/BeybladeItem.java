@@ -210,16 +210,24 @@ public class BeybladeItem extends Item {
         tooltip.add(Component.literal("Type: " + spec.type().label() + " | Spin: " + (spec.leftSpin() ? "Left" : "Right"))
                 .withStyle(spec.leftSpin() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD));
         tooltip.add(Component.literal(
-                "ATK " + spec.attack() + "  BST " + spec.burst() + "  WGT " + spec.weight()
-                        + "  AGL " + spec.agility() + "  STA " + spec.stamina()
+                "ATK " + spec.attack() + "  BST " + spec.burst() + "  DEF " + spec.defense()
+                        + "  WGT " + spec.weight() + "  AGL " + spec.agility() + "  STA " + spec.stamina()
         ).withStyle(ChatFormatting.GRAY));
         if (!spec.attackSkills().isEmpty()) {
-            StringBuilder sb = new StringBuilder("Skills [1]: ");
+            StringBuilder sb = new StringBuilder("Attack Skills [1]: ");
             for (int i = 0; i < spec.attackSkills().size(); i++) {
                 if (i > 0) sb.append(" • ");
                 sb.append(spec.attackSkills().get(i).name());
             }
             tooltip.add(Component.literal(sb.toString()).withStyle(ChatFormatting.YELLOW));
+        }
+        if (!spec.defendSkills().isEmpty()) {
+            StringBuilder sb = new StringBuilder("Defense Skills [2]: ");
+            for (int i = 0; i < spec.defendSkills().size(); i++) {
+                if (i > 0) sb.append(" • ");
+                sb.append(spec.defendSkills().get(i).name());
+            }
+            tooltip.add(Component.literal(sb.toString()).withStyle(ChatFormatting.AQUA));
         }
         tooltip.add(Component.translatable("tooltip.beybladeburst.requires_launcher").withStyle(ChatFormatting.DARK_GRAY));
     }

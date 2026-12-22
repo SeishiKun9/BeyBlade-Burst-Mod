@@ -180,7 +180,19 @@ public class LauncherItem extends Item {
 
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
-        return UseAnim.BOW;
+        // Use NONE so vanilla's Bow renderer does not twist the 3D launcher sideways;
+        // LauncherItemRenderer plays a custom smooth anime pull-back animation instead!
+        return UseAnim.NONE;
+    }
+
+    /**
+     * Current charge ticks when a player is actively holding Shift + Right-Click on this launcher (0 if not charging).
+     */
+    public static int getActiveChargeTicks(LivingEntity entity, ItemStack stack) {
+        if (entity == null || !entity.isUsingItem() || entity.getUseItem() != stack) {
+            return 0;
+        }
+        return Math.max(0, stack.getUseDuration(entity) - entity.getUseItemRemainingTicks());
     }
 
     /**
@@ -261,13 +273,12 @@ public class LauncherItem extends Item {
 
         float effectivePower = powerMultiplier * grade.powerScale();
         boolean launched = beyHolder.get().launchFromLoadedLauncher(level, player, effectivePower, grade);
-        if (launched) {
-            if (!level.isClientSide) {
-                setLoadedBeybladeId(stack, null);
-                if (swordClang) {
-                    level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.85f);
-                }
+        if (launched && !level.isClientSide) {
+            setLoadedBeybladeId(stack, null);
+            if (swordClang) {
+                level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.85f);
             }
+            // Apply cooldown on server only (auto-synced to client) so failed launches never lock the client launcher
             player.getCooldowns().addCooldown(this, cooldownTicks);
         }
     }
@@ -349,40 +360,38 @@ public class LauncherItem extends Item {
             return InteractionResultHolder.consume(launcher);
         }
 
-        // NORMAL RIGHT-CLICK (Main Hand): Load/swap from Offhand or unload when Offhand is empty
-        if (hand == InteractionHand.MAIN_HAND) {
-            ItemStack offhand = player.getOffhandItem();
-            if (offhand.getItem() instanceof BeybladeItem beyItem) {
-                BeybladeCatalog.BeybladeSpec spec = beyItem.getSpec();
-                if (spec.leftSpin() && !dualSpin) {
-                    if (!level.isClientSide) {
-                        player.displayClientMessage(
-                                Component.literal("Use a Dual-Spin LR Launcher or Xcalibur Sword Launcher for Left-Spin Beyblades!")
-                                        .withStyle(ChatFormatting.LIGHT_PURPLE),
-                                true
-                        );
-                    }
-                    return InteractionResultHolder.fail(launcher);
-                }
-
+        // NORMAL RIGHT-CLICK: Load/swap from Offhand (when in Main Hand) or unload from either hand when other hand is empty
+        ItemStack otherHand = hand == InteractionHand.MAIN_HAND ? player.getOffhandItem() : player.getMainHandItem();
+        if (hand == InteractionHand.MAIN_HAND && otherHand.getItem() instanceof BeybladeItem beyItem) {
+            BeybladeCatalog.BeybladeSpec spec = beyItem.getSpec();
+            if (spec.leftSpin() && !dualSpin) {
                 if (!level.isClientSide) {
-                    if (loadedId != null) {
-                        returnBeybladeToInventory(player, loadedId);
-                    }
-                    snapBeybladeOntoLauncher(level, player, launcher, offhand, spec);
+                    player.displayClientMessage(
+                            Component.literal("Use a Dual-Spin LR Launcher or Xcalibur Sword Launcher for Left-Spin Beyblades!")
+                                    .withStyle(ChatFormatting.LIGHT_PURPLE),
+                            true
+                    );
                 }
-                return InteractionResultHolder.sidedSuccess(launcher, level.isClientSide);
+                return InteractionResultHolder.fail(launcher);
             }
 
-            if (loadedId != null && offhand.isEmpty()) {
-                if (!level.isClientSide) {
-                    setLoadedBeybladeId(launcher, null);
+            if (!level.isClientSide) {
+                if (loadedId != null) {
                     returnBeybladeToInventory(player, loadedId);
-                    level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.55f, 1.4f);
-                    player.displayClientMessage(Component.literal("Unloaded Beyblade from Launcher.").withStyle(ChatFormatting.GRAY), true);
                 }
-                return InteractionResultHolder.sidedSuccess(launcher, level.isClientSide);
+                snapBeybladeOntoLauncher(level, player, launcher, otherHand, spec);
             }
+            return InteractionResultHolder.sidedSuccess(launcher, level.isClientSide);
+        }
+
+        if (loadedId != null && otherHand.isEmpty()) {
+            if (!level.isClientSide) {
+                setLoadedBeybladeId(launcher, null);
+                returnBeybladeToInventory(player, loadedId);
+                level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.55f, 1.4f);
+                player.displayClientMessage(Component.literal("Unloaded Beyblade from Launcher.").withStyle(ChatFormatting.GRAY), true);
+            }
+            return InteractionResultHolder.sidedSuccess(launcher, level.isClientSide);
         }
 
         if (!level.isClientSide) {

@@ -82,6 +82,14 @@ public class BeybladePartItem extends Item {
     }
 
     public static String extractPartDisplayName(PartKind kind, BeybladeCatalog.BeybladeSpec spec) {
+        // Special integrated-disc layer (Nightmare Longinus has its Forge Disc integrated directly into the layer!)
+        if (spec.id().equals("nightmare_longinus_destroy")) {
+            return switch (kind) {
+                case HEAD -> "Nightmare Longinus Layer";
+                case BODY -> "Integrated Metal Disc";
+                case DRIVER -> "Destroy Tip";
+            };
+        }
         String[] words = spec.displayName().split(" ");
         if (words.length < 3) {
             return spec.displayName() + " " + kind.shortLabel();

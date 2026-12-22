@@ -249,6 +249,18 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 }
             }
 
+            // Don't accidentally toggle TRAINING/PVP mode when the player clicks the stadium holding a loaded Launcher!
+            if (current != StadiumMode.NONE
+                    && main.getItem() instanceof LauncherItem
+                    && LauncherItem.getLoadedBeybladeId(main) != null) {
+                player.displayClientMessage(
+                        Component.literal("Hold Shift + Right-Click and release on LET IT RIP! to launch! (Use empty hand to switch Stadium mode)")
+                                .withStyle(ChatFormatting.YELLOW),
+                        true
+                );
+                return InteractionResult.CONSUME;
+            }
+
             StadiumMode next = current.nextMode();
             level.setBlock(centerPos, state.setValue(MODE, next), Block.UPDATE_ALL);
             level.playSound(null, centerPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.65f, next == StadiumMode.PVP ? 1.35f : 1.0f);

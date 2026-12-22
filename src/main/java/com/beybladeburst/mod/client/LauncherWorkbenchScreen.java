@@ -31,6 +31,7 @@ public class LauncherWorkbenchScreen extends AbstractContainerScreen<LauncherWor
     private DyeColor selectedColor = DyeColor.BLUE;
     private final List<SwatchRect> swatches = new ArrayList<>();
     private final List<IngredientRect> ingredients = new ArrayList<>();
+    private Button craftLauncherButton;
 
     public LauncherWorkbenchScreen(LauncherWorkbenchMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title);
@@ -60,7 +61,7 @@ public class LauncherWorkbenchScreen extends AbstractContainerScreen<LauncherWor
         this.addRenderableWidget(Button.builder(Component.literal("Sword Launcher"), b -> this.swordStyle = true)
                 .bounds(x + 120, y + 18, 108, 16).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Craft Launcher"), b ->
+        this.craftLauncherButton = this.addRenderableWidget(Button.builder(Component.literal("Craft Launcher"), b ->
                 PacketDistributor.sendToServer(new LauncherWorkbenchPayload(swordStyle, (byte) selectedColor.ordinal())))
                 .bounds(x + 100, y + 92, 126, 18).build());
     }
@@ -102,6 +103,9 @@ public class LauncherWorkbenchScreen extends AbstractContainerScreen<LauncherWor
 
         boolean creative = this.minecraft != null && this.minecraft.player != null && this.minecraft.player.getAbilities().instabuild;
         Inventory inv = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getInventory() : null;
+        if (this.craftLauncherButton != null && this.minecraft != null && this.minecraft.player != null) {
+            this.craftLauncherButton.active = LauncherWorkbenchMenu.canCraft(this.minecraft.player, swordStyle, selectedColor);
+        }
 
         DyeColor[] allColors = DyeColor.values();
         for (int i = 0; i < allColors.length; i++) {

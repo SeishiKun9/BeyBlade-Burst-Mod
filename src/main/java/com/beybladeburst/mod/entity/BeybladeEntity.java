@@ -75,6 +75,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_CMD_MAX_COOLDOWN =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_BURST_CLICKS =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().then("animation.beyblade.idle", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_LAUNCH = RawAnimation.begin().then("animation.beyblade.launch", Animation.LoopType.PLAY_ONCE);
@@ -157,6 +159,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.evadeDodgeTicks = 0;
         this.activeSkill = null;
         this.burstClicks = 0;
+        this.entityData.set(DATA_BURST_CLICKS, 0);
         this.stoppedTicks = 0;
         this.setDeltaMovement(initialVel);
     }
@@ -262,6 +265,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     public int getCommandMaxCooldown() {
         return this.entityData.get(DATA_CMD_MAX_COOLDOWN);
+    }
+
+    public int getBurstClicks() {
+        return this.entityData.get(DATA_BURST_CLICKS);
     }
 
     private static Vector3f rgbToVec(int rgb) {
@@ -388,6 +395,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             // Bahamut / Hazard / Orichalcum burst-lock skills tighten the lock by 1 click!
             if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.BAHAMUT_LOCK && this.burstClicks > 0) {
                 this.burstClicks--;
+                this.entityData.set(DATA_BURST_CLICKS, this.burstClicks);
             }
 
             // Pull cleanly toward center stage on defend activation!
@@ -460,6 +468,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         builder.define(DATA_ACTIVE_SKILL, -1);
         builder.define(DATA_CMD_COOLDOWN, 0);
         builder.define(DATA_CMD_MAX_COOLDOWN, 24);
+        builder.define(DATA_BURST_CLICKS, 0);
     }
 
     @Override
@@ -470,6 +479,16 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (!this.level().isClientSide) {
+            int st = getSpinState();
+            boolean stopped = st == STATE_STOP || st == STATE_BURST;
+            // Prevent stealing another Blader's actively spinning Beyblade mid-battle!
+            if (!stopped && getOwnerUuid() != null && !isOwnedBy(player.getUUID()) && !player.isCreative()) {
+                player.displayClientMessage(
+                        Component.literal("You can't grab " + ownerName + "'s spinning Beyblade mid-battle!").withStyle(ChatFormatting.RED),
+                        true
+                );
+                return InteractionResult.FAIL;
+            }
             var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
             if (itemHolder != null) {
                 ItemStack stack = itemHolder.get().getDefaultInstance();
@@ -1348,6 +1367,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         int clickGain = defenderGuarding ? 0 : ((attacker.burst() >= self.defense() + 5 ? 2 : 1) + extraBurstClicks);
         this.burstClicks += clickGain;
+        this.entityData.set(DATA_BURST_CLICKS, this.burstClicks);
         if (this.burstClicks >= self.burstResistanceClicks()) {
             this.entityData.set(DATA_SPIN_STATE, STATE_BURST);
             this.entityData.set(DATA_STAMINA, 0.0f);
@@ -1375,6 +1395,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.spinTicks = tag.getInt("SpinTicks");
         this.entityData.set(DATA_LEFT_SPIN, tag.getBoolean("LeftSpin"));
         this.burstClicks = tag.getInt("BurstClicks");
+        this.entityData.set(DATA_BURST_CLICKS, this.burstClicks);
         if (tag.hasUUID("OwnerUuid")) {
             this.ownerUuid = tag.getUUID("OwnerUuid");
             this.entityData.set(DATA_OWNER_UUID, Optional.of(this.ownerUuid));

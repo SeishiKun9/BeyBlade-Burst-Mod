@@ -29,16 +29,41 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
     private record DisplayIngredient(ItemStack stack, int have, int need, int x, int y) {}
 
     private BeybladePartItem.PartKind activeTab = BeybladePartItem.PartKind.HEAD;
-    private int selectedIndex = 0;
+    private int typeFilter = 0; // 0 = ALL, 1 = ATTACK, 2 = DEFENSE
+    private final List<Integer> filteredIndices = new ArrayList<>();
+    private int selectedFiltered = 0;
     private int scrollOffset = 0;
     private final List<DisplayIngredient> renderedIngredients = new ArrayList<>();
 
     private Button craftPartButton;
+    private Button filterButton;
 
     public BeybladeWorkbenchScreen(BeybladeWorkbenchMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title);
         this.imageWidth = 236;
         this.imageHeight = 206;
+        rebuildFilter();
+    }
+
+    private void rebuildFilter() {
+        filteredIndices.clear();
+        for (int i = 0; i < BeybladeCatalog.ALL.size(); i++) {
+            BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(i);
+            if (typeFilter == 0
+                    || (typeFilter == 1 && spec.type() == BeybladeCatalog.BeybladeType.ATTACK)
+                    || (typeFilter == 2 && spec.type() == BeybladeCatalog.BeybladeType.DEFENSE)) {
+                filteredIndices.add(i);
+            }
+        }
+        if (filteredIndices.isEmpty()) {
+            filteredIndices.add(0);
+        }
+        selectedFiltered = Math.max(0, Math.min(filteredIndices.size() - 1, selectedFiltered));
+        scrollOffset = Math.max(0, Math.min(Math.max(0, filteredIndices.size() - VISIBLE_ROWS), scrollOffset));
+    }
+
+    private int currentCatalogIndex() {
+        return filteredIndices.get(Math.max(0, Math.min(filteredIndices.size() - 1, selectedFiltered)));
     }
 
     @Override
@@ -47,24 +72,45 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         int x = this.leftPos;
         int y = this.topPos;
 
-        // 3 Part Mode Tabs across the top
+        // 3 Part Mode Tabs + Type Filter toggle across the top
         this.addRenderableWidget(Button.builder(Component.literal("HEAD"), b -> selectTab(BeybladePartItem.PartKind.HEAD))
-                .bounds(x + 8, y + 18, 70, 16).build());
+                .bounds(x + 8, y + 18, 56, 16).build());
         this.addRenderableWidget(Button.builder(Component.literal("BODY"), b -> selectTab(BeybladePartItem.PartKind.BODY))
-                .bounds(x + 83, y + 18, 70, 16).build());
+                .bounds(x + 67, y + 18, 56, 16).build());
         this.addRenderableWidget(Button.builder(Component.literal("DRIVER"), b -> selectTab(BeybladePartItem.PartKind.DRIVER))
-                .bounds(x + 158, y + 18, 70, 16).build());
+                .bounds(x + 126, y + 18, 56, 16).build());
+        this.filterButton = this.addRenderableWidget(Button.builder(Component.literal(filterLabel()), b -> cycleFilter())
+                .bounds(x + 185, y + 18, 43, 16).build());
 
-        // Scroll Up / Down buttons for the 31-Beyblade list
-        this.addRenderableWidget(Button.builder(Component.literal("▲"), b -> scrollBy(-3))
+        // Scroll Up / Down buttons for the Beyblade list
+        this.addRenderableWidget(Button.builder(Component.literal("▲"), b -> scrollBy(-4))
                 .bounds(x + 94, y + 38, 14, 16).build());
-        this.addRenderableWidget(Button.builder(Component.literal("▼"), b -> scrollBy(3))
+        this.addRenderableWidget(Button.builder(Component.literal("▼"), b -> scrollBy(4))
                 .bounds(x + 94, y + 94, 14, 16).build());
 
         // Craft / Upgrade button
         this.craftPartButton = this.addRenderableWidget(Button.builder(Component.literal("Craft Head"), b -> sendCraftPart())
                 .bounds(x + 114, y + 92, 112, 18).build());
 
+        updateCraftButtonLabel();
+    }
+
+    private String filterLabel() {
+        return switch (typeFilter) {
+            case 1 -> "ATK";
+            case 2 -> "DEF";
+            default -> "ALL";
+        };
+    }
+
+    private void cycleFilter() {
+        typeFilter = (typeFilter + 1) % 3;
+        selectedFiltered = 0;
+        scrollOffset = 0;
+        rebuildFilter();
+        if (this.filterButton != null) {
+            this.filterButton.setMessage(Component.literal(filterLabel()));
+        }
         updateCraftButtonLabel();
     }
 
@@ -77,13 +123,13 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         if (this.craftPartButton == null) {
             return;
         }
-        BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(selectedIndex);
+        BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(currentCatalogIndex());
         boolean upgrade = !BeybladePartRecipes.getRecipe(activeTab, spec).requiredPrevBeyIds().isEmpty();
         this.craftPartButton.setMessage(Component.literal((upgrade ? "Upgrade " : "Craft ") + activeTab.shortLabel()));
     }
 
     private void scrollBy(int delta) {
-        int maxScroll = Math.max(0, BeybladeCatalog.ALL.size() - VISIBLE_ROWS);
+        int maxScroll = Math.max(0, filteredIndices.size() - VISIBLE_ROWS);
         this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset + delta));
     }
 
@@ -93,7 +139,7 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             case BODY -> WorkbenchCraftPayload.ACTION_CRAFT_BODY;
             case DRIVER -> WorkbenchCraftPayload.ACTION_CRAFT_DRIVER;
         };
-        PacketDistributor.sendToServer(new WorkbenchCraftPayload(action, selectedIndex));
+        PacketDistributor.sendToServer(new WorkbenchCraftPayload(action, currentCatalogIndex()));
     }
 
     @Override
@@ -104,8 +150,8 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             if (mouseX >= listX && mouseX < listX + 84 && mouseY >= listY && mouseY < listY + VISIBLE_ROWS * 14) {
                 int row = (int) ((mouseY - listY) / 14);
                 int idx = scrollOffset + row;
-                if (idx >= 0 && idx < BeybladeCatalog.ALL.size()) {
-                    this.selectedIndex = idx;
+                if (idx >= 0 && idx < filteredIndices.size()) {
+                    this.selectedFiltered = idx;
                     updateCraftButtonLabel();
                     return true;
                 }
@@ -137,10 +183,10 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         // Active tab highlight underline
         int tabX = switch (activeTab) {
             case HEAD -> x + 8;
-            case BODY -> x + 83;
-            case DRIVER -> x + 158;
+            case BODY -> x + 67;
+            case DRIVER -> x + 126;
         };
-        gg.fill(tabX, y + 34, tabX + 70, y + 36, 0xFFFFCC33);
+        gg.fill(tabX, y + 34, tabX + 56, y + 36, 0xFFFFCC33);
 
         // Left Beyblade selector box
         int listX = x + 8;
@@ -149,19 +195,21 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         gg.renderOutline(listX, listY, 84, 72, 0xFF3A4458);
 
         for (int row = 0; row < VISIBLE_ROWS; row++) {
-            int idx = scrollOffset + row;
-            if (idx >= BeybladeCatalog.ALL.size()) {
+            int fIdx = scrollOffset + row;
+            if (fIdx >= filteredIndices.size()) {
                 break;
             }
-            BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(idx);
+            BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(filteredIndices.get(fIdx));
             int ry = listY + 1 + row * 14;
-            boolean sel = idx == selectedIndex;
+            boolean sel = fIdx == selectedFiltered;
             if (sel) {
                 gg.fill(listX + 1, ry, listX + 83, ry + 13, 0xFF2A4268);
                 gg.renderOutline(listX + 1, ry, 82, 13, 0xFF42DCFF);
             }
-            String label = trimToWidth(spec.displayName(), 76);
-            gg.drawString(this.font, label, listX + 4, ry + 3, sel ? 0xFFFFE466 : 0xFFC8D2E4, false);
+            int typeColor = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0xFF38E2FF : 0xFFFF7838;
+            gg.fill(listX + 3, ry + 4, listX + 6, ry + 9, typeColor);
+            String label = trimToWidth(spec.displayName(), 71);
+            gg.drawString(this.font, label, listX + 9, ry + 3, sel ? 0xFFFFE466 : 0xFFC8D2E4, false);
         }
 
         // Right Part Forging / Upgrade Card
@@ -171,7 +219,10 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         gg.fill(cardX, cardY, cardX + cardW, cardY + 74, 0xFF131722);
         gg.renderOutline(cardX, cardY, cardW, 74, 0xFF3A4458);
 
-        BeybladeCatalog.BeybladeSpec selSpec = BeybladeCatalog.ALL.get(selectedIndex);
+        BeybladeCatalog.BeybladeSpec selSpec = BeybladeCatalog.ALL.get(currentCatalogIndex());
+        if (this.craftPartButton != null && this.minecraft != null && this.minecraft.player != null) {
+            this.craftPartButton.active = BeybladeWorkbenchMenu.canCraft(this.minecraft.player, activeTab, selSpec);
+        }
         ItemStack previewPart = BeybladePartItem.createPart(activeTab, selSpec);
         gg.renderItem(previewPart, cardX + 4, cardY + 3);
 
@@ -244,7 +295,7 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
     @Override
     protected void renderLabels(GuiGraphics gg, int mouseX, int mouseY) {
         gg.drawString(this.font, this.title, 8, 4, 0xFF56E0FF, true);
-        String page = (selectedIndex + 1) + "/" + BeybladeCatalog.ALL.size();
+        String page = (selectedFiltered + 1) + "/" + filteredIndices.size();
         gg.drawString(this.font, page, imageWidth - this.font.width(page) - 8, 4, 0xFFFFCC33, false);
     }
 

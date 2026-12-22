@@ -279,13 +279,29 @@ public final class BladerBattleController {
         int titleW = font.width(beyTitle);
         gg.drawString(font, beyTitle, startX + totalW - titleW, barY, auraSecondary, true);
 
-        // Live Stamina Bar tinted with the Beyblade's aura when healthy
+        // Live Stamina Bar + Burst Lock Integrity pips!
         int staBarY = barY + 10;
-        int staFill = Math.round(totalW * staRatio);
+        int maxClicks = Math.max(3, spec.burstResistanceClicks());
+        int curClicks = Math.max(0, Math.min(maxClicks, bey.getBurstClicks()));
+        int lockRemain = maxClicks - curClicks;
+        int lockW = Math.min(86, maxClicks * 7 + 4);
+        int staW = totalW - lockW - 6;
+
+        int staFill = Math.round(staW * staRatio);
         int staColor = staRatio > 0.45f ? auraPrimary : (staRatio > 0.22f ? 0xFFFFC832 : 0xFFFF4040);
-        gg.fill(startX, staBarY, startX + totalW, staBarY + 5, 0xFF222634);
+        gg.fill(startX, staBarY, startX + staW, staBarY + 5, 0xFF222634);
         if (staFill > 0) {
             gg.fill(startX, staBarY, startX + staFill, staBarY + 5, staColor);
+        }
+
+        int pipStartX = startX + staW + 6;
+        int pipStep = Math.max(4, Math.min(7, lockW / maxClicks));
+        for (int i = 0; i < maxClicks; i++) {
+            int px = pipStartX + i * pipStep;
+            int pipColor = i < lockRemain
+                    ? (lockRemain <= 1 ? 0xFFFF3848 : (lockRemain <= 2 ? 0xFFFFC832 : 0xFF42F0A8))
+                    : 0xFF2A2E3A;
+            gg.fill(px, staBarY, px + pipStep - 2, staBarY + 5, pipColor);
         }
 
         if (activeMenu == MENU_ATTACK_SKILLS && !spec.attackSkills().isEmpty()) {

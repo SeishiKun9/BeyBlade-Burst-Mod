@@ -11,10 +11,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -111,30 +112,43 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
 
         String loadedId = LauncherItem.getLoadedBeybladeId(stack);
         boolean sword = stack.getItem() instanceof LauncherItem launcher && launcher.isSwordStyle();
+        boolean firstPerson = displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                || displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         boolean thirdPersonStance = loadedId != null
                 && (displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
                 || displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
 
+        Player localPlayer = Minecraft.getInstance().player;
+        int chargeTicks = (firstPerson || thirdPersonStance) ? LauncherItem.getActiveChargeTicks(localPlayer, stack) : 0;
+
         poseStack.pushPose();
         if (thirdPersonStance) {
             // In CROSSBOW_HOLD / BOW_AND_ARROW launching stance, the arm pitches up -90 deg straight forward.
-            // Cancel the hanging-arm +90 deg X rotation so the white BeyLogger points straight forward
-            // and the loaded 3D Beyblade hangs straight down over the stadium!
-            poseStack.translate(0.5f, 0.5f, 0.5f);
+            // Rotate -90 deg around the actual grip/hilt pivot so the Blader's fist stays locked on the handle
+            // while the white BeyLogger nose / Xcalibur blade points straight forward and the 3D Bey hangs straight down!
+            float pivX = sword ? 0.50f : 0.906f;
+            float pivY = sword ? 0.487f : 0.362f;
+            float pivZ = sword ? 1.062f : 0.575f;
+            poseStack.translate(pivX, pivY, pivZ);
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0f));
-            poseStack.translate(-0.5f, -0.5f, -0.5f);
-            if (sword) {
-                poseStack.translate(0.0f, -0.52f, -0.58f);
-            } else {
-                poseStack.translate(0.0f, -0.05f, -0.22f);
-            }
+            poseStack.translate(-pivX, -pivY, -pivZ);
+        }
+
+        if (firstPerson && chargeTicks > 0) {
+            // Smooth anime ripcord/string pull-back recoil + golden PERFECT sweet-spot power tremor!
+            float pull = Math.min(1.0f, chargeTicks / 36.0f);
+            float jitter = (chargeTicks >= 33 && chargeTicks <= 41)
+                    ? (float) Math.sin(chargeTicks * 2.8) * 0.012f
+                    : 0.0f;
+            poseStack.translate(jitter, -0.02f * pull, 0.14f * pull);
+            poseStack.mulPose(Axis.XP.rotationDegrees(-5.0f * pull));
         }
 
         BakedModel launcherModel = UNWRAPPED_LAUNCHER_MODELS.get(stack.getItem());
         if (launcherModel != null) {
             VertexConsumer vc = ItemRenderer.getFoilBufferDirect(
                     buffer,
-                    RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS),
+                    Sheets.cutoutBlockSheet(),
                     true,
                     false
             );
@@ -145,12 +159,16 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
 
         if (loadedId != null) {
             float prongX = 8.0f / 16.0f;
-            float prongY = (sword ? -1.4f : -2.6f) / 16.0f;
+            float prongY = (sword ? -1.4f : -2.5f) / 16.0f;
             float prongZ = (sword ? 7.0f : 7.2f) / 16.0f;
 
             poseStack.pushPose();
             poseStack.translate(prongX, prongY, prongZ);
-            poseStack.scale(0.90f, 0.90f, 0.90f);
+            if (chargeTicks > 0) {
+                // Subtle rev-up rotation on the prongs as the Blader pulls the string!
+                poseStack.mulPose(Axis.YP.rotationDegrees(chargeTicks * 18.0f));
+            }
+            poseStack.scale(0.86f, 0.86f, 0.86f);
             renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay, null);
             poseStack.popPose();
         }

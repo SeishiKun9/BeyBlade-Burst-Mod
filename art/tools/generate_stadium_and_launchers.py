@@ -29,7 +29,6 @@ from generate_s1_attack_models import (  # noqa: E402
     MOD_ASSETS,
     MOD_ID,
     STAGING,
-    TEX_SIZE,
     det_uuid,
     encode_png,
     fill_mc_tile,
@@ -37,6 +36,10 @@ from generate_s1_attack_models import (  # noqa: E402
     hue_shift_shade,
     pixel_hash,
 )
+
+# Launchers and Workbenches use a crisp 64x64 16x16-tile atlas (uv * 0.25).
+# Never import TEX_SIZE from generate_s1_attack_models (which is 128x128 for Beyblades)!
+TEX_SIZE = 64
 
 # 128x128 High-Detail Stadium Atlas (crisp at 7.5-block giant anime tournament scale!):
 #   (0, 0)..(64, 64)    = Full 64x64 Anime Neon Bowl Floor Map (dark charcoal + razor-sharp neon red rings + blue crosshairs!)
@@ -1169,7 +1172,15 @@ def main() -> None:
     for spec in LAUNCHERS:
         lid = spec["id"]
         assert (ART_BB / "launchers" / lid / f"{lid}.bbmodel").is_file()
-        assert (MOD_ASSETS / "models" / "item" / f"{lid}.json").is_file()
+        l_model = json.loads((MOD_ASSETS / "models" / "item" / f"{lid}.json").read_text(encoding="utf-8"))
+        for el in l_model["elements"]:
+            for v in el["from"] + el["to"]:
+                assert -16.0 <= v <= 32.0, f"Launcher {lid} element out of bounds: {el['name']}={v}"
+        # Verify PNG is strictly 64x64 (matches uv * 0.25!)
+        png_hdr = (MOD_ASSETS / "textures" / "item" / f"{lid}.png").read_bytes()
+        assert int.from_bytes(png_hdr[16:20], "big") == 64 and int.from_bytes(png_hdr[20:24], "big") == 64, f"Launcher {lid} PNG not 64x64!"
+    wb_hdr = (MOD_ASSETS / "textures" / "block" / "beyblade_workbench.png").read_bytes()
+    assert int.from_bytes(wb_hdr[16:20], "big") == 64 and int.from_bytes(wb_hdr[20:24], "big") == 64, "Workbench PNG not 64x64!"
     for part in ("left", "right"):
         assert (MOD_ASSETS / "models" / "block" / f"beyblade_workbench_{part}.json").is_file()
     print(f"Generated Anime Black/Neon WBBA Tournament Stadium ({len(st_model['elements'])} elements) + {len(LAUNCHERS)} Launchers + 1x2 Beyblade Workbench!")

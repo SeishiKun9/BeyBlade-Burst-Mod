@@ -100,7 +100,7 @@ public final class ClientSetup {
 
             @Override
             public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack itemStack) {
-                if (LauncherItem.getLoadedBeybladeId(itemStack) != null) {
+                if (hand == InteractionHand.MAIN_HAND && LauncherItem.getLoadedBeybladeId(itemStack) != null) {
                     if (entity.isUsingItem() && entity.getUsedItemHand() == hand) {
                         // Actively pulling back the string/ripcord on "3... 2... 1... LET IT RIP!"
                         return HumanoidModel.ArmPose.BOW_AND_ARROW;
