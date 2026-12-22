@@ -23,7 +23,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * Playable Beyblade item. Launching strictly requires pairing with a LauncherItem in the other hand.
+ * Playable Beyblade item. Must be loaded onto a Launcher (Main Hand) from Offhand,
+ * then launched with Shift + Right-Click.
  */
 public class BeybladeItem extends Item {
     private final BeybladeCatalog.BeybladeSpec spec;
@@ -38,10 +39,10 @@ public class BeybladeItem extends Item {
     }
 
     /**
-     * Server-authoritative launch invoked ONLY when paired with a LauncherItem.
-     * Enforces Training vs PvP stadium rules when launching into a WBBA Beystadium.
+     * Server-authoritative launch invoked ONLY by a loaded LauncherItem on Shift + Right-Click.
+     * Enforces stadium mode selection (must choose TRAINING or PVP first) and PvP 1v1 match rules.
      */
-    public boolean launchWithLauncher(Level level, Player player, ItemStack beyStack, float powerMultiplier) {
+    public boolean launchFromLoadedLauncher(Level level, Player player, float powerMultiplier) {
         if (level.isClientSide) {
             return true;
         }
@@ -50,13 +51,22 @@ public class BeybladeItem extends Item {
         horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(0.0, 0.0, 1.0) : horiz.normalize();
         Vec3 spawnPos = player.position().add(horiz.scale(1.15)).add(0.0, 0.65, 0.0);
 
-        // Check if launching into a WBBA Beystadium and enforce PvP vs Training rules
         BlockPos stadiumPos = findStadiumNear(level, spawnPos);
         BeystadiumBlock.StadiumMode mode = null;
         List<BeybladeEntity> activeInStadium = List.of();
         if (stadiumPos != null) {
             BlockState stState = level.getBlockState(stadiumPos);
             mode = stState.getValue(BeystadiumBlock.MODE);
+
+            if (mode == BeystadiumBlock.StadiumMode.NONE) {
+                player.displayClientMessage(
+                        Component.literal("Right-Click the stadium first to choose TRAINING or PVP mode!")
+                                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
+                        true
+                );
+                return false;
+            }
+
             AABB arenaBox = new AABB(
                     stadiumPos.getX() - 1.5, stadiumPos.getY() - 0.5, stadiumPos.getZ() - 1.5,
                     stadiumPos.getX() + 2.5, stadiumPos.getY() + 2.0, stadiumPos.getZ() + 2.5
@@ -98,7 +108,6 @@ public class BeybladeItem extends Item {
         level.addFreshEntity(entity);
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.7f, 1.35f);
 
-        // Announce Training or PvP Match state cleanly
         if (stadiumPos != null && mode == BeystadiumBlock.StadiumMode.PVP) {
             if (activeInStadium.isEmpty()) {
                 entity.announceNearby(Component.literal(
@@ -113,16 +122,11 @@ public class BeybladeItem extends Item {
             }
         } else if (stadiumPos != null && mode == BeystadiumBlock.StadiumMode.TRAINING) {
             player.displayClientMessage(
-                    Component.literal("Training Launch: " + spec.displayName() + String.format(" (%.2fx Power)", powerMultiplier))
-                            .withStyle(ChatFormatting.GREEN),
-                    true
+                    Component.literal("Training Stamina Test Started: " + spec.displayName() + " — Right-Click stadium to stop!")
+                            .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+                    false
             );
         }
-
-        if (!player.getAbilities().instabuild) {
-            beyStack.shrink(1);
-        }
-        player.getCooldowns().addCooldown(this, 10);
         return true;
     }
 
@@ -148,20 +152,9 @@ public class BeybladeItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack beyStack = player.getItemInHand(hand);
-        InteractionHand otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        ItemStack otherStack = player.getItemInHand(otherHand);
-
-        // Strictly require a LauncherItem in the other hand to launch!
-        if (otherStack.getItem() instanceof LauncherItem launcherItem) {
-            boolean launched = launcherItem.tryLaunchPair(level, player, otherStack, this, beyStack);
-            return launched
-                    ? InteractionResultHolder.sidedSuccess(beyStack, level.isClientSide)
-                    : InteractionResultHolder.fail(beyStack);
-        }
-
         if (!level.isClientSide) {
             player.displayClientMessage(
-                    Component.literal("You need a Launcher in your other hand to launch " + spec.displayName() + "!")
+                    Component.literal("Hold a Launcher in Main Hand and " + spec.displayName() + " in Offhand, Right-Click to load, Shift+Right-Click to launch!")
                             .withStyle(ChatFormatting.RED),
                     true
             );

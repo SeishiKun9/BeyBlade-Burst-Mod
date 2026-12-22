@@ -74,6 +74,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private UUID ownerUuid = null;
     private String ownerName = "Blader";
     private String lastAttackerLabel = null;
+    private float maxStamina = 320.0f;
+    private int spinTicks = 0;
     private int launchTicks = 0;
     private int recoilTicks = 0;
     private int burstClicks = 0;
@@ -88,15 +90,41 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     public void initializeLaunch(BeybladeCatalog.BeybladeSpec spec, Vec3 initialVel, float powerMultiplier, Player owner) {
         this.entityData.set(DATA_BEYBLADE_ID, spec.id());
         this.entityData.set(DATA_LEFT_SPIN, spec.leftSpin());
-        this.entityData.set(DATA_STAMINA, spec.maxStaminaTicks() * powerMultiplier);
+        this.maxStamina = spec.maxStaminaTicks() * powerMultiplier;
+        this.entityData.set(DATA_STAMINA, this.maxStamina);
         this.entityData.set(DATA_SPIN_STATE, STATE_LAUNCH);
         this.ownerUuid = owner != null ? owner.getUUID() : null;
         this.ownerName = owner != null ? owner.getName().getString() : "Blader";
         this.lastAttackerLabel = null;
+        this.spinTicks = 0;
         this.launchTicks = 7;
         this.burstClicks = 0;
         this.stoppedTicks = 0;
         this.setDeltaMovement(initialVel);
+    }
+
+    /**
+     * Called when a player right-clicks a TRAINING stadium to stop the active stamina test early.
+     */
+    public void stopFromTrainingStadium(Player player) {
+        float stamina = this.entityData.get(DATA_STAMINA);
+        int pct = maxStamina > 0.0f ? Math.round((stamina / maxStamina) * 100.0f) : 0;
+        double seconds = spinTicks / 20.0;
+        this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
+        this.entityData.set(DATA_STAMINA, 0.0f);
+        this.setDeltaMovement(Vec3.ZERO);
+
+        var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
+        if (itemHolder != null && player != null && !player.getAbilities().instabuild) {
+            ItemStack returned = itemHolder.get().getDefaultInstance();
+            if (!player.addItem(returned)) {
+                this.spawnAtLocation(returned);
+            }
+        }
+        announceNearby(Component.literal(
+                String.format("[Training Stopped] %s spun for %.1fs (%d%% stamina remaining).", getSpec().displayName(), seconds, pct)
+        ).withStyle(ChatFormatting.GREEN));
+        this.discard();
     }
 
     public UUID getOwnerUuid() {
@@ -238,6 +266,22 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - 1.0f);
         this.entityData.set(DATA_STAMINA, stamina);
+        this.spinTicks++;
+
+        // Live Training Stamina Test HUD every 0.5s on the actionbar
+        if (mode == BeystadiumBlock.StadiumMode.TRAINING && this.spinTicks % 10 == 0 && this.ownerUuid != null && this.level() instanceof ServerLevel sl) {
+            Player ownerPlayer = sl.getPlayerByUUID(this.ownerUuid);
+            if (ownerPlayer != null) {
+                int pct = maxStamina > 0.0f ? Math.round((stamina / maxStamina) * 100.0f) : 0;
+                ownerPlayer.displayClientMessage(
+                        Component.literal(String.format(
+                                "Training: %s | Time: %.1fs | Stamina: %d%% (Right-Click stadium to stop)",
+                                spec.displayName(), spinTicks / 20.0, pct
+                        )).withStyle(ChatFormatting.GREEN),
+                        true
+                );
+            }
+        }
 
         if (clashCooldown > 0) {
             clashCooldown--;
@@ -357,9 +401,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                             + winnerLabel + " defeats " + selfLabel + "!"
             ).withStyle(color, ChatFormatting.BOLD));
         } else {
+            double seconds = spinTicks / 20.0;
             announceNearby(Component.literal(
-                    "[Training] " + finishTitle + ": " + getSpec().displayName() + " stopped."
-            ).withStyle(ChatFormatting.GRAY));
+                    String.format("[Training Result] %s lasted %.1fs (%s)!", getSpec().displayName(), seconds, finishTitle)
+            ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
         }
     }
 
@@ -429,6 +474,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
         this.entityData.set(DATA_SPIN_STATE, tag.getInt("SpinState"));
         this.entityData.set(DATA_STAMINA, tag.getFloat("Stamina"));
+        this.maxStamina = tag.contains("MaxStamina") ? tag.getFloat("MaxStamina") : Math.max(1.0f, tag.getFloat("Stamina"));
+        this.spinTicks = tag.getInt("SpinTicks");
         this.entityData.set(DATA_LEFT_SPIN, tag.getBoolean("LeftSpin"));
         this.burstClicks = tag.getInt("BurstClicks");
         if (tag.hasUUID("OwnerUuid")) {
@@ -444,6 +491,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         tag.putString("BeybladeId", getBeybladeId());
         tag.putInt("SpinState", getSpinState());
         tag.putFloat("Stamina", this.entityData.get(DATA_STAMINA));
+        tag.putFloat("MaxStamina", this.maxStamina);
+        tag.putInt("SpinTicks", this.spinTicks);
         tag.putBoolean("LeftSpin", isLeftSpin());
         tag.putInt("BurstClicks", this.burstClicks);
         if (this.ownerUuid != null) {

@@ -410,6 +410,7 @@ def export_wbba_stadium() -> None:
         json.dumps(
             {
                 "variants": {
+                    "mode=none": {"model": f"{MOD_ID}:block/wbba_beystadium"},
                     "mode=training": {"model": f"{MOD_ID}:block/wbba_beystadium"},
                     "mode=pvp": {"model": f"{MOD_ID}:block/wbba_beystadium"},
                 }
@@ -653,19 +654,35 @@ def export_launchers() -> None:
                 "uuid": cid,
             })
 
-        scale_gui = 0.52 if spec["style"] in ("sword", "beylogger_grip") else 0.78
+        if spec["style"] == "sword":
+            # Sword Launcher: R_x(90) maps blade (-Z) -> forward (+Y_hand), top (+Y) -> up (+Z_hand), prongs (-Y) -> down (-Z_hand).
+            # Hilt center (8, 7.8, 17) lands squarely inside the player's fist.
+            display = {
+                "thirdperson_righthand": {"rotation": [90, 0, 0], "translation": [0.0, 5.6, 0.6], "scale": [0.62, 0.62, 0.62]},
+                "thirdperson_lefthand": {"rotation": [90, 0, 0], "translation": [0.0, 5.6, 0.6], "scale": [0.62, 0.62, 0.62]},
+                "firstperson_righthand": {"rotation": [6, -12, 0], "translation": [1.5, 2.5, -4.5], "scale": [0.58, 0.58, 0.58]},
+                "firstperson_lefthand": {"rotation": [6, -12, 0], "translation": [1.5, 2.5, -4.5], "scale": [0.58, 0.58, 0.58]},
+                "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.50, 0.50, 0.50]},
+                "ground": {"translation": [0, 2.5, 0], "scale": [0.45, 0.45, 0.45]},
+            }
+        else:
+            # BeyLogger + Grip: R_x(90)*R_y(90) maps grip-to-head (+X) -> forward (+Y_hand), BeyLogger top (+Y) -> up (+Z_hand),
+            # prongs (-Y) -> down (-Z_hand), pull handle (+Z) -> player's right (+X_hand). Grip (-4, 6.1, 9.2) sits inside the fist.
+            # (lefthand negates ry & tx in ItemTransform.apply, so ry=-90, tx=+0.7 produces the matching forward grip.)
+            display = {
+                "thirdperson_righthand": {"rotation": [90, 90, 0], "translation": [-0.7, 7.5, 1.7], "scale": [0.62, 0.62, 0.62]},
+                "thirdperson_lefthand": {"rotation": [90, -90, 0], "translation": [0.7, 7.5, 1.7], "scale": [0.62, 0.62, 0.62]},
+                "firstperson_righthand": {"rotation": [6, 82, 0], "translation": [1.5, 2.8, -4.5], "scale": [0.58, 0.58, 0.58]},
+                "firstperson_lefthand": {"rotation": [6, -82, 0], "translation": [1.5, 2.8, -4.5], "scale": [0.58, 0.58, 0.58]},
+                "gui": {"rotation": [30, 225, 0], "translation": [1.5, 0, 0], "scale": [0.52, 0.52, 0.52]},
+                "ground": {"translation": [0, 2.5, 0], "scale": [0.45, 0.45, 0.45]},
+            }
+
         mc_item_model = {
             "credit": f"{spec['display_name']} — Beyblade Burst Mod",
             "textures": {"launcher": f"{MOD_ID}:item/{lid}", "particle": f"{MOD_ID}:item/{lid}"},
             "elements": mc_elements,
-            "display": {
-                "thirdperson_righthand": {"rotation": [12, -15, 0], "translation": [0, 1.5, 1.0], "scale": [0.65, 0.65, 0.65]},
-                "thirdperson_lefthand": {"rotation": [12, 165, 0], "translation": [0, 1.5, 1.0], "scale": [0.65, 0.65, 0.65]},
-                "firstperson_righthand": {"rotation": [8, -25, 0], "translation": [1.5, 2.5, 0.5], "scale": [0.62, 0.62, 0.62]},
-                "firstperson_lefthand": {"rotation": [8, 155, 0], "translation": [1.5, 2.5, 0.5], "scale": [0.62, 0.62, 0.62]},
-                "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [scale_gui, scale_gui, scale_gui]},
-                "ground": {"translation": [0, 2.5, 0], "scale": [0.48, 0.48, 0.48]},
-            },
+            "display": display,
         }
         (MOD_ASSETS / "models" / "item" / f"{lid}.json").write_text(json.dumps(mc_item_model, indent=2), encoding="utf-8")
 
