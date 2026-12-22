@@ -124,6 +124,9 @@ public final class ClientSetup {
         for (var beyHolder : ModItems.BEYBLADES.values()) {
             event.registerItem(beybladeExt, beyHolder.get());
         }
+        event.registerItem(beybladeExt, ModItems.BEYBLADE_HEAD.get());
+        event.registerItem(beybladeExt, ModItems.BEYBLADE_BODY.get());
+        event.registerItem(beybladeExt, ModItems.BEYBLADE_DRIVER.get());
     }
 
     private ClientSetup() {}

@@ -1016,10 +1016,29 @@ def export_workbench_and_parts() -> None:
         ("beyblade_driver", driver_icon),
     ):
         (MOD_ASSETS / "textures" / "item" / f"{item_id}.png").write_bytes(png_bytes)
-        (MOD_ASSETS / "models" / "item" / f"{item_id}.json").write_text(
-            json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/{item_id}"}}, indent=2),
-            encoding="utf-8",
-        )
+        if item_id == "beyblade_workbench":
+            (MOD_ASSETS / "models" / "item" / f"{item_id}.json").write_text(
+                json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/{item_id}"}}, indent=2),
+                encoding="utf-8",
+            )
+        else:
+            gui_rot = [24, 38, 0] if item_id == "beyblade_driver" else [54, 35, 0]
+            gui_scale = [1.40, 1.40, 1.40] if item_id != "beyblade_body" else [1.45, 1.45, 1.45]
+            part_model = {
+                "parent": "minecraft:builtin/entity",
+                "gui_light": "side",
+                "textures": {"particle": f"{MOD_ID}:item/{item_id}"},
+                "display": {
+                    "gui": {"rotation": gui_rot, "translation": [0, 0.5, 0], "scale": gui_scale},
+                    "firstperson_righthand": {"rotation": [36, 20, -10], "translation": [0.5, 3.0, 0.5], "scale": [1.05, 1.05, 1.05]},
+                    "firstperson_lefthand": {"rotation": [36, -20, 10], "translation": [0.5, 3.0, 0.5], "scale": [1.05, 1.05, 1.05]},
+                    "thirdperson_righthand": {"rotation": [75, 0, 0], "translation": [0.0, 2.5, 1.2], "scale": [0.85, 0.85, 0.85]},
+                    "thirdperson_lefthand": {"rotation": [75, 0, 0], "translation": [0.0, 2.5, 1.2], "scale": [0.85, 0.85, 0.85]},
+                    "ground": {"rotation": [0, 0, 0], "translation": [0, 2.0, 0], "scale": [0.95, 0.95, 0.95]},
+                    "fixed": {"rotation": [90 if item_id != "beyblade_driver" else 15, 0, 0], "translation": [0, 0, -1.5], "scale": [1.35, 1.35, 1.35]},
+                },
+            }
+            (MOD_ASSETS / "models" / "item" / f"{item_id}.json").write_text(json.dumps(part_model, indent=2), encoding="utf-8")
 
     b64 = base64.b64encode(wb_png).decode("ascii")
     bb_wb = {

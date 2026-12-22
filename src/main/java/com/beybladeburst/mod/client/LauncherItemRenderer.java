@@ -2,6 +2,7 @@ package com.beybladeburst.mod.client;
 
 import com.beybladeburst.mod.BeybladeBurstMod;
 import com.beybladeburst.mod.item.BeybladeItem;
+import com.beybladeburst.mod.item.BeybladePartItem;
 import com.beybladeburst.mod.item.LauncherItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -73,7 +74,37 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
         if (stack.getItem() instanceof BeybladeItem beyItem) {
             poseStack.pushPose();
             poseStack.translate(0.5f, 0.34f, 0.5f);
-            renderGeoBeyblade(beyItem.getSpec().id(), poseStack, buffer, packedLight, packedOverlay);
+            renderGeoBeyblade(beyItem.getSpec().id(), poseStack, buffer, packedLight, packedOverlay, null);
+            poseStack.popPose();
+            return;
+        }
+
+        // Standalone 3D Beyblade Part item (Head = Energy Layer, Body = Forge Disc, Driver = Performance Tip)
+        if (stack.getItem() instanceof BeybladePartItem partItem) {
+            String beyId = BeybladePartItem.getPartBeyId(stack);
+            if (beyId == null) {
+                beyId = "victory_valkyrie_boost_variable";
+            }
+            String boneName = switch (partItem.getKind()) {
+                case HEAD -> "top_layer";
+                case BODY -> "weight_disc";
+                case DRIVER -> "performance_tip";
+            };
+            float scale = switch (partItem.getKind()) {
+                case HEAD -> 1.12f;
+                case BODY -> 1.25f;
+                case DRIVER -> 1.85f;
+            };
+            float centerY = switch (partItem.getKind()) {
+                case HEAD -> 0.255f;
+                case BODY -> 0.160f;
+                case DRIVER -> 0.075f;
+            };
+            poseStack.pushPose();
+            poseStack.translate(0.5f, 0.5f, 0.5f);
+            poseStack.scale(scale, scale, scale);
+            poseStack.translate(0.0f, -centerY, 0.0f);
+            renderGeoBeyblade(beyId, poseStack, buffer, packedLight, packedOverlay, boneName);
             poseStack.popPose();
             return;
         }
@@ -120,7 +151,7 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             poseStack.pushPose();
             poseStack.translate(prongX, prongY, prongZ);
             poseStack.scale(0.90f, 0.90f, 0.90f);
-            renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay);
+            renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay, null);
             poseStack.popPose();
         }
         poseStack.popPose();
@@ -131,7 +162,8 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             PoseStack poseStack,
             MultiBufferSource buffer,
             int packedLight,
-            int packedOverlay
+            int packedOverlay,
+            String onlyBoneName
     ) {
         ResourceLocation geoLoc = ResourceLocation.fromNamespaceAndPath(
                 BeybladeBurstMod.MOD_ID, "geo/" + beyId + ".geo.json"
@@ -145,6 +177,12 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
                 BeybladeBurstMod.MOD_ID, "textures/entity/" + beyId + ".png"
         );
         VertexConsumer beyConsumer = buffer.getBuffer(RenderType.entityCutoutNoCull(texLoc));
+        if (onlyBoneName != null) {
+            geoModel.getBone(onlyBoneName).ifPresent(
+                    bone -> renderStaticGeoBone(poseStack, bone, beyConsumer, packedLight, packedOverlay)
+            );
+            return;
+        }
         for (GeoBone bone : geoModel.topLevelBones()) {
             renderStaticGeoBone(poseStack, bone, beyConsumer, packedLight, packedOverlay);
         }

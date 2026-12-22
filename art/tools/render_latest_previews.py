@@ -19,6 +19,7 @@ from generate_s1_attack_blender import (  # noqa: E402
     build_contact_sheet,
     build_cube_mesh_from_bb,
     ensure_node_tree,
+    import_bbmodel_tree,
     load_bbmodel_from_paths,
     make_mc_stone_floor_texture,
     make_minecraft_material,
@@ -26,6 +27,100 @@ from generate_s1_attack_blender import (  # noqa: E402
     setup_minecraft_stage,
 )
 from generate_s1_attack_models import ALL_ATTACK_ROSTER, MOD_ASSETS, SYS_DIR  # noqa: E402
+
+
+def find_outliner_node(nodes: list[Any], name: str) -> dict[str, Any] | None:
+    for node in nodes:
+        if isinstance(node, dict):
+            if node.get("name") == name:
+                return node
+            found = find_outliner_node(node.get("children", []), name)
+            if found is not None:
+                return found
+    return None
+
+
+def load_bbmodel_part(
+    model_id: str,
+    bb_path: Path,
+    tex_path: Path,
+    bone_name: str,
+    loc: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    scale: float = 1.0,
+) -> bpy.types.Object:
+    """Load only a single Beyblade 3D part bone (top_layer, weight_disc, or performance_tip)."""
+    bb = json.loads(bb_path.read_text(encoding="utf-8"))
+    mat = make_minecraft_material(f"mat_{model_id}_{bone_name}", tex_path, roughness=0.72, metallic=0.14)
+    el_by_uuid = {el["uuid"]: el for el in bb["elements"]}
+    tex_w, tex_h = bb["resolution"]["width"], bb["resolution"]["height"]
+    wrapper = bpy.data.objects.new(f"part_{model_id}_{bone_name}", None)
+    wrapper.location = loc
+    wrapper.scale = (scale, scale, scale)
+    bpy.context.scene.collection.objects.link(wrapper)
+    target = find_outliner_node(bb["outliner"], bone_name)
+    if target is not None:
+        import_bbmodel_tree(target, el_by_uuid, tex_w, tex_h, mat, wrapper)
+    return wrapper
+
+
+def render_3d_parts_previews(floor_tex: Path, showcases: Path) -> None:
+    """Render standalone 3D Head / Body / Driver part items and exploded 3D assembly views."""
+    spec_by_id = {s["id"]: s for s in ALL_ATTACK_ROSTER}
+    parts_dir = ART_RENDERS / "parts"
+    parts_dir.mkdir(parents=True, exist_ok=True)
+
+    # A) 3x4 Grid of standalone 3D Part Items: Col 1 = Head (Layer), Col 2 = Body (Disc), Col 3 = Driver (Tip)
+    part_showcase_ids = [
+        "victory_valkyrie_boost_variable",
+        "xeno_xcalibur_magnum_impact",
+        "strike_god_valkyrie_6vortex_ultimate_reboot",
+        "shadow_amaterios_0_xtreme",
+    ]
+    part_defs = [
+        ("head", "top_layer", -0.17, 1.15, (0.68, -0.82, 0.62), (0.0, 0.0, 0.09)),
+        ("body", "weight_disc", -0.10, 1.30, (0.66, -0.80, 0.56), (0.0, 0.0, 0.08)),
+        ("driver", "performance_tip", 0.01, 1.95, (0.62, -0.78, 0.36), (0.0, 0.0, 0.14)),
+    ]
+    grid_paths: list[Path] = []
+    for mid in part_showcase_ids:
+        era = SYS_DIR[spec_by_id[mid]["system"]]
+        bb_path = ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel"
+        tex_path = ART_TEX / "beyblades" / f"{mid}.png"
+        for short_name, bone_name, z_off, sc, cam_loc, cam_tgt in part_defs:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            scene = bpy.context.scene
+            load_bbmodel_part(mid, bb_path, tex_path, bone_name, loc=(0.0, 0.0, z_off * sc), scale=sc)
+            setup_minecraft_stage(scene, floor_tex, cam_loc=cam_loc, cam_target=cam_tgt, res=384)
+            rpath = parts_dir / f"{mid}_{short_name}_3d_preview.png"
+            scene.render.filepath = str(rpath)
+            bpy.ops.render.render(write_still=True)
+            grid_paths.append(rpath)
+    build_contact_sheet(grid_paths, showcases / "parts_head_body_driver_grid.png", cols=3, rows=4, tile=360)
+
+    # B) 2x2 Exploded 3D Assembly View (Head floating above Body floating above Driver!)
+    exploded_ids = [
+        "victory_valkyrie_boost_variable",
+        "lost_longinus_nine_spiral",
+        "strike_god_valkyrie_6vortex_ultimate_reboot",
+        "cho_z_valkyrie_zenith_evolution",
+    ]
+    exploded_paths: list[Path] = []
+    for mid in exploded_ids:
+        era = SYS_DIR[spec_by_id[mid]["system"]]
+        bb_path = ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel"
+        tex_path = ART_TEX / "beyblades" / f"{mid}.png"
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        load_bbmodel_part(mid, bb_path, tex_path, "performance_tip", loc=(0.0, 0.0, 0.01), scale=1.05)
+        load_bbmodel_part(mid, bb_path, tex_path, "weight_disc", loc=(0.0, 0.0, 0.16), scale=1.05)
+        load_bbmodel_part(mid, bb_path, tex_path, "top_layer", loc=(0.0, 0.0, 0.34), scale=1.05)
+        setup_minecraft_stage(scene, floor_tex, cam_loc=(0.88, -1.08, 0.62), cam_target=(0.0, 0.0, 0.34), res=448)
+        rpath = parts_dir / f"{mid}_exploded_preview.png"
+        scene.render.filepath = str(rpath)
+        bpy.ops.render.render(write_still=True)
+        exploded_paths.append(rpath)
+    build_contact_sheet(exploded_paths, showcases / "parts_exploded_showcase.png", cols=2, rows=2, tile=448)
+    print("ALL 3D PARTS SHOWCASE PREVIEWS RENDERED OK!")
 
 
 def load_mc_block_model(
@@ -93,6 +188,10 @@ def main() -> None:
     showcases.mkdir(parents=True, exist_ok=True)
     wb_renders = ART_RENDERS / "workbenches"
     wb_renders.mkdir(parents=True, exist_ok=True)
+
+    if "--parts-only" in sys.argv:
+        render_3d_parts_previews(floor_tex, showcases)
+        return
 
     # 1. Render the 5 New Attack Beyblades + Cho-Z Valkyrie showcase (3x2 contact sheet)
     new_ids = [
