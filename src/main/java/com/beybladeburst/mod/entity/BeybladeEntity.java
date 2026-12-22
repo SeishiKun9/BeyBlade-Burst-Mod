@@ -115,10 +115,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.setDeltaMovement(Vec3.ZERO);
 
         var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
-        if (itemHolder != null && player != null && !player.getAbilities().instabuild) {
+        if (itemHolder != null && player != null) {
             ItemStack returned = itemHolder.get().getDefaultInstance();
-            if (!player.addItem(returned)) {
-                this.spawnAtLocation(returned);
+            if (!player.getAbilities().instabuild || !player.getInventory().contains(returned)) {
+                if (!player.addItem(returned)) {
+                    this.spawnAtLocation(returned);
+                }
             }
         }
         announceNearby(Component.literal(

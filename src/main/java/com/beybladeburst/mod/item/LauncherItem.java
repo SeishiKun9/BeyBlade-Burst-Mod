@@ -10,6 +10,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -20,9 +21,10 @@ import net.minecraft.world.level.Level;
 import java.util.List;
 
 /**
- * Show-accurate 3D Beyblade Burst Launcher with authentic two-step battle loading:
- *   1. Hold Launcher in Main Hand + Beyblade in Offhand -> Right-Click to LOAD the Beyblade onto the Launcher.
+ * Show-accurate 3D Beyblade Burst Launcher with instant physical loading:
+ *   1. Hold Launcher in Main Hand + put a Beyblade in Offhand -> Beyblade instantly snaps onto the Launcher prongs (3D model visible!).
  *   2. Shift + Right-Click with loaded Launcher -> LAUNCH ("3... 2... 1... Let It Rip!").
+ *   3. Normal Right-Click with empty Offhand -> Unload Beyblade back to inventory (or Right-Click with another Beyblade in Offhand to swap).
  */
 public class LauncherItem extends Item {
     private static final String TAG_LOADED_BEY = "LoadedBeyblade";
@@ -49,6 +51,10 @@ public class LauncherItem extends Item {
         this.swordClang = swordClang;
     }
 
+    public boolean isSwordStyle() {
+        return swordClang;
+    }
+
     public static String getLoadedBeybladeId(ItemStack launcherStack) {
         CustomData data = launcherStack.get(DataComponents.CUSTOM_DATA);
         if (data == null) {
@@ -73,11 +79,6 @@ public class LauncherItem extends Item {
     }
 
     @Override
-    public boolean isFoil(ItemStack stack) {
-        return getLoadedBeybladeId(stack) != null || super.isFoil(stack);
-    }
-
-    @Override
     public Component getName(ItemStack stack) {
         String loadedId = getLoadedBeybladeId(stack);
         if (loadedId != null) {
@@ -87,6 +88,59 @@ public class LauncherItem extends Item {
             );
         }
         return super.getName(stack);
+    }
+
+    /**
+     * Instantly snaps a compatible Beyblade from the player's Offhand onto the Main Hand Launcher prongs.
+     */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
+        if (level.isClientSide || !isSelected || !(entity instanceof Player player)) {
+            return;
+        }
+        if (player.getMainHandItem() != stack || getLoadedBeybladeId(stack) != null) {
+            return;
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (!(offhand.getItem() instanceof BeybladeItem beyItem)) {
+            return;
+        }
+        BeybladeCatalog.BeybladeSpec spec = beyItem.getSpec();
+        if (spec.leftSpin() && !dualSpin) {
+            return;
+        }
+        snapBeybladeOntoLauncher(level, player, stack, offhand, spec);
+    }
+
+    private void snapBeybladeOntoLauncher(
+            Level level,
+            Player player,
+            ItemStack launcher,
+            ItemStack offhand,
+            BeybladeCatalog.BeybladeSpec spec
+    ) {
+        setLoadedBeybladeId(launcher, spec.id());
+        offhand.shrink(1);
+        level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.65f, 1.65f);
+        player.displayClientMessage(
+                Component.literal("Loaded " + spec.displayName() + " onto Launcher! Shift + Right-Click to launch!")
+                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                true
+        );
+    }
+
+    private void returnBeybladeToInventory(Player player, String beyId) {
+        var beyHolder = ModItems.BEYBLADES.get(beyId);
+        if (beyHolder == null) {
+            return;
+        }
+        ItemStack returned = beyHolder.get().getDefaultInstance();
+        if (player.getAbilities().instabuild && player.getInventory().contains(returned)) {
+            return;
+        }
+        if (!player.addItem(returned)) {
+            player.drop(returned, false);
+        }
     }
 
     @Override
@@ -99,7 +153,7 @@ public class LauncherItem extends Item {
             if (loadedId == null) {
                 if (!level.isClientSide) {
                     player.displayClientMessage(
-                            Component.literal("No Beyblade loaded! Put a Beyblade in your offhand and Right-Click to load it.")
+                            Component.literal("No Beyblade loaded! Put a Beyblade in your offhand to snap it onto the Launcher.")
                                     .withStyle(ChatFormatting.RED),
                             true
                     );
@@ -131,22 +185,10 @@ public class LauncherItem extends Item {
             return InteractionResultHolder.fail(launcher);
         }
 
-        // NORMAL RIGHT-CLICK (Launcher in Main Hand + Beyblade in Offhand): Load the Beyblade onto the Launcher!
+        // NORMAL RIGHT-CLICK (Main Hand): Load/swap from Offhand or unload when Offhand is empty
         if (hand == InteractionHand.MAIN_HAND) {
             ItemStack offhand = player.getOffhandItem();
             if (offhand.getItem() instanceof BeybladeItem beyItem) {
-                if (loadedId != null) {
-                    if (!level.isClientSide) {
-                        BeybladeCatalog.BeybladeSpec cur = BeybladeCatalog.getOrDefault(loadedId);
-                        player.displayClientMessage(
-                                Component.literal(cur.displayName() + " is already loaded! Shift + Right-Click to launch.")
-                                        .withStyle(ChatFormatting.YELLOW),
-                                true
-                        );
-                    }
-                    return InteractionResultHolder.fail(launcher);
-                }
-
                 BeybladeCatalog.BeybladeSpec spec = beyItem.getSpec();
                 if (spec.leftSpin() && !dualSpin) {
                     if (!level.isClientSide) {
@@ -160,31 +202,19 @@ public class LauncherItem extends Item {
                 }
 
                 if (!level.isClientSide) {
-                    setLoadedBeybladeId(launcher, spec.id());
-                    if (!player.getAbilities().instabuild) {
-                        offhand.shrink(1);
+                    if (loadedId != null) {
+                        returnBeybladeToInventory(player, loadedId);
                     }
-                    level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.65f, 1.65f);
-                    player.displayClientMessage(
-                            Component.literal("Loaded " + spec.displayName() + "! Shift + Right-Click to launch!")
-                                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                            true
-                    );
+                    snapBeybladeOntoLauncher(level, player, launcher, offhand, spec);
                 }
                 return InteractionResultHolder.sidedSuccess(launcher, level.isClientSide);
             }
 
-            // Normal right-click with empty offhand while loaded: safely unload Beyblade back to player
+            // Normal right-click with empty offhand while loaded: unload Beyblade back to main inventory
             if (loadedId != null && offhand.isEmpty()) {
                 if (!level.isClientSide) {
-                    var beyHolder = ModItems.BEYBLADES.get(loadedId);
                     setLoadedBeybladeId(launcher, null);
-                    if (beyHolder != null && !player.getAbilities().instabuild) {
-                        ItemStack returned = beyHolder.get().getDefaultInstance();
-                        if (!player.addItem(returned)) {
-                            player.drop(returned, false);
-                        }
-                    }
+                    returnBeybladeToInventory(player, loadedId);
                     level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.55f, 1.4f);
                     player.displayClientMessage(Component.literal("Unloaded Beyblade from Launcher.").withStyle(ChatFormatting.GRAY), true);
                 }
@@ -195,7 +225,7 @@ public class LauncherItem extends Item {
         if (!level.isClientSide) {
             String msg = loadedId != null
                     ? "Shift + Right-Click to launch your loaded Beyblade!"
-                    : "Hold Launcher in Main Hand + Beyblade in Offhand, then Right-Click to load!";
+                    : "Put a Beyblade in your Offhand to snap it onto the Launcher!";
             player.displayClientMessage(Component.literal(msg).withStyle(ChatFormatting.YELLOW), true);
         }
         return InteractionResultHolder.pass(launcher);
@@ -209,7 +239,7 @@ public class LauncherItem extends Item {
             tooltip.add(Component.literal("Loaded: " + spec.displayName() + " (Shift + Right-Click to Launch!)")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         } else {
-            tooltip.add(Component.literal("Loaded: Empty").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.literal("Loaded: Empty (Put Beyblade in Offhand)").withStyle(ChatFormatting.DARK_GRAY));
         }
         tooltip.add(Component.literal(seriesLabel).withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.literal(

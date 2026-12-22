@@ -575,15 +575,17 @@ def build_launcher_elements(spec: dict[str, Any]) -> list[dict[str, Any]]:
         lbox("handle_outer_l", (3.3, 4.85, 15.6), (5.0, 5.95, 16.7), "primary", rot={"origin": [4.8, 5.4, 16.7], "axis": "y", "angle": 22.5})
         lbox("handle_outer_r", (11.0, 4.85, 15.6), (12.7, 5.95, 16.7), "primary", rot={"origin": [11.2, 5.4, 16.7], "axis": "y", "angle": -22.5})
 
-        lbox("grip_collar_black", (2.6, 4.6, 7.6), (5.4, 7.4, 10.8), "grip_dark")
-        lbox("grip_thumb_tab", (2.8, 4.3, 10.6), (4.6, 6.2, 12.2), "cord")
-        lbox("grip_spine_main", (-9.8, 5.0, 8.0), (2.8, 7.2, 10.4), "grip_dark")
-        lbox("grip_knuckle_arch", (-5.5, 4.6, 7.9), (1.8, 5.4, 10.5), "grip_dark")
-        lbox("grip_white_side_f", (-9.0, 5.25, 7.65), (1.8, 6.85, 8.2), "cord")
-        lbox("grip_white_side_b", (-9.0, 5.25, 10.2), (1.8, 6.85, 10.75), "cord")
-        lbox("grip_white_bot", (-8.8, 4.75, 8.2), (1.2, 5.25, 10.2), "cord")
-        lbox("grip_end_cap", (-11.2, 5.2, 8.3), (-9.6, 7.0, 10.1), "grip_dark")
-        lbox("grip_pommel_nub", (-12.2, 5.6, 8.7), (-11.0, 6.6, 9.7), "cord")
+        # Ergonomic black-and-white grip on the RIGHT / OUTSIDE (+X) so the white BeyLogger points straight FRONT (-Z)
+        # and the handle sits outside in the Blader's hand just like the Beyblade Burst anime!
+        lbox("grip_collar_black", (10.6, 4.6, 7.6), (13.4, 7.4, 10.8), "grip_dark")
+        lbox("grip_thumb_tab", (11.4, 4.3, 10.6), (13.2, 6.2, 12.2), "cord")
+        lbox("grip_spine_main", (13.2, 5.0, 8.0), (25.8, 7.2, 10.4), "grip_dark")
+        lbox("grip_knuckle_arch", (14.2, 4.6, 7.9), (21.5, 5.4, 10.5), "grip_dark")
+        lbox("grip_white_side_f", (14.2, 5.25, 7.65), (25.0, 6.85, 8.2), "cord")
+        lbox("grip_white_side_b", (14.2, 5.25, 10.2), (25.0, 6.85, 10.75), "cord")
+        lbox("grip_white_bot", (14.8, 4.75, 8.2), (24.8, 5.25, 10.2), "cord")
+        lbox("grip_end_cap", (25.6, 5.2, 8.3), (27.2, 7.0, 10.1), "grip_dark")
+        lbox("grip_pommel_nub", (27.0, 5.6, 8.7), (28.2, 6.6, 9.7), "cord")
 
     elif style == "sword":
         lbox("scabbard_body", (5.0, 5.6, -4.0), (11.0, 10.0, 13.5), "primary")
@@ -681,16 +683,15 @@ def export_launchers() -> None:
                 "ground": {"translation": [0, 2.5, 0], "scale": [0.45, 0.45, 0.45]},
             }
         else:
-            # BeyLogger + Grip: R_x(90)*R_y(90) maps grip-to-head (+X) -> forward (+Y_hand), BeyLogger top (+Y) -> up (+Z_hand),
-            # prongs (-Y) -> down (-Z_hand), pull handle (+Z) -> player's right (+X_hand). Grip (-4, 6.1, 9.2) sits inside the fist.
-            # (lefthand negates ry & tx in ItemTransform.apply, so ry=-90, tx=+0.7 produces the matching forward grip.)
+            # BeyLogger + Grip: White BeyLogger nose (-Z) points STRAIGHT FRONT, grip (+X) sits OUTSIDE in the player's hand,
+            # prongs + loaded 3D Beyblade hang straight DOWN underneath, pull T-handle (+Z) faces back toward pulling hand!
             display = {
-                "thirdperson_righthand": {"rotation": [90, 90, 0], "translation": [-0.7, 7.5, 1.7], "scale": [0.62, 0.62, 0.62]},
-                "thirdperson_lefthand": {"rotation": [90, -90, 0], "translation": [0.7, 7.5, 1.7], "scale": [0.62, 0.62, 0.62]},
-                "firstperson_righthand": {"rotation": [6, 82, 0], "translation": [1.5, 2.8, -4.5], "scale": [0.58, 0.58, 0.58]},
-                "firstperson_lefthand": {"rotation": [6, -82, 0], "translation": [1.5, 2.8, -4.5], "scale": [0.58, 0.58, 0.58]},
-                "gui": {"rotation": [30, 225, 0], "translation": [1.5, 0, 0], "scale": [0.52, 0.52, 0.52]},
-                "ground": {"translation": [0, 2.5, 0], "scale": [0.45, 0.45, 0.45]},
+                "thirdperson_righthand": {"rotation": [90, 0, 0], "translation": [-7.4, 0.8, 1.7], "scale": [0.62, 0.62, 0.62]},
+                "thirdperson_lefthand": {"rotation": [90, 0, 0], "translation": [7.4, 0.8, 1.7], "scale": [0.62, 0.62, 0.62]},
+                "firstperson_righthand": {"rotation": [8, -10, 0], "translation": [-4.6, 3.2, -1.2], "scale": [0.58, 0.58, 0.58]},
+                "firstperson_lefthand": {"rotation": [8, 10, 0], "translation": [4.6, 3.2, -1.2], "scale": [0.58, 0.58, 0.58]},
+                "gui": {"rotation": [30, 225, 0], "translation": [-2.2, 0.5, 0], "scale": [0.46, 0.46, 0.46]},
+                "ground": {"translation": [-1.5, 2.5, 0], "scale": [0.45, 0.45, 0.45]},
             }
 
         mc_item_model = {

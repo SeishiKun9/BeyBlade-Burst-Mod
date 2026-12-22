@@ -1,0 +1,161 @@
+package com.beybladeburst.mod.client;
+
+import com.beybladeburst.mod.BeybladeBurstMod;
+import com.beybladeburst.mod.item.LauncherItem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import software.bernie.geckolib.cache.GeckoLibCache;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoCube;
+import software.bernie.geckolib.cache.object.GeoQuad;
+import software.bernie.geckolib.cache.object.GeoVertex;
+import software.bernie.geckolib.util.RenderUtil;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+/**
+ * Custom item renderer for all 5 Beyblade Launchers:
+ * renders the 3D Launcher model and, whenever a Beyblade is loaded onto it,
+ * renders that exact Beyblade's 3D GeckoLib model physically locked onto the launcher's twin prongs underneath.
+ */
+public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final Map<Item, BakedModel> UNWRAPPED_LAUNCHER_MODELS = new IdentityHashMap<>();
+    private static LauncherItemRenderer instance;
+
+    private final Vector4f scratchPos = new Vector4f();
+    private final Vector3f scratchNormal = new Vector3f();
+
+    private LauncherItemRenderer() {
+        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
+    }
+
+    public static LauncherItemRenderer getInstance() {
+        if (instance == null) {
+            instance = new LauncherItemRenderer();
+        }
+        return instance;
+    }
+
+    public static void registerUnwrappedModel(Item item, BakedModel model) {
+        UNWRAPPED_LAUNCHER_MODELS.put(item, model);
+    }
+
+    @Override
+    public void renderByItem(
+            ItemStack stack,
+            ItemDisplayContext displayContext,
+            PoseStack poseStack,
+            MultiBufferSource buffer,
+            int packedLight,
+            int packedOverlay
+    ) {
+        BakedModel launcherModel = UNWRAPPED_LAUNCHER_MODELS.get(stack.getItem());
+        if (launcherModel != null) {
+            VertexConsumer vc = ItemRenderer.getFoilBufferDirect(
+                    buffer,
+                    RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS),
+                    true,
+                    false
+            );
+            Minecraft.getInstance().getItemRenderer().renderModelLists(
+                    launcherModel, stack, packedLight, packedOverlay, poseStack, vc
+            );
+        }
+
+        String loadedId = LauncherItem.getLoadedBeybladeId(stack);
+        if (loadedId == null) {
+            return;
+        }
+
+        ResourceLocation geoLoc = ResourceLocation.fromNamespaceAndPath(
+                BeybladeBurstMod.MOD_ID, "geo/" + loadedId + ".geo.json"
+        );
+        BakedGeoModel geoModel = GeckoLibCache.getBakedModels().get(geoLoc);
+        if (geoModel == null) {
+            return;
+        }
+
+        ResourceLocation texLoc = ResourceLocation.fromNamespaceAndPath(
+                BeybladeBurstMod.MOD_ID, "textures/entity/" + loadedId + ".png"
+        );
+        VertexConsumer beyConsumer = buffer.getBuffer(RenderType.entityCutoutNoCull(texLoc));
+
+        boolean sword = stack.getItem() instanceof LauncherItem launcher && launcher.isSwordStyle();
+        float prongX = 8.0f / 16.0f;
+        float prongY = (sword ? -0.4f : -1.5f) / 16.0f;
+        float prongZ = (sword ? 7.0f : 7.2f) / 16.0f;
+
+        poseStack.pushPose();
+        poseStack.translate(prongX, prongY, prongZ);
+        poseStack.scale(0.82f, 0.82f, 0.82f);
+        for (GeoBone bone : geoModel.topLevelBones()) {
+            renderStaticGeoBone(poseStack, bone, beyConsumer, packedLight, packedOverlay);
+        }
+        poseStack.popPose();
+    }
+
+    private void renderStaticGeoBone(
+            PoseStack poseStack,
+            GeoBone bone,
+            VertexConsumer consumer,
+            int packedLight,
+            int packedOverlay
+    ) {
+        // Render directly from static cube geometry so world entity spin/burst animations never distort the loaded item.
+        for (GeoCube cube : bone.getCubes()) {
+            poseStack.pushPose();
+            RenderUtil.translateToPivotPoint(poseStack, cube);
+            RenderUtil.rotateMatrixAroundCube(poseStack, cube);
+            RenderUtil.translateAwayFromPivotPoint(poseStack, cube);
+
+            PoseStack.Pose last = poseStack.last();
+            Matrix4f poseMat = last.pose();
+            Matrix3f normalMat = last.normal();
+
+            for (GeoQuad quad : cube.quads()) {
+                if (quad == null) {
+                    continue;
+                }
+                scratchNormal.set(quad.normal());
+                normalMat.transform(scratchNormal);
+                RenderUtil.fixInvertedFlatCube(cube, scratchNormal);
+
+                for (GeoVertex vertex : quad.vertices()) {
+                    Vector3f vp = vertex.position();
+                    scratchPos.set(vp.x(), vp.y(), vp.z(), 1.0f);
+                    poseMat.transform(scratchPos);
+                    consumer.addVertex(
+                            scratchPos.x(), scratchPos.y(), scratchPos.z(),
+                            0xFFFFFFFF,
+                            vertex.texU(), vertex.texV(),
+                            packedOverlay,
+                            packedLight,
+                            scratchNormal.x(), scratchNormal.y(), scratchNormal.z()
+                    );
+                }
+            }
+            poseStack.popPose();
+        }
+
+        for (GeoBone child : bone.getChildBones()) {
+            renderStaticGeoBone(poseStack, child, consumer, packedLight, packedOverlay);
+        }
+    }
+}
