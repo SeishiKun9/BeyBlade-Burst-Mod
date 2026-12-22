@@ -1,5 +1,6 @@
 package com.beybladeburst.mod;
 
+import com.beybladeburst.mod.registry.ModBlockEntities;
 import com.beybladeburst.mod.registry.ModBlocks;
 import com.beybladeburst.mod.registry.ModEntities;
 import com.beybladeburst.mod.registry.ModItems;
@@ -12,6 +13,7 @@ public final class BeybladeBurstMod {
 
     public BeybladeBurstMod(IEventBus modEventBus) {
         ModBlocks.BLOCKS.register(modEventBus);
+        ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModItems.CREATIVE_TABS.register(modEventBus);

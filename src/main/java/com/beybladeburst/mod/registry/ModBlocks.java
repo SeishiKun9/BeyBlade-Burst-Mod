@@ -2,8 +2,10 @@ package com.beybladeburst.mod.registry;
 
 import com.beybladeburst.mod.BeybladeBurstMod;
 import com.beybladeburst.mod.block.BeystadiumBlock;
+import com.beybladeburst.mod.block.BeystadiumPartBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -16,6 +18,18 @@ public final class ModBlocks {
                     .strength(1.5f, 6.0f)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> 7)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noOcclusion())
+    );
+
+    public static final DeferredBlock<BeystadiumPartBlock> WBBA_BEYSTADIUM_PART = BLOCKS.register(
+            "wbba_beystadium_part",
+            () -> new BeystadiumPartBlock(BlockBehaviour.Properties.of()
+                    .strength(1.5f, 6.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> 5)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
                     .noOcclusion())
     );
 

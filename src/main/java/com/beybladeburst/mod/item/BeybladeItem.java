@@ -49,9 +49,9 @@ public class BeybladeItem extends Item {
         Vec3 look = player.getLookAngle();
         Vec3 horiz = new Vec3(look.x, 0.0, look.z);
         horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(0.0, 0.0, 1.0) : horiz.normalize();
-        Vec3 spawnPos = player.position().add(horiz.scale(1.15)).add(0.0, 0.65, 0.0);
+        Vec3 spawnPos = player.position().add(horiz.scale(1.45)).add(0.0, 0.95, 0.0);
 
-        BlockPos stadiumPos = findStadiumNear(level, spawnPos);
+        BlockPos stadiumPos = BeystadiumBlock.findStadiumCenter(level, spawnPos);
         BeystadiumBlock.StadiumMode mode = null;
         List<BeybladeEntity> activeInStadium = List.of();
         if (stadiumPos != null) {
@@ -67,13 +67,9 @@ public class BeybladeItem extends Item {
                 return false;
             }
 
-            AABB arenaBox = new AABB(
-                    stadiumPos.getX() - 1.5, stadiumPos.getY() - 0.5, stadiumPos.getZ() - 1.5,
-                    stadiumPos.getX() + 2.5, stadiumPos.getY() + 2.0, stadiumPos.getZ() + 2.5
-            );
             activeInStadium = level.getEntitiesOfClass(
                     BeybladeEntity.class,
-                    arenaBox,
+                    BeystadiumBlock.getArenaBox(stadiumPos),
                     b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
             );
 
@@ -103,8 +99,8 @@ public class BeybladeItem extends Item {
         }
         entity.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
 
-        double launchSpeed = (0.18 + spec.agility() * 0.015) * powerMultiplier;
-        entity.initializeLaunch(spec, horiz.scale(launchSpeed).add(0.0, -0.05, 0.0), powerMultiplier, player);
+        double launchSpeed = (0.28 + spec.agility() * 0.022) * powerMultiplier;
+        entity.initializeLaunch(spec, horiz.scale(launchSpeed).add(0.0, -0.04, 0.0), powerMultiplier, player);
         level.addFreshEntity(entity);
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.7f, 1.35f);
 
@@ -128,25 +124,6 @@ public class BeybladeItem extends Item {
             );
         }
         return true;
-    }
-
-    private static BlockPos findStadiumNear(Level level, Vec3 pos) {
-        BlockPos center = BlockPos.containing(pos);
-        for (int dy = -2; dy <= 1; dy++) {
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    BlockPos p = center.offset(dx, dy, dz);
-                    if (level.getBlockState(p).getBlock() instanceof BeystadiumBlock) {
-                        double cx = p.getX() + 0.5;
-                        double cz = p.getZ() + 0.5;
-                        if (Math.hypot(pos.x - cx, pos.z - cz) <= BeystadiumBlock.ARENA_SEARCH_RADIUS) {
-                            return p;
-                        }
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     @Override

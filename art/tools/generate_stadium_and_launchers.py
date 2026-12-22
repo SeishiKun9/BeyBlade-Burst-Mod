@@ -38,22 +38,23 @@ from generate_s1_attack_models import (  # noqa: E402
     pixel_hash,
 )
 
-# 64x64 Stadium Atlas:
-#   (0, 0)..(32, 32)  = Full 32x32 Anime Neon Bowl Floor Map (dark charcoal + neon red rings + electric blue crosshairs!)
-#   (32, 0)..(48, 16) = outer_gunmetal (matte dark charcoal outer rim)
-#   (48, 0)..(64, 16) = bumper_dark (armored outer base lugs & pocket pits)
-#   (32, 16)..(48, 32) = glow_amber (glowing golden-yellow inner wall light channels)
-#   (48, 16)..(64, 32) = glow_green (vivid neon-green front rim indicator strips)
-#   (0, 32)..(16, 48) = bowl_charcoal (dark matte charcoal sloped bowl walls)
-#   (16, 32)..(32, 48) = rim_highlight (brushed dark titanium top lip)
+# 128x128 High-Detail Stadium Atlas (crisp at 7.5-block giant anime tournament scale!):
+#   (0, 0)..(64, 64)    = Full 64x64 Anime Neon Bowl Floor Map (dark charcoal + razor-sharp neon red rings + blue crosshairs!)
+#   (64, 0)..(96, 32)   = outer_gunmetal (matte dark charcoal outer rim)
+#   (96, 0)..(128, 32)  = bumper_dark (armored outer base lugs & pocket pits)
+#   (64, 32)..(96, 64)  = glow_amber (glowing golden-yellow inner wall light channels)
+#   (96, 32)..(128, 64) = glow_green (vivid neon-green front rim indicator strips)
+#   (0, 64)..(32, 96)   = bowl_charcoal (dark matte charcoal sloped bowl walls)
+#   (32, 64)..(64, 96)  = rim_highlight (brushed dark titanium top lip)
+STADIUM_TEX_SIZE = 128
 STADIUM_ATLAS = {
-    "arena_floor": (0, 0, 32, 32),
-    "outer_gunmetal": (32, 0, 16, 16),
-    "bumper_dark": (48, 0, 16, 16),
-    "glow_amber": (32, 16, 16, 16),
-    "glow_green": (48, 16, 16, 16),
-    "bowl_charcoal": (0, 32, 16, 16),
-    "rim_highlight": (16, 32, 16, 16),
+    "arena_floor": (0, 0, 64, 64),
+    "outer_gunmetal": (64, 0, 32, 32),
+    "bumper_dark": (96, 0, 32, 32),
+    "glow_amber": (64, 32, 32, 32),
+    "glow_green": (96, 32, 32, 32),
+    "bowl_charcoal": (0, 64, 32, 32),
+    "rim_highlight": (32, 64, 32, 32),
 }
 
 LAUNCHER_ATLAS = {
@@ -83,10 +84,10 @@ def atlas_rect(atlas: dict[str, tuple[int, int, int, int]], key: str, w: float, 
 # ==============================================================================
 
 def build_stadium_texture() -> bytes:
-    """Paint the 64x64 anime tournament stadium texture with a crisp 32x32 neon bowl map."""
-    grid = [[(0, 0, 0, 0) for _ in range(TEX_SIZE)] for _ in range(TEX_SIZE)]
+    """Paint a crisp 128x128 anime tournament stadium texture with a 64x64 neon bowl floor map."""
+    grid = [[(0, 0, 0, 0) for _ in range(STADIUM_TEX_SIZE)] for _ in range(STADIUM_TEX_SIZE)]
 
-    # Paint full 32x32 dark charcoal bowl floor with neon-red/pink rings & electric-blue crosshair at (0, 0)
+    # Paint full 64x64 dark charcoal bowl floor with neon-red/pink rings & electric-blue crosshair at (0, 0)
     bg_dark = hex_rgba("#22252E")
     bg_alt = hex_rgba("#1C1F27")
     neon_red = hex_rgba("#FF4868")
@@ -95,10 +96,10 @@ def build_stadium_texture() -> bytes:
     neon_blue_glow = hex_rgba("#244288")
     white_spark = hex_rgba("#EAF4FF")
 
-    for y in range(32):
-        for x in range(32):
-            dx = x - 15.5
-            dy = y - 15.5
+    for y in range(64):
+        for x in range(64):
+            dx = x - 31.5
+            dy = y - 31.5
             r = math.hypot(dx, dy)
             h = pixel_hash(x, y, 777)
 
@@ -106,38 +107,43 @@ def build_stadium_texture() -> bytes:
             c = bg_dark if (h % 3 != 0) else bg_alt
 
             # Soft blue crosshair glow + crisp electric-blue vertical & horizontal lines
-            if abs(dx) <= 1.2 or abs(dy) <= 1.2:
+            if (abs(dx) <= 2.1 or abs(dy) <= 2.1) and r <= 28.5:
                 c = neon_blue_glow
-            if (abs(dx) <= 0.65 and r <= 14.2) or (abs(dy) <= 0.65 and r <= 14.2):
+            if (abs(dx) <= 1.05 or abs(dy) <= 1.05) and r <= 28.0:
                 c = neon_blue
 
-            # Soft outer red/pink glow + crisp outer Tornado Ridge neon circle (r ≈ 13.6)
-            if abs(r - 13.6) < 1.35:
+            # Soft outer red/pink glow + crisp outer Tornado Ridge neon circle (r ≈ 27.2)
+            if abs(r - 27.2) < 2.2:
                 c = neon_red_glow
-            if abs(r - 13.6) < 0.72:
+            if abs(r - 27.2) < 1.15:
                 c = neon_red
 
-            # Crisp inner center neon red/pink battle circle (r ≈ 5.2)
-            if abs(r - 5.2) < 1.1:
-                c = neon_red_glow if abs(dx) > 0.7 else neon_blue
-            if abs(r - 5.2) < 0.65:
+            # Crisp inner center neon red/pink battle circle (r ≈ 10.4)
+            if abs(r - 10.4) < 1.8:
+                c = neon_red_glow if abs(dx) > 1.15 else neon_blue
+            if abs(r - 10.4) < 1.0:
                 c = neon_red
 
             # Bright center intersection point
-            if r < 1.1:
+            if r < 1.8:
                 c = white_spark
 
             grid[y][x] = c
 
-    # Paint material tiles for rims, bumpers, glowing amber channels & neon-green front strips
-    fill_mc_tile(grid, 32, 0, hex_rgba("#323640"), 901, style="shell")   # outer_gunmetal
-    fill_mc_tile(grid, 48, 0, hex_rgba("#1E2129"), 902, style="rubber")  # bumper_dark
-    fill_mc_tile(grid, 32, 16, hex_rgba("#FFB824"), 903, style="gem")    # glow_amber (bright golden-orange light!)
-    fill_mc_tile(grid, 48, 16, hex_rgba("#5CF038"), 904, style="gem")    # glow_green (vivid neon green strip!)
-    fill_mc_tile(grid, 0, 32, hex_rgba("#242832"), 905, style="shell")   # bowl_charcoal
-    fill_mc_tile(grid, 16, 32, hex_rgba("#444956"), 906, style="metal")  # rim_highlight
+    # Paint 32x32 material tiles (2x2 blocks of crisp 16x16 Minecraft-style pixel art)
+    def fill_tile_32(ox: int, oy: int, rgba: tuple[int, int, int, int], seed: int, style: str) -> None:
+        for ty in (0, 16):
+            for tx in (0, 16):
+                fill_mc_tile(grid, ox + tx, oy + ty, rgba, seed + tx + ty, style=style)
 
-    return encode_png(TEX_SIZE, TEX_SIZE, grid)
+    fill_tile_32(64, 0, hex_rgba("#323640"), 901, "shell")    # outer_gunmetal
+    fill_tile_32(96, 0, hex_rgba("#1E2129"), 902, "rubber")   # bumper_dark
+    fill_tile_32(64, 32, hex_rgba("#FFB824"), 903, "gem")     # glow_amber
+    fill_tile_32(96, 32, hex_rgba("#5CF038"), 904, "gem")     # glow_green
+    fill_tile_32(0, 64, hex_rgba("#242832"), 905, "shell")    # bowl_charcoal
+    fill_tile_32(32, 64, hex_rgba("#444956"), 906, "metal")   # rim_highlight
+
+    return encode_png(STADIUM_TEX_SIZE, STADIUM_TEX_SIZE, grid)
 
 
 def build_stadium_item_icon() -> bytes:
@@ -258,9 +264,9 @@ def build_anime_stadium_elements() -> list[dict[str, Any]]:
     #   - Center sunken pit (-1..17, y=0.85..1.15): displays inner red circle & electric-blue crosshair!
     #   - Mid concave dish rings (y=1.15..2.05) + outer neon-red ring shelf (y=2.05..3.05)!
     def arena_uv_for_box(x0: float, z0: float, x1: float, z1: float) -> dict[str, list[float]]:
-        # Arena bounds: -9..25 (span 34) -> UV 0..32 px
+        # Arena bounds: -9..25 (span 34) -> UV 0..64 px on 128x128 atlas
         def to_uv(val: float) -> float:
-            return max(0.0, min(32.0, ((val + 9.0) / 34.0) * 32.0))
+            return max(0.0, min(64.0, ((val + 9.0) / 34.0) * 64.0))
         u0, u1 = to_uv(x0), to_uv(x1)
         v0, v1 = to_uv(z0), to_uv(z1)
         return {"up": [u0, v0, u1, v1]}
@@ -353,12 +359,13 @@ def export_wbba_stadium() -> None:
         if e.get("uv_override"):
             f_rects.update(e["uv_override"])
 
+        uv_scale = 16.0 / STADIUM_TEX_SIZE
         mc_el: dict[str, Any] = {
             "name": e["name"],
             "from": fr,
             "to": to,
             "faces": {
-                fn: {"uv": [round(r[0] * 0.25, 3), round(r[1] * 0.25, 3), round(r[2] * 0.25, 3), round(r[3] * 0.25, 3)], "texture": "#stadium"}
+                fn: {"uv": [round(r[0] * uv_scale, 3), round(r[1] * uv_scale, 3), round(r[2] * uv_scale, 3), round(r[3] * uv_scale, 3)], "texture": "#stadium"}
                 for fn, r in f_rects.items()
             },
         }
@@ -419,6 +426,14 @@ def export_wbba_stadium() -> None:
         ),
         encoding="utf-8",
     )
+    (MOD_ASSETS / "models" / "block" / "wbba_beystadium_part.json").write_text(
+        json.dumps({"textures": {"particle": f"{MOD_ID}:block/wbba_beystadium"}}, indent=2),
+        encoding="utf-8",
+    )
+    (MOD_ASSETS / "blockstates" / "wbba_beystadium_part.json").write_text(
+        json.dumps({"variants": {"": {"model": f"{MOD_ID}:block/wbba_beystadium_part"}}}, indent=2),
+        encoding="utf-8",
+    )
     (MOD_ASSETS / "models" / "item" / "wbba_beystadium.json").write_text(
         json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/wbba_beystadium"}}, indent=2),
         encoding="utf-8",
@@ -429,7 +444,7 @@ def export_wbba_stadium() -> None:
         "meta": {"format_version": "4.10", "model_format": "java_block", "box_uv": False},
         "name": "wbba_beystadium",
         "model_identifier": "wbba_beystadium",
-        "resolution": {"width": TEX_SIZE, "height": TEX_SIZE},
+        "resolution": {"width": STADIUM_TEX_SIZE, "height": STADIUM_TEX_SIZE},
         "elements": bb_elements,
         "outliner": [{
             "name": "stadium_bowl",

@@ -180,22 +180,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     }
 
     private BlockPos findNearbyStadium() {
-        BlockPos base = this.blockPosition();
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    BlockPos p = base.offset(dx, dy, dz);
-                    if (this.level().getBlockState(p).getBlock() instanceof BeystadiumBlock) {
-                        double cx = p.getX() + 0.5;
-                        double cz = p.getZ() + 0.5;
-                        if (Math.hypot(this.getX() - cx, this.getZ() - cz) <= BeystadiumBlock.ARENA_SEARCH_RADIUS) {
-                            return p;
-                        }
-                    }
-                }
-            }
-        }
-        return null;
+        return BeystadiumBlock.findStadiumCenter(this.level(), this.position());
     }
 
     private BeystadiumBlock.StadiumMode getStadiumMode(BlockPos stadiumPos) {
@@ -220,13 +205,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (stadiumPos == null) {
             return null;
         }
-        AABB arenaBox = new AABB(
-                stadiumPos.getX() - 1.5, stadiumPos.getY() - 0.5, stadiumPos.getZ() - 1.5,
-                stadiumPos.getX() + 2.5, stadiumPos.getY() + 2.0, stadiumPos.getZ() + 2.5
-        );
         List<BeybladeEntity> others = this.level().getEntitiesOfClass(
                 BeybladeEntity.class,
-                arenaBox,
+                BeystadiumBlock.getArenaBox(stadiumPos),
                 b -> b != this && b.isAlive() && b.getSpinState() != STATE_BURST && b.getSpinState() != STATE_STOP
         );
         return others.isEmpty() ? null : others.getFirst();
@@ -246,7 +227,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         Vec3 vel = this.getDeltaMovement().add(0.0, -0.055, 0.0);
         if (this.onGround()) {
-            double friction = (state == STATE_STOP || state == STATE_BURST) ? 0.65 : (stadiumPos != null ? 0.965 : 0.94);
+            double friction = (state == STATE_STOP || state == STATE_BURST) ? 0.65 : (stadiumPos != null ? 0.976 : 0.94);
             vel = new Vec3(vel.x * friction, Math.max(0.0, vel.y), vel.z * friction);
         }
 
@@ -302,13 +283,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 this.setOnGround(true);
             }
 
-            if (dist > 0.08 && stamina > 35.0f) {
+            if (dist > 0.12 && stamina > 35.0f) {
                 double inv = 1.0 / dist;
                 double rx = dx * inv;
                 double rz = dz * inv;
-                double slopePull = 0.014 + 0.012 * Math.min(1.2, dist);
+                double slopePull = 0.015 + 0.011 * Math.min(1.2, dist / BeystadiumBlock.INNER_DISH_RADIUS);
                 double spinSign = spec.leftSpin() ? -1.0 : 1.0;
-                double tangentDrive = 0.006 + spec.agility() * 0.0014;
+                double tangentDrive = 0.011 + spec.agility() * 0.0022;
                 vel = vel.add(
                         (-rx * slopePull) + (-rz * spinSign * tangentDrive),
                         0.0,
@@ -423,8 +404,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         Vec3 sep = this.position().subtract(foe.position());
         Vec3 dir = sep.horizontalDistanceSqr() > 1e-4 ? new Vec3(sep.x, 0.0, sep.z).normalize() : new Vec3(1.0, 0.0, 0.0);
 
-        double knockSelf = (0.16 + foeSpec.attack() * 0.024) / Math.max(0.6, selfSpec.weight() * 0.12);
-        double knockFoe = (0.16 + selfSpec.attack() * 0.024) / Math.max(0.6, foeSpec.weight() * 0.12);
+        double knockSelf = (0.24 + foeSpec.attack() * 0.032) / Math.max(0.6, selfSpec.weight() * 0.12);
+        double knockFoe = (0.24 + selfSpec.attack() * 0.032) / Math.max(0.6, foeSpec.weight() * 0.12);
 
         this.setDeltaMovement(dir.scale(knockSelf).add(0.0, 0.06, 0.0));
         foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, 0.06, 0.0));
