@@ -1,62 +1,21 @@
-"""Ultra-accurate anime 3D sculpted Energy Layers for all 31 Attack-Type Beyblades (Burst -> Evolution -> Turbo)."""
+"""Ultra-accurate anime 3D sculpted Energy Layers for all 35 Attack-Type Beyblades.
+
+Uses swept curved knife-edged blades, tapered triangular sword/spear tips, chamfered inner rings,
+and 3-axis beveled contact surfaces from anime_shapes.py — ZERO blocky rectangles!
+"""
 
 from __future__ import annotations
 
 import math
 from typing import Any, Callable
 
-
-def _ring(
-    layer: list[dict[str, Any]],
-    cube: Callable[..., dict[str, Any]],
-    prefix: str,
-    n: int,
-    r_in: float,
-    r_out: float,
-    y0: float,
-    y1: float,
-    tile: str,
-    rot_off: float = 0.0,
-    tilt_x: float = 0.0,
-    w_scale: float = 1.0,
-) -> None:
-    step = 360.0 / n
-    r_mid = 0.5 * (r_in + r_out)
-    sw = max(0.35, r_mid * math.tan(math.radians(step / 2.0)) * w_scale)
-    for i in range(n):
-        ang = i * step + rot_off
-        layer.append(cube(f"{prefix}_{i}", (-sw, y0, r_in), (sw, y1, r_out), tile, rot=(tilt_x, ang, 0.0), origin=(0.0, 0.5 * (y0 + y1), 0.0)))
-
-
-def _core_and_crest(spec: dict[str, Any], cube: Callable[..., dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], float, float, float]:
-    sys_kind = spec["system"]
-    key = spec["id"]
-    thick = sys_kind in ("dual_layer", "god_layer", "cho_z")
-    y_bot = 3.16
-    y_mid = 4.02 if thick else 4.46
-    y_top = 4.94 if thick else 4.62
-
-    # Compact octagonal lock-tooth core (r=2.05) + recessed God-Chip / Cho-Z metal collar so outer cutouts stay dramatic!
-    layer: list[dict[str, Any]] = [
-        cube("core_a", (-2.05, y_bot, -2.05), (2.05, y_mid, 2.05), "inner_core", origin=(0, 3.8, 0)),
-        cube("core_b", (-2.05, y_bot + 0.04, -2.05), (2.05, y_mid - 0.04, 2.05), "inner_core", rot=(0, 45, 0), origin=(0, 3.8, 0)),
-    ]
-    if sys_kind in ("god_layer", "cho_z"):
-        chip_tile = "layer_metal" if sys_kind == "cho_z" else "layer_edge"
-        _ring(layer, cube, "chip_collar", 8, 1.88, 2.38, y_mid - 0.15, y_top + 0.08, chip_tile)
-
-    y_emb = y_top + (0.26 if "xcalibur" in key else 0.14)
-    bezel = "layer_metal" if sys_kind == "cho_z" else "layer_edge"
-    emblem: list[dict[str, Any]] = [
-        cube("emb_bez_a", (-1.92, y_emb - 0.34, -1.92), (1.92, y_emb + 0.12, 1.92), bezel, origin=(0, 4.9, 0)),
-        cube("emb_bez_b", (-1.92, y_emb - 0.31, -1.92), (1.92, y_emb + 0.09, 1.92), bezel, rot=(0, 45, 0), origin=(0, 4.9, 0)),
-        cube("emb_plate", (-1.66, y_emb - 0.06, -1.66), (1.66, y_emb + 0.28, 1.66), "inner_core", origin=(0, 4.9, 0), top_tile="emblem"),
-    ]
-    # Twin side anime crest ear-wings framing the God Chip / Avatar Emblem!
-    for sgn in (-1, 1):
-        emblem.append(cube(f"emb_pin_{sgn}", (sgn * 1.72 if sgn > 0 else -2.18, y_emb - 0.12, -0.45), (2.18 if sgn > 0 else -1.72, y_emb + 0.18, 0.45), "eye_gem", origin=(0, 4.9, 0)))
-
-    return layer, emblem, y_bot, y_mid, y_top
+from anime_shapes import (
+    beveled_core_and_emblem,
+    curved_arc,
+    pointed_spike,
+    smooth_ring,
+    swept_blade,
+)
 
 
 def _sculpt_valkyrie_wing(
@@ -67,33 +26,38 @@ def _sculpt_valkyrie_wing(
     y0: float,
     y1: float,
     main_tile: str,
-    tip_tile: str,
-    stripe_tile: str,
-    reach: float,
-    spring_hinge: bool = False,
-    metal_inlay: bool = False,
-    awakening_tile: str | None = None,
+    accent_tile: str,
+    edge_tile: str,
+    reach: float = 6.55,
+    extra_v_ridge: bool = True,
 ) -> None:
-    """True anime Valkyrie 3-feather swept aerodynamic wing with negative space, V-chevron rib & optional gimmicks."""
-    # Narrow sculpted wing root leaving unmistakable 3-blade triangular air cutouts!
-    layer.append(cube(f"{prefix}_rt_{ang}", (-0.92, y0, 1.78), (1.02, y1 - 0.12, 3.55), main_tile, rot=(0, ang, 0), origin=(0, 4.1, 0)))
-    # Stepped pitched upper-cut main wing blade (authentic 13 deg anime attack ramp!)
-    layer.append(cube(f"{prefix}_mn_{ang}", (-0.32, y0 + 0.04, 2.95), (1.72, y1 + 0.08, reach - 0.85), main_tile, rot=(-13, ang - 15, 4), origin=(0, 4.1, 0)))
-    # Secondary trailing feather blade creating the iconic jagged Valkyrie tri-wing silhouette!
-    layer.append(cube(f"{prefix}_f2_{ang}", (-1.65, y0 - 0.04, 2.75), (-0.15, y1 - 0.08, reach - 1.55), "sticker_stripe", rot=(-8, ang + 12, -3), origin=(0, 4.1, 0)))
-    # Razor swept outer tip fang!
-    layer.append(cube(f"{prefix}_tp_{ang}", (0.85, y0 + 0.18, reach - 1.65), (2.28, y1 + 0.14, reach + 0.18), tip_tile, rot=(-9, ang - 28, 6), origin=(0, 4.2, 0)))
-    # Raised 3D golden/crimson V-chevron dorsal rib!
-    layer.append(cube(f"{prefix}_rb_{ang}", (-0.34, y1 - 0.06, 1.95), (0.38, y1 + 0.34, reach - 1.35), stripe_tile, rot=(-11, ang - 8, 0), origin=(0, 4.35, 0)))
-    if spring_hinge:
-        # Visible golden God Valkyrie bound-attack spring hinge pin!
-        layer.append(cube(f"{prefix}_sp_{ang}", (-0.85, y0 + 0.14, 2.35), (-0.12, y1 + 0.24, 3.15), "layer_edge", rot=(0, ang + 20, 0), origin=(0, 4.3, 0)))
-    if metal_inlay:
-        # Raised brushed chrome Cho-Z metal sword-feather ridge inlaid inside the wing!
-        layer.append(cube(f"{prefix}_mt_{ang}", (0.15, y1 - 0.04, 2.45), (1.28, y1 + 0.30, reach - 0.65), "layer_metal", rot=(-12, ang - 18, 4), origin=(0, 4.35, 0)))
-    if awakening_tile:
-        # Deployed Cho-Z Awakening golden burst-stopper wing flaring out dynamically!
-        layer.append(cube(f"{prefix}_aw_{ang}", (1.58, y0 + 0.24, 3.95), (3.42, y1 + 0.22, reach + 0.85), awakening_tile, rot=(-14, ang - 38, 8), origin=(0, 4.35, 0)))
+    """Signature anime Valkyrie 3-wing swept V-blade with curved tapered trailing edge + stepped V-crest."""
+    s = reach / 6.55
+    # Swept curved blue/cobalt primary wing tapering to a razor slash tip
+    swept_blade(
+        layer, cube, f"{prefix}_w{int(ang)}", ang,
+        [
+            (2.05, 0.0, 1.35, 0.96),
+            (3.45 * s, -9.0, 1.48, 1.00),
+            (4.95 * s, -19.0, 1.15, 0.90),
+            (6.25 * s, -29.0, 0.58, 0.72),
+            (reach, -36.0, 0.24, 0.50),
+        ],
+        y0, y1, main_tile, edge_tile=edge_tile, pitch_start=-5.0, pitch_end=-15.0, roll_deg=18.0, spin_dir=1,
+    )
+    # Raised cyan/crimson feathered inner V-edge running along the leading curve
+    swept_blade(
+        layer, cube, f"{prefix}_a{int(ang)}", ang,
+        [
+            (2.35, 10.0, 0.65, 0.85),
+            (3.85 * s, 2.0, 0.72, 0.92),
+            (5.35 * s, -8.0, 0.45, 0.78),
+        ],
+        y0 + 0.16, y1 + 0.18, accent_tile, edge_tile=edge_tile, pitch_start=-6.0, pitch_end=-13.0, roll_deg=22.0, spin_dir=1,
+    )
+    if extra_v_ridge:
+        # Sharp tapered golden V-crest spine pointing forward
+        pointed_spike(layer, cube, f"{prefix}_v{int(ang)}", ang - 4.0, 2.15, 5.15 * s, 0.48, y1 - 0.12, y1 + 0.34, edge_tile, pitch=-8.0, tiers=3)
 
 
 def _sculpt_xcalibur_sword(
@@ -104,28 +68,23 @@ def _sculpt_xcalibur_sword(
     y1: float,
     blade_tile: str,
     guard_tile: str,
-    fuller_tile: str,
-    reach: float,
-    width: float,
+    gem_tile: str,
+    reach: float = 8.45,
+    width: float = 2.05,
 ) -> None:
-    """True anime beveled diamond-cross-section Xcalibur greatsword with ornate crossguard, fuller & pommel."""
-    hw = width / 2.0
-    ym = 0.5 * (y0 + y1)
-    # Wide beveled blade wings
-    layer.append(cube(f"{prefix}_bl_w", (-hw, y0 + 0.18, 1.95), (hw, y1 - 0.16, reach - 1.65), blade_tile, origin=(0, 4.2, 0)))
-    # Raised central forged diamond spine
-    layer.append(cube(f"{prefix}_bl_s", (-hw * 0.54, y0, 1.95), (hw * 0.54, y1 + 0.22, reach - 1.85), blade_tile, origin=(0, 4.2, 0)))
-    # Stepped bevel shoulders -> razor spearhead tip
-    layer.append(cube(f"{prefix}_bl_m", (-hw * 0.68, y0 + 0.12, reach - 1.85), (hw * 0.68, y1 - 0.02, reach - 0.72), blade_tile, origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_bl_p", (-hw * 0.32, ym - 0.26, reach - 0.90), (hw * 0.32, ym + 0.32, reach), blade_tile, origin=(0, 4.2, 0)))
-    # Glowing crimson/gold center sword fuller groove
-    layer.append(cube(f"{prefix}_flr", (-0.26, y1 + 0.08, 2.05), (0.26, y1 + 0.34, reach - 1.95), fuller_tile, origin=(0, 4.2, 0)))
-    # Heavy sculpted sword hilt + golden pommel jewel!
-    layer.append(cube(f"{prefix}_hlt", (-hw * 0.66, y0 + 0.08, -4.75), (hw * 0.66, y1 + 0.08, -1.95), blade_tile, origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_pml", (-0.95, y0 + 0.04, -5.45), (0.95, y1 + 0.22, -4.45), guard_tile, rot=(0, 45, 0), origin=(0, 4.2, -4.95)))
-    # Swept 3D winged ornate crossguard!
-    for sgn in (-1, 1):
-        layer.append(cube(f"{prefix}_gd_{sgn}", (sgn * 1.95 if sgn > 0 else -4.95, y0 + 0.12, -0.82), (4.95 if sgn > 0 else -1.95, y1 + 0.22, 0.86), guard_tile, rot=(0, -sgn * 12, sgn * 9), origin=(sgn * 2.0, 4.2, 0)))
+    """Signature Xcalibur broadsword: tapered diamond-beveled central blade, curved shield flanks, angled crossguard & pommel."""
+    # Curved beveled crimson/blue circular-shield flanks wrapping both sides of the sword!
+    curved_arc(layer, cube, f"{prefix}_flL", 90.0, 118.0, 2.45, 4.95, y0 - 0.08, y1 - 0.10, "layer_primary", segs=5, tilt_x=-5.0, taper_ends=True)
+    curved_arc(layer, cube, f"{prefix}_flR", 270.0, 118.0, 2.45, 4.95, y0 - 0.08, y1 - 0.10, "layer_primary", segs=5, tilt_x=-5.0, taper_ends=True)
+    # Angled golden crossguard wings sweeping slightly backward from the hilt
+    swept_blade(layer, cube, f"{prefix}_cgL", 0.0, [(2.0, 48.0, 0.62, 1.0), (3.8, 66.0, 0.56, 0.90), (5.3, 76.0, 0.24, 0.65)], y0 + 0.06, y1 + 0.18, guard_tile, pitch_start=-4.0, pitch_end=-10.0, roll_deg=14.0, spin_dir=1)
+    swept_blade(layer, cube, f"{prefix}_cgR", 0.0, [(2.0, 48.0, 0.62, 1.0), (3.8, 66.0, 0.56, 0.90), (5.3, 76.0, 0.24, 0.65)], y0 + 0.06, y1 + 0.18, guard_tile, pitch_start=-4.0, pitch_end=-10.0, roll_deg=14.0, spin_dir=-1)
+    # Multi-tier tapered diamond-pointed steel broadsword blade jutting straight forward at 0 deg!
+    pointed_spike(layer, cube, f"{prefix}_bld", 0.0, 1.95, reach, width * 0.68, y0 + 0.04, y1 + 0.14, blade_tile, tip_tile="layer_metal", pitch=-4.0, tiers=5)
+    # Raised golden sword fuller ridge + jewel centerpiece
+    pointed_spike(layer, cube, f"{prefix}_flr", 0.0, 2.15, reach - 0.95, width * 0.24, y1 - 0.02, y1 + 0.34, guard_tile, tip_tile=gem_tile, pitch=-6.0, tiers=3)
+    # Tapered ornate hilt & diamond pommel jewel at 180 deg!
+    pointed_spike(layer, cube, f"{prefix}_hlt", 180.0, 2.05, 5.55, 0.85, y0 + 0.06, y1 + 0.10, guard_tile, tip_tile=gem_tile, pitch=-4.0, tiers=3)
 
 
 def _sculpt_longinus_dragon(
@@ -136,23 +95,34 @@ def _sculpt_longinus_dragon(
     y0: float,
     y1: float,
     head_tile: str,
-    mane_tile: str,
-    eye_tile: str = "eye_gem",
+    crest_tile: str,
+    eye_tile: str,
     bloody_fangs: bool = False,
 ) -> None:
-    """True LEFT-SPIN counter-clockwise sculpted 3D metal Longinus dragon head with open jaw, twin horns, crimson eye & icy mane."""
-    layer.append(cube(f"{prefix}_nk_{ang}", (-1.92, y0, 1.95), (0.82, y1 - 0.14, 4.45), head_tile, rot=(0, ang + 14, 0), origin=(0, 4.3, 0)))
-    # Raised angled dragon brow & upper snout
-    layer.append(cube(f"{prefix}_sn_{ang}", (-3.15, y0 + 0.18, 3.35), (-0.72, y1 + 0.22, 5.95), head_tile, rot=(-13, ang + 28, -5), origin=(0, 4.3, 0)))
-    # Sharp upturned metal dragon upper fang!
-    layer.append(cube(f"{prefix}_fg_{ang}", (-3.85, y0 + 0.24, 4.85), (-2.05, y1 + 0.08, 6.65), "layer_accent" if bloody_fangs else head_tile, rot=(-16, ang + 38, -6), origin=(0, 4.3, 0)))
-    # Twin swept backward chrome horns!
-    layer.append(cube(f"{prefix}_h1_{ang}", (-1.42, y1 - 0.02, 2.25), (-0.42, y1 + 0.42, 4.35), head_tile, rot=(15, ang + 10, 0), origin=(0, 4.5, 0)))
-    layer.append(cube(f"{prefix}_h2_{ang}", (-2.25, y1 - 0.06, 2.65), (-1.45, y1 + 0.34, 4.15), head_tile, rot=(12, ang + 20, 0), origin=(0, 4.5, 0)))
-    # Glowing faceted crimson dragon eye!
-    layer.append(cube(f"{prefix}_ey_{ang}", (-2.15, y1 + 0.06, 3.55), (-1.22, y1 + 0.36, 4.48), eye_tile, rot=(-10, ang + 24, 0), origin=(0, 4.4, 0)))
-    # Swept translucent icy-cyan / blood-crimson dragon mane wing!
-    layer.append(cube(f"{prefix}_mn_{ang}", (0.65, y0 - 0.06, 2.45), (2.85, y1 - 0.04, 5.45), mane_tile, rot=(-9, ang - 18, 5), origin=(0, 4.3, 0)))
+    """Signature LEFT-SPIN S-curved metallic chrome Longinus dragon head + upward-sweeping uppercut jaw!"""
+    # S-curved left-spin metal dragon neck & aggressive upper-attack jaw
+    swept_blade(
+        layer, cube, f"{prefix}_dr{int(ang)}", ang,
+        [
+            (2.05, 0.0, 1.15, 0.96),
+            (3.45, 11.0, 1.25, 1.04),
+            (4.95, 22.0, 0.95, 0.94),
+            (6.48, 33.0, 0.44, 0.72),
+        ],
+        y0, y1 + 0.08, head_tile, edge_tile="layer_metal", pitch_start=-7.0, pitch_end=-18.0, roll_deg=20.0, spin_dir=-1,
+    )
+    # Swept icy-cyan / crimson dragon horn crest rising backward over the brow
+    swept_blade(
+        layer, cube, f"{prefix}_cr{int(ang)}", ang,
+        [
+            (2.45, -6.0, 0.52, 0.85),
+            (4.15, 6.0, 0.42, 0.80),
+            (5.55, 16.0, 0.22, 0.62),
+        ],
+        y1 - 0.10, y1 + 0.34, crest_tile, edge_tile=eye_tile, pitch_start=-4.0, pitch_end=-14.0, roll_deg=18.0, spin_dir=-1,
+    )
+    if bloody_fangs:
+        pointed_spike(layer, cube, f"{prefix}_bf{int(ang)}", ang + 42.0, 4.25, 6.65, 0.56, y0 - 0.08, y1 - 0.02, "layer_accent", tip_tile="layer_metal", pitch=-14.0, tiers=2)
 
 
 def _sculpt_scythe(
@@ -162,224 +132,249 @@ def _sculpt_scythe(
     ang: float,
     y0: float,
     y1: float,
-    body_tile: str,
-    curve_tile: str,
-    razor_tile: str,
+    spine_tile: str,
+    blade_tile: str,
+    edge_tile: str,
 ) -> None:
-    """True hollow-crescent Grim-Reaper Deathscyther curved blade with glowing razor hook & skeletal ribs."""
-    layer.append(cube(f"{prefix}_st_{ang}", (-1.75, y0, 1.85), (1.15, y1 - 0.08, 4.05), body_tile, rot=(0, ang, 0), origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_ar_{ang}", (0.55, y0 + 0.08, 2.85), (2.85, y1 + 0.08, 5.45), curve_tile, rot=(-10, ang - 22, 4), origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_hk_{ang}", (2.05, y0 + 0.16, 4.05), (3.95, y1 + 0.14, 6.32), razor_tile, rot=(-12, ang - 36, 6), origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_pt_{ang}", (3.08, y0 + 0.22, 5.05), (4.42, y1 + 0.04, 6.22), razor_tile, rot=(-8, ang - 48, 4), origin=(0, 4.2, 0)))
-    # Glowing inner bone-rib decal strip!
-    layer.append(cube(f"{prefix}_rb_{ang}", (-0.45, y1 - 0.04, 2.25), (1.65, y1 + 0.22, 4.55), "sticker_stripe", rot=(-8, ang - 14, 0), origin=(0, 4.4, 0)))
+    """Signature Deathscyther sweeping hooked crescent moon reaper scythe curving around open hollow space!"""
+    # Deeply curved sweeping Grim Reaper scythe arc tapering to a needle-sharp hook!
+    swept_blade(
+        layer, cube, f"{prefix}_sc{int(ang)}", ang,
+        [
+            (2.05, 0.0, 1.15, 0.96),
+            (3.45, -14.0, 1.24, 1.00),
+            (4.75, -34.0, 1.12, 0.96),
+            (5.55, -56.0, 0.80, 0.86),
+            (5.25, -76.0, 0.34, 0.64),
+        ],
+        y0, y1, blade_tile, edge_tile=edge_tile, pitch_start=-4.0, pitch_end=-10.0, roll_deg=0.0, spin_dir=1,
+    )
+    # Dark obsidian scythe spine backing connecting cleanly to the inner ring
+    curved_arc(layer, cube, f"{prefix}_bk{int(ang)}", ang - 32.0, 56.0, 2.85, 4.45, y0 - 0.06, y1 - 0.08, spine_tile, segs=4, tilt_x=-5.0, taper_ends=True)
 
 
 def build_anime_attack_layer_cubes(spec: dict[str, Any], cube: Callable[..., dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Sculpt all 31 Attack-Type Energy Layers to ultra-accurate anime silhouettes, depth, decals & gimmicks."""
+    """Build ultra-accurate non-box sculpted Energy Layers for all 35 Attack-Type Beyblades."""
     key = spec["id"]
-    layer, emblem, y_bot, y_mid, y_top = _core_and_crest(spec, cube)
+    layer, emblem, y_bot, y_mid, y_top = beveled_core_and_emblem(spec, cube)
 
-    # === VALKYRIE LINE (6 distinct progressive anime evolutions!) ===
+    # === 1. VALKYRIE LINE (6 iconic 3-wing swept V-blade evolutions!) ===
     if key == "valkyrie_wing_accel":
         for ang in (0, 120, 240):
-            _sculpt_valkyrie_wing(layer, cube, "vk", ang, 3.22, 4.46, "layer_primary", "layer_accent", "layer_edge", reach=5.85)
+            _sculpt_valkyrie_wing(layer, cube, "vw", ang, 3.22, 4.52, "layer_primary", "layer_accent", "layer_edge", reach=6.35)
     elif key == "victory_valkyrie_boost_variable":
         for ang in (0, 120, 240):
-            layer.append(cube(f"vv_lo_{ang}", (-1.75, 3.16, 1.85), (1.85, 3.96, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_valkyrie_wing(layer, cube, "vv", ang - 8, 3.92, 4.86, "layer_accent", "layer_edge", "eye_gem", reach=6.32)
+            curved_arc(layer, cube, f"vv_lo{ang}", ang - 18.0, 56.0, 2.35, 4.95, y_bot, y_mid, "layer_primary", segs=3, tilt_x=-4.0)
+            _sculpt_valkyrie_wing(layer, cube, "vv", ang, 3.92, 4.90, "layer_primary", "layer_accent", "layer_edge", reach=6.62)
     elif key == "god_valkyrie_6vortex_reboot":
+        smooth_ring(layer, cube, "gv_in", 12, 2.15, 3.45, y_bot, y_mid, "layer_primary", chamfer=False)
         for ang in (0, 120, 240):
-            layer.append(cube(f"gv_lo_{ang}", (-1.85, 3.16, 1.85), (1.95, 3.98, 5.25), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_valkyrie_wing(layer, cube, "gv", ang - 10, 3.94, 4.88, "layer_accent", "layer_edge", "eye_gem", reach=6.42, spring_hinge=True)
+            _sculpt_valkyrie_wing(layer, cube, "gv", ang, 3.92, 4.90, "layer_primary", "layer_accent", "layer_edge", reach=6.72)
+            # Iconic curved spring-bound outer blue-white rubber blades!
+            curved_arc(layer, cube, f"gv_bd{ang}", ang + 34.0, 38.0, 4.35, 5.75, 3.55, 4.65, "sticker_stripe", segs=3, tilt_x=-8.0)
     elif key == "strike_god_valkyrie_6vortex_ultimate_reboot":
+        smooth_ring(layer, cube, "sg_in", 12, 2.15, 3.55, y_bot, y_mid, "layer_primary", chamfer=False)
         for ang in (0, 120, 240):
-            layer.append(cube(f"sgv_lo_{ang}", (-1.92, 3.16, 1.85), (2.05, 3.98, 5.38), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_valkyrie_wing(layer, cube, "sgv", ang - 10, 3.94, 4.90, "layer_accent", "layer_edge", "layer_edge", reach=6.58, spring_hinge=True)
-        # Iconic protruding golden Strike God locking blade!
-        layer.append(cube("sgv_hb", (-0.82, 4.58, 1.95), (0.82, 5.16, 5.05), "layer_edge", origin=(0, 4.8, 0)))
-        layer.append(cube("sgv_ht", (-0.42, 4.66, 4.75), (0.42, 5.08, 6.45), "layer_edge", origin=(0, 4.8, 0)))
+            _sculpt_valkyrie_wing(layer, cube, "sg", ang, 3.92, 4.92, "layer_primary", "layer_accent", "layer_edge", reach=6.88)
+            pointed_spike(layer, cube, f"sg_st{ang}", ang - 44.0, 3.95, 6.55, 0.62, 3.62, 4.82, "layer_accent", tip_tile="layer_edge", pitch=-10.0, tiers=2)
     elif key == "winning_valkyrie_12_volcanic":
         for ang in (0, 120, 240):
-            layer.append(cube(f"wv_lo_{ang}", (-1.88, 3.16, 1.85), (1.98, 3.98, 5.28), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_valkyrie_wing(layer, cube, "wv", ang - 10, 3.94, 4.90, "layer_primary", "layer_edge", "layer_accent", reach=6.48, metal_inlay=True)
+            curved_arc(layer, cube, f"wv_lo{ang}", ang - 18.0, 62.0, 2.35, 5.15, y_bot, y_mid, "layer_primary", segs=3, tilt_x=-5.0)
+            _sculpt_valkyrie_wing(layer, cube, "wv", ang, 3.94, 4.92, "layer_metal", "layer_accent", "layer_edge", reach=6.92)
     elif key == "cho_z_valkyrie_zenith_evolution":
+        smooth_ring(layer, cube, "cz_in", 12, 2.15, 3.65, y_bot, y_mid, "layer_primary", chamfer=False)
         for ang in (0, 120, 240):
-            layer.append(cube(f"czv_lo_{ang}", (-1.92, 3.16, 1.85), (2.08, 3.98, 5.38), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_valkyrie_wing(layer, cube, "czv", ang - 10, 3.94, 4.92, "layer_primary", "layer_accent", "eye_gem", reach=6.42, metal_inlay=True, awakening_tile="layer_edge")
+            _sculpt_valkyrie_wing(layer, cube, "cz", ang, 3.94, 4.94, "layer_primary", "layer_metal", "layer_edge", reach=7.05)
+            # Iconic pop-out scarlet Cho-Z Awakening stopper wings nestled cleanly into the wing roots!
+            curved_arc(layer, cube, f"cz_aw{ang}", ang + 34.0, 44.0, 3.65, 5.75, 3.68, 4.76, "layer_accent", segs=4, tilt_x=-6.0)
 
-    # === XCALIBUR LINE (4 progressive anime greatswords!) ===
+    # === 2. XCALIBUR LINE (4 unmistakable tapered steel broadsword evolutions!) ===
     elif key == "xcalibur_force_xtreme":
-        _ring(layer, cube, "xc_sh", 8, 2.35, 4.15, 3.22, 4.30, "layer_primary")
-        _sculpt_xcalibur_sword(layer, cube, "xc", 3.35, 4.66, "layer_edge", "layer_accent", "eye_gem", reach=7.25, width=2.12)
+        _sculpt_xcalibur_sword(layer, cube, "xc", 3.24, 4.54, "layer_metal", "layer_accent", "eye_gem", reach=8.05, width=1.95)
     elif key == "xeno_xcalibur_magnum_impact":
-        _ring(layer, cube, "xx_sh", 8, 2.35, 4.25, 3.16, 3.98, "layer_primary")
-        for sgn in (-1, 1):
-            layer.append(cube(f"xx_w_{sgn}", (sgn * 2.15 if sgn > 0 else -4.65, 3.92, -2.45), (4.65 if sgn > 0 else -2.15, 4.82, 3.05), "sticker_stripe", rot=(-6, -sgn * 12, 0), origin=(0, 4.35, 0)))
-        _sculpt_xcalibur_sword(layer, cube, "xx", 3.42, 4.96, "layer_edge", "layer_accent", "eye_gem", reach=7.95, width=2.36)
+        _sculpt_xcalibur_sword(layer, cube, "xx", 3.45, 4.88, "layer_metal", "layer_accent", "eye_gem", reach=8.55, width=2.20)
     elif key == "sieg_xcalibur_1_iron":
-        _ring(layer, cube, "sx_sh", 8, 2.35, 4.32, 3.16, 3.98, "layer_primary")
-        for sgn in (-1, 1):
-            layer.append(cube(f"sx_w_{sgn}", (sgn * 2.10 if sgn > 0 else -4.85, 3.92, -2.45), (4.85 if sgn > 0 else -2.10, 4.86, 3.15), "layer_edge", rot=(-7, -sgn * 14, 0), origin=(0, 4.35, 0)))
-        _sculpt_xcalibur_sword(layer, cube, "sx", 3.42, 5.02, "layer_metal", "layer_accent", "layer_edge", reach=8.25, width=2.45)
+        _sculpt_xcalibur_sword(layer, cube, "sx", 3.45, 4.96, "layer_metal", "layer_edge", "eye_gem", reach=8.75, width=2.35)
     elif key == "buster_xcalibur_1dash_sword":
-        _ring(layer, cube, "bx_sh", 8, 2.35, 4.08, 3.20, 4.02, "layer_primary")
-        for sgn in (-1, 1):
-            layer.append(cube(f"bx_w_{sgn}", (sgn * 2.08 if sgn > 0 else -4.85, 3.96, -2.35), (4.85 if sgn > 0 else -2.08, 4.90, 3.35), "layer_accent", rot=(-9, -sgn * 14, 0), origin=(0, 4.4, 0)))
-            layer.append(cube(f"bx_t_{sgn}", (sgn * 3.65 if sgn > 0 else -5.45, 4.18, 1.45), (5.45 if sgn > 0 else -3.65, 4.98, 3.85), "layer_edge", rot=(-10, -sgn * 20, 0), origin=(0, 4.5, 0)))
-        _sculpt_xcalibur_sword(layer, cube, "bx", 3.45, 5.12, "layer_metal", "layer_edge", "eye_gem", reach=9.35, width=2.68)
+        _sculpt_xcalibur_sword(layer, cube, "bx", 3.45, 5.04, "layer_metal", "layer_edge", "eye_gem", reach=9.35, width=2.55)
 
-    # === LONGINUS LINE (3 iconic LEFT-SPIN chrome metal dragon evolutions!) ===
+    # === 3. LONGINUS LINE (3 iconic LEFT-SPIN chrome metal dragon evolutions!) ===
     elif key == "lost_longinus_nine_spiral":
         for ang in (0, 180):
-            layer.append(cube(f"ll_b_{ang}", (-2.75, 3.16, 1.85), (2.15, 3.96, 5.05), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            curved_arc(layer, cube, f"ll_lo{ang}", ang + 22.0, 74.0, 2.35, 5.15, y_bot, y_mid, "layer_primary", segs=4, tilt_x=-5.0)
             _sculpt_longinus_dragon(layer, cube, "ll", ang, 3.92, 4.90, "layer_metal", "layer_accent", "eye_gem")
     elif key == "nightmare_longinus_destroy":
-        _ring(layer, cube, "nl_r", 8, 2.15, 3.65, 3.16, 3.96, "layer_primary")
+        smooth_ring(layer, cube, "nl_r", 12, 2.15, 3.65, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 90, 180, 270)):
-            _sculpt_longinus_dragon(layer, cube, f"nl_{i}", ang, 3.92, 4.92, "layer_metal" if i % 2 == 0 else "layer_edge", "layer_accent", "eye_gem")
+            _sculpt_longinus_dragon(layer, cube, f"nl{i}", ang, 3.92, 4.92, "layer_metal" if i % 2 == 0 else "layer_edge", "layer_accent", "eye_gem")
     elif key == "bloody_longinus_13_jolt":
+        smooth_ring(layer, cube, "bl_r", 12, 2.15, 3.75, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 90, 180, 270)):
-            layer.append(cube(f"bl_b_{i}", (-2.05, 3.16, 1.85), (1.85, 3.98, 5.05), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_longinus_dragon(layer, cube, f"bl_{i}", ang, 3.94, 4.92, "layer_metal", "layer_edge" if i % 2 == 1 else "layer_accent", "eye_gem", bloody_fangs=True)
+            _sculpt_longinus_dragon(layer, cube, f"bl{i}", ang, 3.94, 4.92, "layer_metal", "layer_edge" if i % 2 == 1 else "layer_accent", "eye_gem", bloody_fangs=True)
 
-    # === DEATHSCYTHER LINE (3 hollow-crescent reaper scythes!) ===
+    # === 4. DEATHSCYTHER LINE (3 sweeping crescent moon Grim Reaper scythes!) ===
     elif key == "deathscyther_oval_accel":
         for ang in (0, 180):
-            _sculpt_scythe(layer, cube, "ds", ang, 3.22, 4.48, "layer_primary", "layer_accent", "layer_edge")
+            _sculpt_scythe(layer, cube, "ds", ang, 3.22, 4.50, "layer_primary", "layer_accent", "layer_edge")
     elif key == "dark_deathscyther_force_jaggy":
+        smooth_ring(layer, cube, "dd_r", 12, 2.25, 3.85, y_bot, y_mid, "layer_primary", chamfer=False)
         for ang in (0, 180):
-            layer.append(cube(f"dd_lo_{ang}", (-2.85, 3.16, 1.85), (2.15, 3.96, 4.95), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_scythe(layer, cube, "dd", ang - 8, 3.92, 4.88, "layer_primary", "layer_accent", "layer_edge")
+            _sculpt_scythe(layer, cube, "dd", ang, 3.92, 4.90, "layer_primary", "layer_accent", "layer_edge")
+            curved_arc(layer, cube, f"dd_cl{ang}", ang + 62.0, 48.0, 3.75, 5.25, 3.55, 4.58, "sticker_stripe", segs=3, tilt_x=-8.0)
     elif key == "killer_deathscyther_2vortex_hunter":
+        smooth_ring(layer, cube, "kd_r", 12, 2.25, 3.95, y_bot, y_mid, "layer_primary", chamfer=False)
         for ang in (0, 180):
-            layer.append(cube(f"kd_lo_{ang}", (-2.95, 3.16, 1.85), (2.25, 3.96, 5.05), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            _sculpt_scythe(layer, cube, "kd", ang - 8, 3.92, 4.90, "layer_primary", "layer_accent", "layer_edge")
-            layer.append(cube(f"kd_hinge_{ang}", (-3.95, 3.55, 1.55), (-2.25, 4.74, 3.95), "layer_metal", rot=(-8, ang + 24, 0), origin=(0, 4.15, 0)))
+            _sculpt_scythe(layer, cube, "kd", ang, 3.92, 4.92, "layer_primary", "layer_accent", "layer_edge")
+            # Hinged double-strike metallic scythe sub-blade!
+            swept_blade(layer, cube, f"kd_h{ang}", ang + 50.0, [(3.2, 0.0, 0.72, 0.85), (4.8, -18.0, 0.62, 0.82), (6.0, -34.0, 0.28, 0.62)], 3.65, 4.78, "layer_metal", edge_tile="layer_edge", pitch_start=-6.0, pitch_end=-14.0, roll_deg=20.0)
 
-    # === ODIN LINE (Twin Gungnir Spears + Winged Norse Helm!) ===
+    # === 5. ODIN LINE (Twin Tapered Gungnir Spears + Swept Norse Winged Helm!) ===
     elif key in ("odin_central_blow", "obelisk_odin_triple_xtreme"):
         is_ob = key == "obelisk_odin_triple_xtreme"
+        y0_w = 3.92 if is_ob else 3.22
+        y1_w = 4.88 if is_ob else 4.50
+        smooth_ring(layer, cube, "od_r", 12, 2.25, 4.25, y_bot, y_mid, "layer_primary", chamfer=is_ob)
         for i, ang in enumerate((0, 180)):
-            if is_ob:
-                layer.append(cube(f"od_lo_{i}", (-2.15, 3.16, 1.95), (2.15, 3.96, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            y0_w = 3.92 if is_ob else 3.22
-            y1_w = 4.86 if is_ob else 4.48
-            layer.append(cube(f"od_sp_{i}", (-1.65, y0_w, 2.05), (1.65, y1_w, 5.35), "layer_accent" if is_ob else "layer_primary", rot=(-6, ang, 0), origin=(0, 4.2, 0)))
-            layer.append(cube(f"od_pt_{i}", (-0.68, y0_w + 0.14, 4.85), (0.68, y1_w + 0.12, 6.55 if is_ob else 6.25), "layer_edge", rot=(-8, ang, 0), origin=(0, 4.2, 0)))
-            layer.append(cube(f"od_hlm_{i}", (-4.25 if is_ob else -3.35, y0_w + 0.08, -1.25), (-2.15, y1_w + 0.16, 1.25), "sticker_stripe", rot=(0, ang + 14, -8), origin=(0, 4.2, 0)))
+            pointed_spike(layer, cube, f"od_sp{i}", ang, 2.15, 6.75 if is_ob else 6.35, 1.28, y0_w, y1_w, "layer_accent" if is_ob else "layer_primary", tip_tile="layer_edge", pitch=-7.0, tiers=4)
+            # Swept winged Norse helmet plumes on both flanks
+            curved_arc(layer, cube, f"od_wg{i}", ang + 90.0, 74.0, 3.55, 5.45 if is_ob else 5.05, y0_w + 0.06, y1_w + 0.12, "sticker_stripe", segs=4, tilt_x=-9.0)
 
-    # === MINOBOROS LINE (Sweeping Curved Twin Bull Horns!) ===
+    # === 6. MINOBOROS LINE (Sweeping Curved Twin Minotaur Bull Horns + Serrated Jaw!) ===
     elif key in ("minoboros_oval_quake", "mad_minoboros_quarter_quake"):
         is_mad = key == "mad_minoboros_quarter_quake"
+        y0_w = 3.92 if is_mad else 3.22
+        y1_w = 4.88 if is_mad else 4.50
+        smooth_ring(layer, cube, "mb_r", 12, 2.35, 4.35, y_bot, y_mid, "layer_primary", chamfer=is_mad)
         for i, ang in enumerate((0, 180)):
-            if is_mad:
-                layer.append(cube(f"mb_lo_{i}", (-3.05, 3.16, 1.85), (3.05, 3.96, 4.55), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            y0_w = 3.92 if is_mad else 3.22
-            y1_w = 4.86 if is_mad else 4.48
-            layer.append(cube(f"mb_hd_{i}", (-2.55, y0_w, 1.95), (2.55, y1_w, 4.55), "layer_accent" if is_mad else "layer_primary", rot=(0, ang, 0), origin=(0, 4.2, 0)))
+            curved_arc(layer, cube, f"mb_jw{i}", ang, 52.0, 3.45, 5.15, y0_w, y1_w, "layer_accent" if is_mad else "layer_primary", segs=3, tilt_x=-8.0)
+            # Pair of true sweeping curved Minotaur bull horns arcing outward & forward!
             for sgn in (-1, 1):
-                layer.append(cube(f"mb_h1_{i}_{sgn}", (sgn * 1.95 if sgn > 0 else -3.85, y0_w + 0.08, 2.65), (3.85 if sgn > 0 else -1.95, y1_w + 0.14, 5.25), "layer_edge", rot=(-8, ang - sgn * 22, 0), origin=(0, 4.2, 0)))
-                layer.append(cube(f"mb_h2_{i}_{sgn}", (sgn * 2.85 if sgn > 0 else -4.55, y0_w + 0.18, 4.45), (4.55 if sgn > 0 else -2.85, y1_w + 0.08, 6.28), "layer_edge", rot=(-12, ang - sgn * 36, 0), origin=(0, 4.2, 0)))
+                swept_blade(
+                    layer, cube, f"mb_hn{i}_{sgn}", ang,
+                    [(2.65, 22.0, 0.72, 0.90), (4.35, 34.0, 0.62, 0.86), (5.85, 24.0, 0.36, 0.72), (6.58, 12.0, 0.16, 0.48)],
+                    y0_w + 0.08, y1_w + 0.18, "layer_edge", pitch_start=-6.0, pitch_end=-16.0, roll_deg=18.0, spin_dir=sgn,
+                )
 
-    # === BEAST BEHEMOTH (Gaping Twin Monster Jaws + 4 Ivory Fangs!) ===
+    # === 7. BEAST BEHEMOTH (Circular Monster Jaws + 4 Curved Ivory Fangs!) ===
     elif key == "beast_behemoth_heavy_hold":
+        smooth_ring(layer, cube, "bb_r", 16, 2.45, 4.85, y_bot, y_mid, "layer_primary", chamfer=True)
         for i, ang in enumerate((0, 180)):
-            layer.append(cube(f"bb_jw_{i}", (-3.05, 3.16, 1.85), (3.05, 3.96, 4.85), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"bb_fg_{i}", (-1.45, 3.88, 2.65), (1.45, 4.92, 5.55), "layer_edge", rot=(-13, ang, 0), origin=(0, 4.35, 0)))
-            layer.append(cube(f"bb_ft_{i}", (-0.78, 4.06, 4.85), (0.78, 4.88, 6.45), "layer_edge", rot=(-17, ang, 0), origin=(0, 4.35, 0)))
-        for i, ang in enumerate((45, 135, 225, 315)):
-            layer.append(cube(f"bb_cl_{i}", (-0.88, 3.52, 3.25), (0.88, 4.78, 5.85), "sticker_stripe", rot=(-8, ang, 0), origin=(0, 4.15, 0)))
+            curved_arc(layer, cube, f"bb_jw{i}", ang, 78.0, 3.65, 5.55, 3.88, 4.92, "layer_accent", segs=4, tilt_x=-10.0)
+            pointed_spike(layer, cube, f"bb_fg{i}", ang, 2.75, 6.65, 1.15, 3.92, 5.02, "layer_edge", pitch=-14.0, tiers=3)
+        for i, ang in enumerate((52, 128, 232, 308)):
+            pointed_spike(layer, cube, f"bb_cl{i}", ang, 3.45, 6.08, 0.68, 3.62, 4.80, "sticker_stripe", tip_tile="layer_edge", pitch=-10.0, tiers=2)
 
-    # === FANG FENRIR (4 Snapping Silver-Crimson Wolf Jaws!) ===
+    # === 8. FANG FENRIR (4 Swept Snapping Silver-Crimson Wolf Jaws!) ===
     elif key == "fang_fenrir_boost_jaggy":
+        smooth_ring(layer, cube, "ff_r", 12, 2.25, 4.15, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 90, 180, 270)):
-            layer.append(cube(f"ff_lo_{i}", (-1.95, 3.16, 1.85), (1.95, 3.96, 5.05), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"ff_jw_{i}", (-1.18, 3.92, 2.15), (1.72, 4.88, 5.55), "layer_accent", rot=(-10, ang - 14, 0), origin=(0, 4.35, 0)))
-            layer.append(cube(f"ff_cn_{i}", (0.52, 3.74, 4.35), (2.15, 4.90, 6.45), "layer_edge", rot=(-14, ang - 28, 0), origin=(0, 4.35, 0)))
-            layer.append(cube(f"ff_er_{i}", (-1.25, 4.55, 2.45), (-0.42, 5.04, 3.95), "layer_metal", rot=(10, ang + 12, 0), origin=(0, 4.7, 0)))
+            swept_blade(
+                layer, cube, f"ff_jw{i}", ang,
+                [(2.25, 0.0, 0.92, 0.92), (3.85, -12.0, 0.98, 0.96), (5.35, -24.0, 0.64, 0.82), (6.52, -32.0, 0.24, 0.54)],
+                3.88, 4.92, "layer_accent", edge_tile="layer_edge", pitch_start=-7.0, pitch_end=-16.0, roll_deg=18.0,
+            )
+            pointed_spike(layer, cube, f"ff_er{i}", ang + 20.0, 2.45, 4.45, 0.44, 4.45, 5.12, "layer_metal", pitch=-8.0, tiers=2)
 
-    # === TWIN NEMESIS (Dual-Mode Symmetrical Hammer-Blade Wings!) ===
+    # === 9. TWIN NEMESIS (Symmetrical Dual-Mode Heavy Hammer-Wings!) ===
     elif key == "twin_nemesis_3hit_ultimate_reboot":
+        smooth_ring(layer, cube, "tn_r", 12, 2.25, 4.25, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 180)):
-            layer.append(cube(f"tn_lo_{i}", (-3.15, 3.16, 1.85), (3.15, 3.98, 4.95), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"tn_up_{i}", (-2.55, 3.92, 2.15), (2.55, 4.88, 5.65), "sticker_stripe", rot=(-8, ang - 6, 0), origin=(0, 4.35, 0)))
+            curved_arc(layer, cube, f"tn_hm{i}", ang, 86.0, 3.45, 5.75, 3.88, 4.94, "sticker_stripe", segs=5, tilt_x=-9.0, swell_mid=0.45)
             for sgn in (-1, 1):
-                layer.append(cube(f"tn_ed_{i}_{sgn}", (sgn * 2.25 if sgn > 0 else -4.25, 3.55, 2.65), (4.25 if sgn > 0 else -2.25, 4.86, 5.88), "layer_edge", rot=(-10, ang - sgn * 24, 0), origin=(0, 4.25, 0)))
+                pointed_spike(layer, cube, f"tn_ed{i}_{sgn}", ang + sgn * 48.0, 3.65, 6.38, 0.78, 3.62, 4.92, "layer_edge", pitch=-12.0, tiers=3)
 
-    # === BEAT KUKULCAN (Emerald/Crimson Feathered Mayan Serpent Trigger Blades!) ===
+    # === 10. BEAT KUKULCAN (Teardrop/Triangular Mayan Feathered Serpent + Curved Trigger Blades!) ===
     elif key == "beat_kukulcan_7under_hunter":
+        smooth_ring(layer, cube, "bk_r", 12, 2.25, 4.15, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 180)):
-            layer.append(cube(f"bk_lo_{i}", (-2.95, 3.16, 1.85), (2.95, 3.98, 4.95), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"bk_tr_{i}", (1.05, 3.55, 3.15), (3.85, 4.86, 6.18), "layer_accent", rot=(-10, ang - 26, 0), origin=(0, 4.25, 0)))
-            layer.append(cube(f"bk_pl_{i}", (-2.65, 3.92, 2.15), (1.35, 4.92, 5.45), "layer_edge", rot=(-8, ang + 14, 0), origin=(0, 4.35, 0)))
-            layer.append(cube(f"bk_fe_{i}", (-3.35, 4.18, 3.65), (-1.45, 5.02, 5.85), "sticker_stripe", rot=(-12, ang + 26, 0), origin=(0, 4.5, 0)))
+            # Swept crimson trigger strike blades
+            swept_blade(
+                layer, cube, f"bk_tr{i}", ang,
+                [(2.35, -8.0, 1.05, 0.94), (4.15, -22.0, 1.12, 0.98), (5.85, -36.0, 0.62, 0.80), (6.52, -44.0, 0.24, 0.56)],
+                3.78, 4.92, "layer_accent", edge_tile="layer_edge", pitch_start=-7.0, pitch_end=-15.0, roll_deg=18.0,
+            )
+            # Swept golden Mayan feathered wing arches
+            curved_arc(layer, cube, f"bk_pl{i}", ang + 48.0, 64.0, 3.45, 5.55, 3.92, 4.98, "layer_edge", segs=4, tilt_x=-10.0)
 
-    # === VISE LEOPARD (Hinged Golden-Black Biting Leopard Jaws + Metal Fangs!) ===
+    # === 11. VISE LEOPARD (Round Clamping Metal Leopard Jaws + Serrated Rubber Fangs!) ===
     elif key == "vise_leopard_12lift_destroy":
+        smooth_ring(layer, cube, "vl_r", 16, 2.45, 4.75, y_bot, y_mid, "layer_primary", chamfer=True)
         for i, ang in enumerate((0, 180)):
-            layer.append(cube(f"vl_lo_{i}", (-3.05, 3.16, 1.85), (3.05, 3.98, 5.02), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"vl_jw_{i}", (-2.35, 3.94, 2.15), (2.35, 4.92, 5.55), "layer_accent", rot=(-10, ang, 0), origin=(0, 4.4, 0)))
-            layer.append(cube(f"vl_fg_{i}", (-1.65, 3.72, 4.55), (1.65, 4.86, 6.32), "layer_metal", rot=(-12, ang, 0), origin=(0, 4.35, 0)))
+            curved_arc(layer, cube, f"vl_jw{i}", ang, 74.0, 3.55, 5.65, 3.92, 4.98, "layer_accent", segs=4, tilt_x=-10.0, swell_mid=0.35)
+            # Twin metal snapping leopard fangs flanking each mouth!
+            for sgn in (-1, 1):
+                pointed_spike(layer, cube, f"vl_fg{i}_{sgn}", ang + sgn * 18.0, 3.85, 6.45, 0.62, 3.74, 4.96, "layer_metal", tip_tile="layer_edge", pitch=-12.0, tiers=2)
         for i, ang in enumerate((90, 270)):
-            layer.append(cube(f"vl_cl_{i}", (-1.45, 3.52, 2.85), (1.45, 4.78, 5.65), "sticker_stripe", rot=(0, ang, 0), origin=(0, 4.15, 0)))
+            curved_arc(layer, cube, f"vl_cl{i}", ang, 46.0, 4.15, 5.65, 3.62, 4.78, "sticker_stripe", segs=3, tilt_x=-6.0)
 
-    # === AMATERIOS LINE (4-Sword Celestial Sunburst Cross!) ===
+    # === 12. AMATERIOS LINE (4-Blade Celestial Sunburst Pinwheel!) ===
     elif key in ("amaterios_aero_assault", "shining_amaterios_3_destroy", "shadow_amaterios_0_xtreme"):
         is_shadow = key == "shadow_amaterios_0_xtreme"
         is_single = key == "amaterios_aero_assault"
+        y0_w = 3.22 if is_single else 3.92
+        y1_w = 4.52 if is_single else 4.92
         outer_t = "layer_metal" if is_shadow else "layer_edge"
+        smooth_ring(layer, cube, "am_r", 12, 2.25, 4.05, y_bot, y_mid, "layer_primary", chamfer=not is_single)
         for i, ang in enumerate((0, 90, 180, 270)):
-            if not is_single:
-                layer.append(cube(f"am_lo_{i}", (-1.85, 3.16, 1.85), (1.85, 3.98, 5.22), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            y0_w = 3.22 if is_single else 3.92
-            y1_w = 4.48 if is_single else 4.90
-            layer.append(cube(f"am_wg_{i}", (-1.45, y0_w, 1.95), (1.82, y1_w, 5.72), "layer_primary" if is_single else "layer_accent", rot=(-9, ang - 12, 0), origin=(0, 4.2, 0)))
-            layer.append(cube(f"am_ry_{i}", (0.62, y0_w + 0.14, 4.15), (2.48, y1_w + 0.10, 6.55), outer_t, rot=(-11, ang - 26, 0), origin=(0, 4.2, 0)))
-            layer.append(cube(f"am_cr_{i}", (-0.38, y1_w - 0.08, 2.05), (0.38, y1_w + 0.34, 5.35), "eye_gem" if is_shadow else "layer_edge", rot=(-7, ang, 0), origin=(0, 4.45, 0)))
+            swept_blade(
+                layer, cube, f"am_ry{i}", ang,
+                [(2.15, 0.0, 0.92, 0.94), (3.75, -10.0, 1.02, 0.98), (5.35, -20.0, 0.64, 0.84), (6.68, -28.0, 0.22, 0.52)],
+                y0_w, y1_w, "layer_primary" if is_single else "layer_accent", edge_tile=outer_t, pitch_start=-7.0, pitch_end=-15.0, roll_deg=18.0,
+            )
+            pointed_spike(layer, cube, f"am_cr{i}", ang - 4.0, 2.25, 5.25, 0.36, y1_w - 0.08, y1_w + 0.34, "eye_gem" if is_shadow else "layer_edge", pitch=-8.0, tiers=2)
 
-    # === APOLLOS / ARTEMIS / DUO ECLIPSE (Interlocking Solar & Lunar Crescents!) ===
+    # === 13. APOLLOS / ARTEMIS / DUO ECLIPSE (Sweeping Solar & Lunar Interlocking Crescents!) ===
     elif key == "left_apollos_12meteor_sword":
+        smooth_ring(layer, cube, "la_r", 12, 2.25, 4.15, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 120, 240)):
-            layer.append(cube(f"la_lo_{i}", (-1.95, 3.16, 1.85), (1.85, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"la_sl_{i}", (-2.55, 3.92, 2.15), (1.28, 4.90, 5.82), "layer_edge", rot=(-9, ang + 20, 0), origin=(0, 4.35, 0)))
-            layer.append(cube(f"la_fl_{i}", (-3.42, 3.62, 3.92), (-1.22, 4.82, 6.55), "layer_accent", rot=(-11, ang + 34, 0), origin=(0, 4.35, 0)))
+            swept_blade(
+                layer, cube, f"la_sl{i}", ang,
+                [(2.25, 0.0, 1.05, 0.94), (3.85, 16.0, 1.15, 0.98), (5.45, 32.0, 0.72, 0.84), (6.58, 44.0, 0.24, 0.54)],
+                3.90, 4.94, "layer_edge", edge_tile="layer_accent", pitch_start=-7.0, pitch_end=-14.0, roll_deg=20.0, spin_dir=-1,
+            )
     elif key == "right_artemis_12meteor_sword":
+        smooth_ring(layer, cube, "ra_r", 12, 2.25, 4.15, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 120, 240)):
-            layer.append(cube(f"ra_lo_{i}", (-1.85, 3.16, 1.85), (1.95, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"ra_ln_{i}", (-1.28, 3.92, 2.15), (2.55, 4.90, 5.82), "layer_metal", rot=(-9, ang - 20, 0), origin=(0, 4.35, 0)))
-            layer.append(cube(f"ra_cr_{i}", (1.22, 3.62, 3.92), (3.42, 4.82, 6.55), "layer_accent", rot=(-11, ang - 34, 0), origin=(0, 4.35, 0)))
+            swept_blade(
+                layer, cube, f"ra_ln{i}", ang,
+                [(2.25, 0.0, 1.05, 0.94), (3.85, -16.0, 1.15, 0.98), (5.45, -32.0, 0.72, 0.84), (6.58, -44.0, 0.24, 0.54)],
+                3.90, 4.94, "layer_metal", edge_tile="layer_accent", pitch_start=-7.0, pitch_end=-14.0, roll_deg=20.0, spin_dir=1,
+            )
     elif key == "duo_eclipse_12meteor_sword":
-        for i, ang in enumerate((0, 60, 120)):
-            layer.append(cube(f"de_sl_{i}", (-1.85, 3.16, 1.85), (1.85, 3.98, 5.15), "layer_accent", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"de_sf_{i}", (-2.25, 3.92, 2.15), (1.42, 4.92, 6.32), "layer_edge", rot=(-9, ang + 18, 0), origin=(0, 4.35, 0)))
-        for i, ang in enumerate((180, 240, 300)):
-            layer.append(cube(f"de_ml_{i}", (-1.85, 3.16, 1.85), (1.85, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"de_mc_{i}", (-1.42, 3.92, 2.15), (2.25, 4.92, 6.32), "layer_metal", rot=(-9, ang - 18, 0), origin=(0, 4.35, 0)))
+        curved_arc(layer, cube, "de_sun", 60.0, 174.0, 2.55, 4.85, y_bot, y_mid, "layer_accent", segs=6, tilt_x=-5.0, taper_ends=False)
+        curved_arc(layer, cube, "de_moon", 240.0, 174.0, 2.55, 4.85, y_bot, y_mid, "layer_primary", segs=6, tilt_x=-5.0, taper_ends=False)
+        for i, ang in enumerate((15, 75, 135)):
+            swept_blade(layer, cube, f"de_sf{i}", ang, [(2.45, 0.0, 0.85, 0.92), (4.45, 14.0, 0.82, 0.92), (6.35, 26.0, 0.28, 0.62)], 3.92, 4.96, "layer_edge", edge_tile="layer_accent", pitch_start=-7.0, pitch_end=-14.0, roll_deg=18.0, spin_dir=-1)
+        for i, ang in enumerate((195, 255, 315)):
+            swept_blade(layer, cube, f"de_mc{i}", ang, [(2.45, 0.0, 0.85, 0.92), (4.45, -14.0, 0.82, 0.92), (6.35, -26.0, 0.28, 0.62)], 3.92, 4.96, "layer_metal", edge_tile="layer_edge", pitch_start=-7.0, pitch_end=-14.0, roll_deg=18.0, spin_dir=1)
 
-    # === DRAGOON STORM & DRAGOON FANTOM (Classic Gen-1 4-Dragon Left-Spin Uppercut Blades!) ===
+    # === 14. DRAGOON STORM & DRAGOON FANTOM (4 Classic Sweeping LEFT-SPIN Dragon Wing Blades!) ===
     elif key in ("dragoon_storm_wing_xtreme", "dragoon_fantom_gravity_variable"):
         is_fantom = key == "dragoon_fantom_gravity_variable"
+        smooth_ring(layer, cube, "dg_r", 12, 2.25, 4.05, y_bot, y_mid, "layer_primary", chamfer=False)
         for i, ang in enumerate((0, 90, 180, 270)):
-            layer.append(cube(f"dg_lo_{i}", (-1.95, 3.16, 1.85), (1.95, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"dg_hd_{i}", (-2.25, 3.92, 2.15), (1.35, 4.94, 5.88 if is_fantom else 5.65), "layer_accent", rot=(-10, ang + 18, 0), origin=(0, 4.4, 0)))
-            layer.append(cube(f"dg_fg_{i}", (-3.05, 3.68, 3.95), (-0.95, 4.86, 6.52 if is_fantom else 6.28), "layer_edge", rot=(-12, ang + 32, 0), origin=(0, 4.35, 0)))
+            swept_blade(
+                layer, cube, f"dg_wg{i}", ang,
+                [(2.15, 0.0, 0.96, 0.94), (3.75, 14.0, 1.08, 0.98), (5.35, 28.0, 0.68, 0.84), (6.65 if is_fantom else 6.38, 38.0, 0.24, 0.54)],
+                3.88, 4.94, "layer_accent", edge_tile="layer_edge", pitch_start=-7.0, pitch_end=-16.0, roll_deg=20.0, spin_dir=-1,
+            )
 
-    # === OGRE (Heavy Demon-Club 3-Horn Oni Smash Blades!) ===
+    # === 15. OGRE (3 Heavy Curved Oni War-Club Horns + Jagged Spikes!) ===
     elif key == "ogre_1_jaggy":
+        smooth_ring(layer, cube, "og_r", 12, 2.35, 4.35, y_bot, y_mid, "layer_primary", chamfer=True)
         for i, ang in enumerate((0, 120, 240)):
-            layer.append(cube(f"og_lo_{i}", (-2.25, 3.16, 1.85), (2.25, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"og_cb_{i}", (-1.95, 3.92, 2.25), (1.95, 4.96, 5.85), "layer_accent", rot=(-8, ang - 10, 0), origin=(0, 4.4, 0)))
-            layer.append(cube(f"og_hn_{i}", (0.55, 3.82, 4.25), (2.35, 5.06, 6.52), "layer_edge", rot=(-12, ang - 24, 0), origin=(0, 4.45, 0)))
+            curved_arc(layer, cube, f"og_cb{i}", ang, 64.0, 3.45, 5.45, 3.90, 4.96, "layer_accent", segs=4, tilt_x=-8.0, swell_mid=0.35)
+            pointed_spike(layer, cube, f"og_hn{i}", ang - 22.0, 3.65, 6.62, 0.85, 3.82, 5.06, "layer_edge", tip_tile="layer_metal", pitch=-12.0, tiers=3)
 
-    # === TYROS (Twin T-Rex Jaw Blades + Jagged Reptile Crests!) ===
+    # === 16. TYROS (Twin Curved T-Rex Maw Blades + 4 Serrated Reptile Fangs!) ===
     elif key == "tyros_2_press":
+        smooth_ring(layer, cube, "ty_r", 12, 2.35, 4.45, y_bot, y_mid, "layer_primary", chamfer=True)
         for i, ang in enumerate((0, 180)):
-            layer.append(cube(f"ty_lo_{i}", (-2.95, 3.16, 1.85), (2.95, 3.98, 5.08), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
-            layer.append(cube(f"ty_jw_{i}", (-2.35, 3.92, 2.15), (2.35, 4.96, 5.82), "layer_accent", rot=(-10, ang, 0), origin=(0, 4.4, 0)))
-            layer.append(cube(f"ty_fg_{i}", (-1.35, 3.85, 4.55), (1.35, 4.94, 6.45), "layer_metal", rot=(-14, ang, 0), origin=(0, 4.4, 0)))
+            curved_arc(layer, cube, f"ty_jw{i}", ang, 82.0, 3.55, 5.65, 3.92, 4.98, "layer_accent", segs=4, tilt_x=-10.0)
+            for sgn in (-1, 1):
+                pointed_spike(layer, cube, f"ty_fg{i}_{sgn}", ang + sgn * 16.0, 3.75, 6.52, 0.62, 3.84, 5.02, "layer_metal", tip_tile="layer_edge", pitch=-13.0, tiers=2)
         for i, ang in enumerate((90, 270)):
-            layer.append(cube(f"ty_sp_{i}", (-1.25, 3.65, 2.85), (1.25, 4.86, 5.75), "layer_edge", rot=(-6, ang, 0), origin=(0, 4.25, 0)))
+            pointed_spike(layer, cube, f"ty_sp{i}", ang, 3.35, 5.88, 0.72, 3.72, 4.88, "layer_edge", pitch=-8.0, tiers=2)
     else:
         raise ValueError(f"Unknown attack model key: {key}")
 

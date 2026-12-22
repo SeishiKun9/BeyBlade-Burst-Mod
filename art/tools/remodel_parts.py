@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from typing import Any, Callable
 
+from anime_shapes import geodesic_orb, roller_wheel
+
 
 def _add_ring_segments(
     cubes: list[dict[str, Any]],
@@ -125,82 +127,69 @@ def build_anime_driver_cubes(driver: str, cube: Callable[..., dict[str, Any]]) -
 
     # === DEFENSE DRIVERS ===
     elif driver == "defense":
-        cubes.append(cube("tip_df_ball", (-0.74, 0.0, -0.74), (0.74, 0.72, 0.74), "driver_tip", rot=(0, 45, 0), origin=(0, 0.36, 0)))
-        _add_ring_segments(cubes, cube, "tip_df_skirt", 8, 1.22, 1.72, 0.36, 0.86, "driver_body", origin_y=0.6)
+        geodesic_orb(cubes, cube, "tip_df_b", 0.0, 0.42, 0.0, 0.72, "driver_tip")
+        _add_ring_segments(cubes, cube, "tip_df_skirt", 12, 1.22, 1.72, 0.36, 0.86, "driver_body", origin_y=0.6)
     elif driver == "massive":
-        cubes.append(cube("tip_ms_dome_a", (-1.22, 0.08, -1.22), (1.22, 0.76, 1.22), "driver_tip", origin=(0, 0.42, 0)))
-        cubes.append(cube("tip_ms_dome_b", (-1.22, 0.11, -1.22), (1.22, 0.73, 1.22), "driver_tip", rot=(0, 45, 0), origin=(0, 0.42, 0)))
-        cubes.append(cube("tip_ms_cap", (-0.82, 0.0, -0.82), (0.82, 0.24, 0.82), "driver_tip", rot=(0, 45, 0), origin=(0, 0.12, 0)))
+        geodesic_orb(cubes, cube, "tip_ms_b", 0.0, 0.44, 0.0, 1.15, "driver_tip")
     elif driver == "needle":
         cubes.append(cube("tip_nd_cone", (-0.88, 0.34, -0.88), (0.88, 0.84, 0.88), "driver_tip", rot=(0, 45, 0), origin=(0, 0.58, 0)))
         cubes.append(cube("tip_nd_mid", (-0.56, 0.14, -0.56), (0.56, 0.44, 0.56), "driver_tip", origin=(0, 0.29, 0)))
-        cubes.append(cube("tip_nd_pt", (-0.28, 0.0, -0.28), (0.28, 0.22, 0.28), "driver_tip", rot=(0, 45, 0), origin=(0, 0.11, 0)))
+        cubes.append(cube("tip_nd_pt", (-0.26, 0.0, -0.26), (0.26, 0.22, 0.26), "driver_tip", rot=(0, 45, 0), origin=(0, 0.11, 0)))
     elif driver == "press":
-        cubes.append(cube("tip_pr_ball", (-0.88, 0.0, -0.88), (0.88, 0.70, 0.88), "driver_tip", rot=(0, 45, 0), origin=(0, 0.35, 0)))
+        geodesic_orb(cubes, cube, "tip_pr_b", 0.0, 0.38, 0.0, 0.82, "driver_tip")
         for i in range(6):
             cubes.append(cube(f"tip_pr_rib_{i}", (-0.28, 0.26, 0.82), (0.28, 0.88, 1.72), "driver_body", rot=(0, i * 60, 0), origin=(0, 0.56, 0)))
     elif driver == "orbit":
-        # Smooth geodesic free-spinning sphere nestled inside cup!
-        cubes.append(cube("tip_ob_b1", (-0.82, 0.06, -0.82), (0.82, 0.78, 0.82), "driver_tip", origin=(0, 0.42, 0)))
-        cubes.append(cube("tip_ob_b2", (-0.82, 0.10, -0.82), (0.82, 0.74, 0.82), "driver_tip", rot=(0, 45, 0), origin=(0, 0.42, 0)))
-        cubes.append(cube("tip_ob_bot", (-0.56, 0.0, -0.56), (0.56, 0.18, 0.56), "driver_tip", rot=(0, 45, 0), origin=(0, 0.09, 0)))
-        _add_ring_segments(cubes, cube, "tip_ob_cup", 8, 1.02, 1.45, 0.52, 1.02, "driver_body", origin_y=0.77)
+        # Smooth 3-axis faceted geodesic free-spinning sphere nestled inside 12-seg cup!
+        geodesic_orb(cubes, cube, "tip_ob_b", 0.0, 0.44, 0.0, 0.82, "driver_tip")
+        _add_ring_segments(cubes, cube, "tip_ob_cup", 12, 1.02, 1.48, 0.52, 1.02, "driver_body", origin_y=0.77)
     elif driver == "bite":
         cubes.append(cube("tip_bt_core", (-0.86, 0.0, -0.86), (0.86, 0.70, 0.86), "driver_tip", origin=(0, 0.35, 0)))
         for i in range(8):
             cubes.append(cube(f"tip_bt_t_{i}", (-0.22, 0.12, 0.62), (0.22, 0.66, 1.44), "driver_tip", rot=(0, i * 45, 0), origin=(0, 0.38, 0)))
     elif driver == "loop":
-        # Central ball + TWO TRUE VERTICAL FREE-SPINNING SIDE ROLLER WHEELS WITH AXLES!
-        cubes.append(cube("tip_lp_ball", (-0.78, 0.0, -0.78), (0.78, 0.76, 0.78), "driver_tip", rot=(0, 45, 0), origin=(0, 0.38, 0)))
+        # Central geodesic ball + TWO TRUE VERTICAL FREE-SPINNING SIDE ROLLER WHEELS WITH AXLES!
+        geodesic_orb(cubes, cube, "tip_lp_b", 0.0, 0.42, 0.0, 0.76, "driver_tip")
         cubes.append(cube("tip_lp_axle", (-2.05, 0.44, -0.22), (2.05, 0.76, 0.22), "disc_metal", origin=(0, 0.6, 0)))
         for sx, sgn in (("l", -1), ("r", 1)):
             cubes.append(cube(f"tip_lp_wh_a_{sx}", (sgn * 1.18 if sgn > 0 else -1.88, 0.16, -0.56), (1.88 if sgn > 0 else -1.18, 1.04, 0.56), "roller_neon", origin=(sgn * 1.53, 0.6, 0)))
-            cubes.append(cube(f"tip_lp_wh_b_{sx}", (sgn * 1.22 if sgn > 0 else -1.84, 0.18, -0.54), (1.84 if sgn > 0 else -1.22, 1.02, 0.54), "roller_neon", rot=(45, 0, 0), origin=(sgn * 1.53, 0.6, 0)))
+            cubes.append(cube(f"tip_lp_wh_b_{sx}", (sgn * 1.22 if sgn > 0 else -1.84, 0.18, -0.54), (1.84 if sgn > 0 else -1.22, 1.02, 0.54), "roller_neon", rot=(30, 0, 0), origin=(sgn * 1.53, 0.6, 0)))
+            cubes.append(cube(f"tip_lp_wh_c_{sx}", (sgn * 1.24 if sgn > 0 else -1.82, 0.20, -0.52), (1.82 if sgn > 0 else -1.24, 1.00, 0.52), "roller_neon", rot=(60, 0, 0), origin=(sgn * 1.53, 0.6, 0)))
     elif driver in ("atomic", "yard"):
-        # Free-spinning geodesic ball + TRUE HOLLOW FREE-SPINNING STAR GUARD RING!
-        cubes.append(cube("tip_ay_b1", (-0.86, 0.04, -0.86), (0.86, 0.80, 0.86), "driver_tip", origin=(0, 0.42, 0)))
-        cubes.append(cube("tip_ay_b2", (-0.86, 0.08, -0.86), (0.86, 0.76, 0.86), "driver_tip", rot=(0, 45, 0), origin=(0, 0.42, 0)))
-        cubes.append(cube("tip_ay_bot", (-0.58, 0.0, -0.58), (0.58, 0.16, 0.58), "driver_tip", rot=(0, 45, 0), origin=(0, 0.08, 0)))
-        _add_ring_segments(cubes, cube, "tip_ay_ring", 8, 1.48, 2.02, 0.28, 0.72, "driver_body", origin_y=0.5)
+        # True 3-axis faceted geodesic free-spinning ball + SMOOTH 12-SEG HOLLOW FREE-SPIN GUARD RING!
+        geodesic_orb(cubes, cube, "tip_ay_b", 0.0, 0.44, 0.0, 0.86, "driver_tip")
+        _add_ring_segments(cubes, cube, "tip_ay_ring", 12, 1.48, 2.04, 0.28, 0.72, "driver_body", origin_y=0.5)
         for ang in (0, 60, 120):
             cubes.append(cube(f"tip_ay_spk_{ang}", (-1.52, 0.44, -0.20), (1.52, 0.64, 0.20), "driver_body", rot=(0, ang, 0), origin=(0, 0.54, 0)))
     elif driver == "revolve":
-        cubes.append(cube("tip_rv_pt", (-0.38, 0.0, -0.38), (0.38, 0.66, 0.38), "driver_tip", rot=(0, 45, 0), origin=(0, 0.33, 0)))
-        _add_ring_segments(cubes, cube, "tip_rv_saucer", 8, 1.42, 2.18, 0.24, 0.58, "driver_body", origin_y=0.42)
+        cubes.append(cube("tip_rv_pt", (-0.36, 0.0, -0.36), (0.36, 0.66, 0.36), "driver_tip", rot=(0, 45, 0), origin=(0, 0.33, 0)))
+        _add_ring_segments(cubes, cube, "tip_rv_saucer", 12, 1.42, 2.18, 0.24, 0.58, "driver_body", origin_y=0.42)
         for ang in (0, 90):
             cubes.append(cube(f"tip_rv_spk_{ang}", (-1.50, 0.36, -0.22), (1.50, 0.54, 0.22), "driver_body", rot=(0, ang, 0), origin=(0, 0.45, 0)))
     elif driver == "guard":
-        cubes.append(cube("tip_gd_core", (-0.95, 0.0, -0.95), (0.95, 0.70, 0.95), "driver_tip", rot=(0, 45, 0), origin=(0, 0.35, 0)))
-        _add_ring_segments(cubes, cube, "tip_gd_bell", 8, 1.38, 1.92, 0.28, 0.86, "driver_body", origin_y=0.58)
+        geodesic_orb(cubes, cube, "tip_gd_b", 0.0, 0.42, 0.0, 0.88, "driver_tip")
+        _add_ring_segments(cubes, cube, "tip_gd_bell", 12, 1.38, 1.94, 0.28, 0.86, "driver_body", origin_y=0.58)
     elif driver == "tower":
-        # Tall retractable Tower pillar with 4 mid-height golden spike fins!
         cubes.append(cube("tip_tw_col", (-0.98, 0.30, -0.98), (0.98, 1.42, 0.98), "driver_body", rot=(0, 45, 0), origin=(0, 0.86, 0)))
         cubes.append(cube("tip_tw_pt", (-0.42, 0.0, -0.42), (0.42, 0.46, 0.42), "driver_tip", rot=(0, 45, 0), origin=(0, 0.23, 0)))
         for i in range(4):
             cubes.append(cube(f"tip_tw_spk_{i}", (-0.34, 0.72, 0.85), (0.34, 1.16, 1.88), "layer_edge", rot=(0, i * 90 + 45, 0), origin=(0, 0.94, 0)))
     elif driver == "octa":
-        # Heavy 8-sided forged metal fortress Octa driver!
         _add_ring_segments(cubes, cube, "tip_oc_hex", 8, 0.88, 1.86, 0.14, 0.94, "layer_metal", origin_y=0.54)
         cubes.append(cube("tip_oc_pt", (-0.68, 0.0, -0.68), (0.68, 0.38, 0.68), "driver_tip", rot=(0, 45, 0), origin=(0, 0.19, 0)))
     elif driver == "friction":
-        # Smooth white POM center + prominent crimson rubber outer friction ring!
-        cubes.append(cube("tip_fr_pom", (-0.90, 0.0, -0.90), (0.90, 0.70, 0.90), "driver_tip", rot=(0, 45, 0), origin=(0, 0.35, 0)))
-        _add_ring_segments(cubes, cube, "tip_fr_rub", 8, 1.24, 1.84, 0.12, 0.62, "layer_accent", origin_y=0.38)
+        geodesic_orb(cubes, cube, "tip_fr_b", 0.0, 0.38, 0.0, 0.86, "driver_tip")
+        _add_ring_segments(cubes, cube, "tip_fr_rub", 12, 1.24, 1.86, 0.12, 0.62, "layer_accent", origin_y=0.38)
     elif driver == "quest":
-        # Unmistakable wide flared rubber suction-cup bell!
         cubes.append(cube("tip_qs_neck", (-0.76, 0.56, -0.76), (0.76, 1.12, 0.76), "driver_body", rot=(0, 45, 0), origin=(0, 0.84, 0)))
         cubes.append(cube("tip_qs_dome", (-1.32, 0.26, -1.32), (1.32, 0.66, 1.32), "driver_tip", rot=(0, 45, 0), origin=(0, 0.46, 0)))
-        _add_ring_segments(cubes, cube, "tip_qs_lip", 8, 1.35, 2.08, 0.0, 0.38, "driver_tip", origin_y=0.2, tilt_x=18.0)
+        _add_ring_segments(cubes, cube, "tip_qs_lip", 12, 1.35, 2.08, 0.0, 0.38, "driver_tip", origin_y=0.2, tilt_x=18.0)
     elif driver == "prevail":
-        # Wide stepped dome ball + armored outer guard collar!
-        cubes.append(cube("tip_pv_ball", (-0.92, 0.0, -0.92), (0.92, 0.72, 0.92), "driver_tip", rot=(0, 45, 0), origin=(0, 0.36, 0)))
-        _add_ring_segments(cubes, cube, "tip_pv_ring", 8, 1.28, 1.88, 0.24, 0.74, "driver_body", origin_y=0.49)
+        geodesic_orb(cubes, cube, "tip_pv_b", 0.0, 0.40, 0.0, 0.88, "driver_tip")
+        _add_ring_segments(cubes, cube, "tip_pv_ring", 12, 1.28, 1.88, 0.24, 0.74, "driver_body", origin_y=0.49)
     elif driver == "keep":
-        # Iconic rubber-coated free-spinning Keep defense sphere!
-        cubes.append(cube("tip_kp_b1", (-0.96, 0.04, -0.96), (0.96, 0.82, 0.96), "driver_tip", origin=(0, 0.43, 0)))
-        cubes.append(cube("tip_kp_b2", (-0.96, 0.08, -0.96), (0.96, 0.78, 0.96), "driver_tip", rot=(0, 45, 0), origin=(0, 0.43, 0)))
-        cubes.append(cube("tip_kp_band", (-1.16, 0.34, -1.16), (1.16, 0.68, 1.16), "layer_accent", rot=(0, 45, 0), origin=(0, 0.51, 0)))
-        _add_ring_segments(cubes, cube, "tip_kp_cup", 8, 1.12, 1.62, 0.56, 1.02, "driver_body", origin_y=0.79)
+        geodesic_orb(cubes, cube, "tip_kp_b", 0.0, 0.44, 0.0, 0.92, "driver_tip")
+        _add_ring_segments(cubes, cube, "tip_kp_cup", 12, 1.12, 1.64, 0.56, 1.02, "driver_body", origin_y=0.79)
 
     # === STAMINA DRIVERS ===
     elif driver in ("survive", "edge", "yielding"):
@@ -238,10 +227,12 @@ def build_anime_driver_cubes(driver: str, cube: Callable[..., dict[str, Any]]) -
         cubes.append(cube("tip_nt_pt", (-0.56, 0.0, -0.56), (0.56, 0.36, 0.56), "driver_tip", rot=(0, 45, 0), origin=(0, 0.18, 0)))
     elif driver == "planet":
         # Galaxy Zeus's iconic 4-steel-ball Planet ring tip!
-        cubes.append(cube("tip_pl_pt", (-0.48, 0.0, -0.48), (0.48, 0.66, 0.48), "driver_tip", rot=(0, 45, 0), origin=(0, 0.33, 0)))
-        _add_ring_segments(cubes, cube, "tip_pl_ring", 8, 1.18, 1.84, 0.34, 0.82, "driver_body", origin_y=0.58)
+        cubes.append(cube("tip_pl_pt", (-0.44, 0.0, -0.44), (0.44, 0.66, 0.44), "driver_tip", rot=(0, 45, 0), origin=(0, 0.33, 0)))
+        _add_ring_segments(cubes, cube, "tip_pl_ring", 12, 1.18, 1.84, 0.34, 0.82, "driver_body", origin_y=0.58)
         for i in range(4):
-            cubes.append(cube(f"tip_pl_bl_{i}", (-0.42, 0.14, 1.18), (0.42, 0.78, 1.98), "layer_metal", rot=(0, i * 90 + 45, 0), origin=(0, 0.46, 0)))
+            ang = i * 90 + 45
+            bx, bz = 1.56 * math.sin(math.radians(ang)), 1.56 * math.cos(math.radians(ang))
+            geodesic_orb(cubes, cube, f"tip_pl_b{i}", bx, 0.48, bz, 0.42, "layer_metal")
     elif driver == "bearing":
         # Legendary ultra-low-friction free-spinning POM Bearing cone + steel bearing race collar!
         cubes.append(cube("tip_br_race", (-1.18, 0.58, -1.18), (1.18, 1.04, 1.18), "layer_metal", rot=(0, 45, 0), origin=(0, 0.81, 0)))
@@ -286,7 +277,7 @@ def build_anime_disc_cubes(disc: str, frame: str | None, cube: Callable[..., dic
         # Hollow heavy circular metal weight ring connected by 2 or 4 forged spokes!
         r_in = 3.25 if disc in ("outer", "spread") else (2.65 if disc in ("0", "heavy", "infinity") else 2.55)
         r_out = 4.55 if disc in ("outer", "spread") else (4.25 if disc in ("0", "infinity") else 3.95)
-        _add_ring_segments(cubes, cube, "disc_ring", 8, r_in, r_out, 2.02, 3.10, "disc_metal")
+        _add_ring_segments(cubes, cube, "disc_ring", 12, r_in, r_out, 2.02, 3.10, "disc_metal")
         spokes = (0, 90) if disc in ("outer", "heavy", "central", "ring", "spread", "polish") else (0, 180)
         for ang in spokes:
             cubes.append(cube(f"disc_spk_{ang}", (-0.68, 2.12, -r_in - 0.15), (0.68, 2.98, r_in + 0.15), "disc_metal", rot=(0, ang, 0), origin=(0, 2.55, 0)))
