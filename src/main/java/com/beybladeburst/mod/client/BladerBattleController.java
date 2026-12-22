@@ -56,6 +56,24 @@ public final class BladerBattleController {
         return list.isEmpty() ? null : list.getFirst();
     }
 
+    private static BeybladeEntity findActiveOpponentBey(Minecraft mc, BeybladeEntity ownBey) {
+        if (mc.level == null || ownBey == null) {
+            return null;
+        }
+        BlockPos pos = BeystadiumBlock.findStadiumCenter(mc.level, ownBey.position());
+        if (pos == null) {
+            return null;
+        }
+        List<BeybladeEntity> foes = mc.level.getEntitiesOfClass(
+                BeybladeEntity.class,
+                BeystadiumBlock.getArenaBox(pos),
+                b -> b != ownBey && b.isAlive()
+                        && b.getSpinState() != BeybladeEntity.STATE_STOP
+                        && b.getSpinState() != BeybladeEntity.STATE_BURST
+        );
+        return foes.isEmpty() ? null : foes.getFirst();
+    }
+
     private static BeystadiumBlock.StadiumMode getModeForBey(Minecraft mc, BeybladeEntity bey) {
         if (mc.level == null || bey == null) {
             return null;
@@ -115,8 +133,9 @@ public final class BladerBattleController {
     public static void onMovementInput(MovementInputUpdateEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null) {
-            prevJumpDown = false;
-            prevShiftDown = false;
+            // Sync current held state so closing Chat/Pause never triggers a phantom Evade or Stop!
+            prevJumpDown = mc.options.keyJump.isDown();
+            prevShiftDown = mc.options.keyShift.isDown();
             return;
         }
         BeybladeEntity bey = findActiveBattleBey(mc);
@@ -252,57 +271,93 @@ public final class BladerBattleController {
         int activeCmd = bey.getActiveCommand();
         int cooldown = bey.getCommandCooldown();
         int maxCd = Math.max(22, bey.getCommandMaxCooldown());
+
+        // Live Health, Defense Shield, and Stamina values synced from server!
+        float maxHp = bey.getBeyMaxHealth();
+        float curHp = Math.max(0.0f, bey.getBeyHealth());
+        float hpRatio = Math.max(0.0f, Math.min(1.0f, curHp / maxHp));
+        int hpPct = Math.round(hpRatio * 100.0f);
+
+        float defShield = Math.max(0.0f, Math.min(100.0f, bey.getDefenseShield()));
+        float defRatio = defShield / 100.0f;
+        int defPct = Math.round(defShield);
+        boolean guarding = activeCmd == BeybladeCommandPayload.CMD_DEFEND;
+
         float maxSta = Math.max(1.0f, bey.getMaxStamina());
         float staRatio = Math.max(0.0f, Math.min(1.0f, bey.getStamina() / maxSta));
         int staPct = Math.round(staRatio * 100.0f);
 
+        int maxLocks = Math.max(3, spec.burstResistanceClicks());
+        int locksLeft = Math.max(0, maxLocks - bey.getBurstClicks());
+
         int auraPrimary = 0xFF000000 | spec.primaryTrailRgb();
         int auraSecondary = 0xFF000000 | spec.secondaryTrailRgb();
 
-        int cardW = 96;
-        int cardH = 32;
-        int gap = 6;
+        // Top-Center Minecraft BossBar for PvP Opponent Beyblade!
+        BeybladeEntity foe = findActiveOpponentBey(mc, bey);
+        if (foe != null) {
+            BeybladeCatalog.BeybladeSpec foeSpec = foe.getSpec();
+            float foeHpRatio = Math.max(0.0f, Math.min(1.0f, foe.getBeyHealth() / foe.getBeyMaxHealth()));
+            float foeStaRatio = Math.max(0.0f, Math.min(1.0f, foe.getStamina() / Math.max(1.0f, foe.getMaxStamina())));
+            int bossW = 196;
+            int bx = (sw - bossW) / 2;
+            int by = 8;
+            McUiHelper.drawHudFrame(gg, bx - 4, by - 3, bossW + 8, 28, 0xFFAA3030);
+            String foeTitle = "VS " + foeSpec.displayName() + "  HP " + Math.round(foeHpRatio * 100.0f) + "%";
+            gg.drawString(font, foeTitle, (sw - font.width(foeTitle)) / 2, by, 0xFFFF7878, true);
+            McUiHelper.drawMinecraftBar(gg, bx, by + 10, bossW, 6, foeHpRatio, 0xFFD42828, 0xFFFF7A7A, foeSpec.burstResistanceClicks());
+            McUiHelper.drawMinecraftBar(gg, bx, by + 17, bossW, 4, foeStaRatio, 0xFF56C838, 0xFFA6FF78, 1);
+        }
+
+        // Bottom Minecraft Hotbar-Styled Battle Dock + Dedicated HEALTH / DEFENSE / STAMINA Status Panel!
+        int cardW = 94;
+        int cardH = 30;
+        int gap = 5;
         int totalW = cardW * 3 + gap * 2;
         int startX = (sw - totalW) / 2;
-        int cardY = sh - cardH - 14;
-        int barY = cardY - 19;
+        int cardY = sh - cardH - 13;
+        int statusH = 34;
+        int statusY = cardY - statusH - 3;
 
-        gg.fill(startX - 5, barY - 4, startX + totalW + 5, cardY + cardH + 11, 0xB4101218);
-        gg.renderOutline(startX - 5, barY - 4, totalW + 10, cardH + 34, auraPrimary);
+        // Outer Minecraft-style stone/obsidian hotbar & status frame
+        McUiHelper.drawHudFrame(gg, startX - 5, statusY - 4, totalW + 10, statusH + cardH + 20, 0xFF7A7A7A);
 
+        // Header line: Mode + Beyblade Name + Type
         String modeLabel = (mode == BeystadiumBlock.StadiumMode.PVP ? "PVP" : "TRAINING")
                 + " • " + spec.type().label().toUpperCase();
-        int modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF5A5A : 0xFF5AFF78;
-        gg.drawString(font, modeLabel, startX, barY, modeColor, true);
+        int modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF6464 : 0xFF66EE66;
+        gg.drawString(font, modeLabel, startX, statusY, modeColor, true);
 
-        String beyTitle = spec.displayName() + "  " + staPct + "%";
-        int titleW = font.width(beyTitle);
-        gg.drawString(font, beyTitle, startX + totalW - titleW, barY, auraSecondary, true);
+        String beyTitle = spec.displayName();
+        gg.drawString(font, beyTitle, startX + totalW - font.width(beyTitle), statusY, 0xFFFFFFA0, true);
 
-        // Live Stamina Bar + Burst Lock Integrity pips!
-        int staBarY = barY + 10;
-        int maxClicks = Math.max(3, spec.burstResistanceClicks());
-        int curClicks = Math.max(0, Math.min(maxClicks, bey.getBurstClicks()));
-        int lockRemain = maxClicks - curClicks;
-        int lockW = Math.min(86, maxClicks * 7 + 4);
-        int staW = totalW - lockW - 6;
+        // 3 Dedicated Minecraft-Style Beyblade Status Bars: HEALTH | DEFENSE | STAMINA!
+        int colW = (totalW - 10) / 3;
+        int rowLblY = statusY + 11;
+        int rowBarY = statusY + 21;
 
-        int staFill = Math.round(staW * staRatio);
-        int staColor = staRatio > 0.45f ? auraPrimary : (staRatio > 0.22f ? 0xFFFFC832 : 0xFFFF4040);
-        gg.fill(startX, staBarY, startX + staW, staBarY + 5, 0xFF222634);
-        if (staFill > 0) {
-            gg.fill(startX, staBarY, startX + staFill, staBarY + 5, staColor);
-        }
+        // 1) HEALTH (Heart Icon + HP % + Lock pips)
+        int hX = startX;
+        McUiHelper.drawHeartIcon(gg, hX, rowLblY, hpRatio <= 0.30f);
+        gg.drawString(font, "HP " + hpPct + "% (" + locksLeft + "/" + maxLocks + ")", hX + 9, rowLblY, hpRatio <= 0.30f ? 0xFFFF6666 : 0xFFFFD8D8, true);
+        McUiHelper.drawMinecraftBar(gg, hX, rowBarY, colW, 7, hpRatio,
+                hpRatio <= 0.30f ? 0xFFE62020 : 0xFFD02828, 0xFFFF8888, maxLocks);
 
-        int pipStartX = startX + staW + 6;
-        int pipStep = Math.max(4, Math.min(7, lockW / maxClicks));
-        for (int i = 0; i < maxClicks; i++) {
-            int px = pipStartX + i * pipStep;
-            int pipColor = i < lockRemain
-                    ? (lockRemain <= 1 ? 0xFFFF3848 : (lockRemain <= 2 ? 0xFFFFC832 : 0xFF42F0A8))
-                    : 0xFF2A2E3A;
-            gg.fill(px, staBarY, px + pipStep - 2, staBarY + 5, pipColor);
-        }
+        // 2) DEFENSE (Shield Icon + Guard Shield % / ACTIVE!)
+        int dX = startX + colW + 5;
+        McUiHelper.drawShieldIcon(gg, dX, rowLblY, guarding);
+        String defText = guarding ? "GUARD! " + defPct + "%" : "DEF " + defPct + "%";
+        gg.drawString(font, defText, dX + 9, rowLblY, guarding ? 0xFF66EEFF : 0xFFD8E4F4, true);
+        McUiHelper.drawMinecraftBar(gg, dX, rowBarY, colW, 7, guarding ? 1.0f : defRatio,
+                guarding ? 0xFF28B8E8 : 0xFF7B94B4, guarding ? 0xFFA8F8FF : 0xFFD8E6F8, 5);
+
+        // 3) STAMINA (Bolt Icon + Spin RPM %)
+        int sX = startX + (colW + 5) * 2;
+        McUiHelper.drawStaminaIcon(gg, sX, rowLblY, staRatio <= 0.28f);
+        gg.drawString(font, "STA " + staPct + "%", sX + 9, rowLblY, staRatio <= 0.28f ? 0xFFFFCC44 : 0xFFCCFFAA, true);
+        McUiHelper.drawMinecraftBar(gg, sX, rowBarY, colW, 7, staRatio,
+                staRatio > 0.45f ? 0xFF4CC832 : (staRatio > 0.22f ? 0xFFE4A820 : 0xFFD83030),
+                staRatio > 0.45f ? 0xFFA8FF78 : 0xFFFFE488, 5);
 
         if (activeMenu == MENU_ATTACK_SKILLS && !spec.attackSkills().isEmpty()) {
             List<BeybladeCatalog.BeybladeSkill> skills = spec.attackSkills();
@@ -315,8 +370,8 @@ public final class BladerBattleController {
                         activeCmd == BeybladeCommandPayload.CMD_ATTACK && bey.getActiveSkillIndex() == i,
                         cooldown, maxCd);
             }
-            String footer = "Choose Skill [1 / 2 / 3]  |  [RMB] Instant Defend  |  [SPACE] Instant Evade";
-            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, auraSecondary, false);
+            String footer = "Skill [1/2/3] | [RMB] Defend | [SPACE] Evade | [4] Back";
+            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 3, 0xFFFFE888, true);
         } else if (activeMenu == MENU_DEFEND_SKILLS && !spec.defendSkills().isEmpty()) {
             List<BeybladeCatalog.BeybladeSkill> skills = spec.defendSkills();
             for (int i = 0; i < Math.min(3, skills.size()); i++) {
@@ -328,29 +383,29 @@ public final class BladerBattleController {
                         activeCmd == BeybladeCommandPayload.CMD_DEFEND && bey.getActiveSkillIndex() == i,
                         cooldown, maxCd);
             }
-            String footer = "Choose Defense Skill [1 / 2 / 3]  |  [SPACE] Instant Evade  |  [4] Back";
-            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, auraSecondary, false);
+            String footer = "Defense Skill [1/2/3] | [SPACE] Evade | [4] Back";
+            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 3, 0xFF98EEFF, true);
         } else {
             String atkHint = spec.type().hasAttackSkills() ? "[1] Skills >" : "[1]";
             String defHint = spec.type().hasDefendSkills() ? "[2] Skills >" : "[2 / RMB]";
             drawCommandCard(gg, font, startX, cardY, cardW, cardH, "ATTACK", atkHint,
-                    spec.type().hasAttackSkills() ? auraPrimary : 0xFFCC4444,
-                    spec.type().hasAttackSkills() ? auraSecondary : 0xFFFF8866,
+                    spec.type().hasAttackSkills() ? auraPrimary : 0xFFB84444,
+                    spec.type().hasAttackSkills() ? auraSecondary : 0xFFFF9878,
                     activeCmd == BeybladeCommandPayload.CMD_ATTACK, cooldown, maxCd);
             drawCommandCard(gg, font, startX + cardW + gap, cardY, cardW, cardH, "DEFEND", defHint,
-                    spec.type().hasDefendSkills() ? auraPrimary : 0xFF2688E8,
-                    spec.type().hasDefendSkills() ? auraSecondary : 0xFF56D8FF,
+                    spec.type().hasDefendSkills() ? auraPrimary : 0xFF3E84CC,
+                    spec.type().hasDefendSkills() ? auraSecondary : 0xFF88E0FF,
                     activeCmd == BeybladeCommandPayload.CMD_DEFEND, cooldown, maxCd);
             drawCommandCard(gg, font, startX + (cardW + gap) * 2, cardY, cardW, cardH, "EVADE", "[3 / SPACE]",
-                    0xFF28B85C, 0xFF66FF88, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown, maxCd);
+                    0xFF3EA84E, 0xFF88FF98, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown, maxCd);
 
             String skillsPrompt = spec.type().hasDefendSkills() && !spec.type().hasAttackSkills()
-                    ? "1=Bump | 2=Defend Skills | 3=Evade"
+                    ? "1=Bump | 2=Defense Skills | 3=Evade"
                     : "1=Attack Skills | 2=Defend | 3=Evade";
             String footer = mode == BeystadiumBlock.StadiumMode.TRAINING
-                    ? skillsPrompt + " | [SHIFT] Stop Training"
-                    : "Real-Time Prediction: " + skillsPrompt;
-            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, 0xFFB8C2D8, false);
+                    ? skillsPrompt + " | [SHIFT] Stop"
+                    : skillsPrompt;
+            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 3, 0xFFD4D4D4, true);
         }
     }
 
@@ -391,27 +446,34 @@ public final class BladerBattleController {
             int cooldownTicks,
             int maxCd
     ) {
-        int bg = active ? (baseColor & 0x00FFFFFF) | 0xD8000000 : 0xCC181C26;
-        int border = active ? glowColor : (cooldownTicks > 0 ? 0xFF4A5060 : baseColor);
+        // Authentic Minecraft Hotbar-slot style command button with beveled stone borders
+        int bg = active ? ((baseColor & 0x00FFFFFF) | 0xD4000000) : 0xD83A3A3A;
         gg.fill(x, y, x + w, y + h, bg);
-        gg.renderOutline(x, y, w, h, border);
+        gg.fill(x, y, x + w, y + 1, active ? 0xFFFFFFFF : 0xFF6E6E6E);
+        gg.fill(x, y, x + 1, y + h, active ? 0xFFFFFFFF : 0xFF6E6E6E);
+        gg.fill(x, y + h - 1, x + w, y + h, 0xFF141414);
+        gg.fill(x + w - 1, y, x + w, y + h, 0xFF141414);
+        if (active) {
+            gg.renderOutline(x - 1, y - 1, w + 2, h + 2, 0xFFFFFFFF);
+        } else if (cooldownTicks == 0) {
+            gg.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, baseColor);
+        }
 
         if (cooldownTicks > 0 && !active) {
             float cdFrac = Math.min(1.0f, cooldownTicks / (float) Math.max(1, maxCd));
             int cdH = Math.round((h - 2) * cdFrac);
-            gg.fill(x + 1, y + h - 1 - cdH, x + w - 1, y + h - 1, 0x88080A10);
+            gg.fill(x + 1, y + h - 1 - cdH, x + w - 1, y + h - 1, 0x99101010);
         }
 
-        // Trim title cleanly if a long anime skill name exceeds card width
         String displayTitle = title;
         while (font.width(displayTitle) > w - 6 && displayTitle.length() > 4) {
             displayTitle = displayTitle.substring(0, displayTitle.length() - 2) + ".";
         }
-        int titleColor = active ? 0xFFFFFFFF : (cooldownTicks > 0 ? 0xFF8890A0 : glowColor);
-        gg.drawString(font, displayTitle, x + (w - font.width(displayTitle)) / 2, y + 6, titleColor, true);
+        int titleColor = active ? 0xFFFFFFFF : (cooldownTicks > 0 ? 0xFF909090 : glowColor);
+        gg.drawString(font, displayTitle, x + (w - font.width(displayTitle)) / 2, y + 5, titleColor, true);
 
         String sub = active ? "ACTIVE!" : (cooldownTicks > 0 ? String.format("%.1fs", cooldownTicks / 20.0f) : keyHint);
-        gg.drawString(font, sub, x + (w - font.width(sub)) / 2, y + 19, active ? 0xFFFFEE88 : 0xFFAEB8CC, false);
+        gg.drawString(font, sub, x + (w - font.width(sub)) / 2, y + 17, active ? 0xFFFFFF88 : 0xFFD0D0D0, true);
     }
 
     private BladerBattleController() {}

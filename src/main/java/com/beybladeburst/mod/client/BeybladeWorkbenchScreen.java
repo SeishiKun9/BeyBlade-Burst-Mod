@@ -175,24 +175,21 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         int y = this.topPos;
         renderedIngredients.clear();
 
-        // Sleek dark-steel WBBA Workshop panel
-        gg.fill(x, y, x + imageWidth, y + imageHeight, 0xF0181C26);
-        gg.renderOutline(x, y, imageWidth, imageHeight, 0xFF42C8F0);
-        gg.fill(x + 1, y + 1, x + imageWidth - 1, y + 15, 0xFF232A3A);
+        // Authentic Vanilla Minecraft beveled container window (#C6C6C6 Stonecutter / Crafting Table style)
+        McUiHelper.drawVanillaPanel(gg, x, y, imageWidth, imageHeight);
 
-        // Active tab highlight underline
+        // Active tab indicator bar
         int tabX = switch (activeTab) {
             case HEAD -> x + 8;
             case BODY -> x + 67;
             case DRIVER -> x + 126;
         };
-        gg.fill(tabX, y + 34, tabX + 56, y + 36, 0xFFFFCC33);
+        gg.fill(tabX, y + 34, tabX + 56, y + 36, 0xFF3F76E4);
 
-        // Left Beyblade selector box
+        // Left Stonecutter-style recessed Beyblade list
         int listX = x + 8;
         int listY = y + 38;
-        gg.fill(listX, listY, listX + 84, listY + 72, 0xFF10131C);
-        gg.renderOutline(listX, listY, 84, 72, 0xFF3A4458);
+        McUiHelper.drawRecessedBox(gg, listX, listY, 84, 72, 0xFF6E6E6E);
 
         for (int row = 0; row < VISIBLE_ROWS; row++) {
             int fIdx = scrollOffset + row;
@@ -202,86 +199,80 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(filteredIndices.get(fIdx));
             int ry = listY + 1 + row * 14;
             boolean sel = fIdx == selectedFiltered;
-            if (sel) {
-                gg.fill(listX + 1, ry, listX + 83, ry + 13, 0xFF2A4268);
-                gg.renderOutline(listX + 1, ry, 82, 13, 0xFF42DCFF);
-            }
-            int typeColor = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0xFF38E2FF : 0xFFFF7838;
+            boolean hov = mouseX >= listX + 1 && mouseX < listX + 83 && mouseY >= ry && mouseY < ry + 13;
+            McUiHelper.drawStoneRow(gg, listX + 1, ry, 82, 13, sel, hov);
+
+            int typeColor = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0xFF2888D8 : 0xFFD84828;
             gg.fill(listX + 3, ry + 4, listX + 6, ry + 9, typeColor);
             String label = trimToWidth(spec.displayName(), 71);
-            gg.drawString(this.font, label, listX + 9, ry + 3, sel ? 0xFFFFE466 : 0xFFC8D2E4, false);
+            gg.drawString(this.font, label, listX + 9, ry + 3, sel ? 0xFFFFFFA0 : 0xFF222222, sel);
         }
 
-        // Right Part Forging / Upgrade Card
+        // Right Vanilla recessed Forging / Upgrade card
         int cardX = x + 112;
         int cardY = y + 38;
         int cardW = 116;
-        gg.fill(cardX, cardY, cardX + cardW, cardY + 74, 0xFF131722);
-        gg.renderOutline(cardX, cardY, cardW, 74, 0xFF3A4458);
+        McUiHelper.drawRecessedBox(gg, cardX, cardY, cardW, 74, 0xFFB0B0B0);
 
         BeybladeCatalog.BeybladeSpec selSpec = BeybladeCatalog.ALL.get(currentCatalogIndex());
         if (this.craftPartButton != null && this.minecraft != null && this.minecraft.player != null) {
             this.craftPartButton.active = BeybladeWorkbenchMenu.canCraft(this.minecraft.player, activeTab, selSpec);
         }
         ItemStack previewPart = BeybladePartItem.createPart(activeTab, selSpec);
-        gg.renderItem(previewPart, cardX + 4, cardY + 3);
+        McUiHelper.drawVanillaSlot(gg, cardX + 3, cardY + 3);
+        gg.renderItem(previewPart, cardX + 4, cardY + 4);
 
-        String partName = trimToWidth(BeybladePartItem.extractPartDisplayName(activeTab, selSpec), 90);
-        gg.drawString(this.font, partName, cardX + 23, cardY + 4, 0xFF56E0FF, false);
+        String partName = trimToWidth(BeybladePartItem.extractPartDisplayName(activeTab, selSpec), 88);
+        gg.drawString(this.font, partName, cardX + 24, cardY + 4, 0xFF1F1F1F, false);
 
         BeybladePartRecipes.PartRecipe recipe = BeybladePartRecipes.getRecipe(activeTab, selSpec);
         boolean isUpgrade = !recipe.requiredPrevBeyIds().isEmpty();
-        String tierTag = isUpgrade ? "UPGRADE (" + selSpec.systemLabel() + ")" : "RAW MATS (" + selSpec.systemLabel() + ")";
-        gg.drawString(this.font, trimToWidth(tierTag, 90), cardX + 23, cardY + 14, isUpgrade ? 0xFFFFCC33 : 0xFF98E8A8, false);
+        String tierTag = isUpgrade ? "Upgrade • " + selSpec.systemLabel() : selSpec.systemLabel();
+        gg.drawString(this.font, trimToWidth(tierTag, 88), cardX + 24, cardY + 14, isUpgrade ? 0xFF7A4A00 : 0xFF225C28, false);
 
-        // Build ingredient icons: Previous Upgrade Part(s) first, then Raw Materials!
+        // Ingredient icons inside authentic recessed 18x18 Minecraft slots!
         boolean creative = this.minecraft != null && this.minecraft.player != null && this.minecraft.player.getAbilities().instabuild;
         Inventory inv = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getInventory() : null;
 
         int rx = cardX + 4;
-        int ry = cardY + 26;
+        int ry = cardY + 25;
         int step = (recipe.requiredPrevBeyIds().size() + recipe.rawMaterials().size()) >= 4 ? 27 : 34;
 
         for (String prevId : recipe.requiredPrevBeyIds()) {
             BeybladeCatalog.BeybladeSpec prevSpec = BeybladeCatalog.getOrDefault(prevId);
             ItemStack prevPart = BeybladePartItem.createPart(activeTab, prevSpec);
             int have = inv != null ? BeybladeWorkbenchMenu.countPart(inv, activeTab, prevId) : 0;
-            gg.fill(rx - 1, ry - 1, rx + 17, ry + 17, 0xFF282012);
-            gg.renderOutline(rx - 1, ry - 1, 18, 18, 0xFFFFC832);
+            McUiHelper.drawRecessedBox(gg, rx - 1, ry - 1, 18, 18, 0xFF9C8E68);
             gg.renderItem(prevPart, rx, ry);
-            int col = (creative || have >= 1) ? 0xFF66FF88 : 0xFFFF5555;
+            int col = (creative || have >= 1) ? 0xFF166820 : 0xFFAA1818;
             gg.drawString(this.font, (creative ? "1" : have) + "/1", rx, ry + 18, col, false);
             renderedIngredients.add(new DisplayIngredient(prevPart, have, 1, rx, ry));
             rx += step;
         }
         for (ItemStack req : recipe.rawMaterials()) {
             int have = inv != null ? BeybladeWorkbenchMenu.countRawItem(inv, req.getItem()) : 0;
+            McUiHelper.drawVanillaSlot(gg, rx - 1, ry - 1);
             gg.renderItem(req, rx, ry);
-            int col = (creative || have >= req.getCount()) ? 0xFF66FF88 : 0xFFFF5555;
+            int col = (creative || have >= req.getCount()) ? 0xFF166820 : 0xFFAA1818;
             gg.drawString(this.font, (creative ? req.getCount() : have) + "/" + req.getCount(), rx, ry + 18, col, false);
             renderedIngredients.add(new DisplayIngredient(req, have, req.getCount(), rx, ry));
             rx += step;
         }
 
         // Crafting Table assembly hint bar above player inventory
-        String hint = "Assemble Head + Body + Driver in ANY Crafting Table!";
-        gg.drawString(this.font, hint, x + (imageWidth - this.font.width(hint)) / 2, y + 114, 0xFFFFDC70, false);
+        String hint = "Assemble Head + Body + Driver in a Crafting Table";
+        gg.drawString(this.font, hint, x + (imageWidth - this.font.width(hint)) / 2, y + 114, McUiHelper.TEXT_DARK, false);
 
-        // Centered Player Inventory slot frames
+        // Centered Authentic Vanilla Player Inventory slots
         int invX = x + 36;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlotBox(gg, invX + col * 18, y + 123 + row * 18);
+                McUiHelper.drawVanillaSlot(gg, invX + col * 18, y + 123 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlotBox(gg, invX + col * 18, y + 181);
+            McUiHelper.drawVanillaSlot(gg, invX + col * 18, y + 181);
         }
-    }
-
-    private void drawSlotBox(GuiGraphics gg, int sx, int sy) {
-        gg.fill(sx, sy, sx + 18, sy + 18, 0xFF202534);
-        gg.renderOutline(sx, sy, 18, 18, 0xFF424C64);
     }
 
     private String trimToWidth(String text, int maxW) {
@@ -294,9 +285,9 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
 
     @Override
     protected void renderLabels(GuiGraphics gg, int mouseX, int mouseY) {
-        gg.drawString(this.font, this.title, 8, 4, 0xFF56E0FF, true);
+        gg.drawString(this.font, this.title, 8, 6, McUiHelper.TEXT_DARK, false);
         String page = (selectedFiltered + 1) + "/" + filteredIndices.size();
-        gg.drawString(this.font, page, imageWidth - this.font.width(page) - 8, 4, 0xFFFFCC33, false);
+        gg.drawString(this.font, page, imageWidth - this.font.width(page) - 8, 6, McUiHelper.TEXT_DARK, false);
     }
 
     @Override

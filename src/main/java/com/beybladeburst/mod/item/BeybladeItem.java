@@ -132,18 +132,19 @@ public class BeybladeItem extends Item {
                 dist = maxDropRadius;
             }
 
-            double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist) + 0.45;
+            boolean isDef = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE;
+            double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist) + (isDef ? 0.32 : 0.45);
             spawnPos = new Vec3(cx + relX, dropY, cz + relZ);
 
-            // Launch cleanly along the bowl's tangential orbit (so it catches the Tornado Ridge smoothly!)
+            // Launch cleanly along the bowl's tangential orbit (Defense glides straight toward Center Stage!)
             double rx = relX / dist;
             double rz = relZ / dist;
             double spinSign = spec.leftSpin() ? -1.0 : 1.0;
             double tx = -rz * spinSign;
             double tz = rx * spinSign;
 
-            double orbitSpeed = (0.11 + spec.agility() * 0.011) * grade.powerScale();
-            double inwardSpeed = 0.025;
+            double orbitSpeed = (isDef ? (0.075 + spec.agility() * 0.008) : (0.11 + spec.agility() * 0.011)) * grade.powerScale();
+            double inwardSpeed = isDef ? 0.085 : 0.025;
             initialVel = new Vec3(tx * orbitSpeed - rx * inwardSpeed, -0.06, tz * orbitSpeed - rz * inwardSpeed);
         } else {
             spawnPos = player.position().add(horiz.scale(1.25)).add(0.0, 0.75, 0.0);
