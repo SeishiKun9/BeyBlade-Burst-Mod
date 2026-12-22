@@ -191,6 +191,16 @@ def build_anime_driver_cubes(driver: str, cube: Callable[..., dict[str, Any]]) -
         cubes.append(cube("tip_qs_neck", (-0.76, 0.56, -0.76), (0.76, 1.12, 0.76), "driver_body", rot=(0, 45, 0), origin=(0, 0.84, 0)))
         cubes.append(cube("tip_qs_dome", (-1.32, 0.26, -1.32), (1.32, 0.66, 1.32), "driver_tip", rot=(0, 45, 0), origin=(0, 0.46, 0)))
         _add_ring_segments(cubes, cube, "tip_qs_lip", 8, 1.35, 2.08, 0.0, 0.38, "driver_tip", origin_y=0.2, tilt_x=18.0)
+    elif driver == "prevail":
+        # Wide stepped dome ball + armored outer guard collar!
+        cubes.append(cube("tip_pv_ball", (-0.92, 0.0, -0.92), (0.92, 0.72, 0.92), "driver_tip", rot=(0, 45, 0), origin=(0, 0.36, 0)))
+        _add_ring_segments(cubes, cube, "tip_pv_ring", 8, 1.28, 1.88, 0.24, 0.74, "driver_body", origin_y=0.49)
+    elif driver == "keep":
+        # Iconic rubber-coated free-spinning Keep defense sphere!
+        cubes.append(cube("tip_kp_b1", (-0.96, 0.04, -0.96), (0.96, 0.82, 0.96), "driver_tip", origin=(0, 0.43, 0)))
+        cubes.append(cube("tip_kp_b2", (-0.96, 0.08, -0.96), (0.96, 0.78, 0.96), "driver_tip", rot=(0, 45, 0), origin=(0, 0.43, 0)))
+        cubes.append(cube("tip_kp_band", (-1.16, 0.34, -1.16), (1.16, 0.68, 1.16), "layer_accent", rot=(0, 45, 0), origin=(0, 0.51, 0)))
+        _add_ring_segments(cubes, cube, "tip_kp_cup", 8, 1.12, 1.62, 0.56, 1.02, "driver_body", origin_y=0.79)
     else:
         raise ValueError(f"Unknown driver: {driver}")
 
@@ -251,8 +261,8 @@ def build_anime_disc_cubes(disc: str, frame: str | None, cube: Callable[..., dic
             cubes.append(cube(f"disc_5_arm_{i}", (-0.88, 2.04, 1.65), (1.08, 3.08, 4.42), "disc_metal", rot=(0, ang + 10, 0), origin=(0, 2.55, 0)))
             if disc == "10":
                 cubes.append(cube(f"disc_10_rim_{i}", (-1.45, 2.08, 3.25), (1.45, 3.04, 4.28), "disc_metal", rot=(0, ang, 0), origin=(0, 2.55, 0)))
-    elif disc in ("6", "7", "nine"):
-        n_b = {"6": 6, "7": 7, "nine": 9}[disc]
+    elif disc in ("6", "7", "8", "nine", "11"):
+        n_b = {"6": 6, "7": 7, "8": 8, "nine": 9, "11": 11}[disc]
         for i in range(n_b):
             cubes.append(cube(f"disc_n_b_{i}", (-0.62, 2.04, 1.75), (0.68, 3.08, 4.35), "disc_metal", rot=(0, i * (360.0 / n_b), 0), origin=(0, 2.55, 0)))
     elif disc in ("12", "13"):

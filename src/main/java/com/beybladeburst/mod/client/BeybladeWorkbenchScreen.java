@@ -225,6 +225,7 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         ItemStack previewPart = BeybladePartItem.createPart(activeTab, selSpec);
         McUiHelper.drawVanillaSlot(gg, cardX + 3, cardY + 3);
         gg.renderItem(previewPart, cardX + 4, cardY + 4);
+        renderedIngredients.add(new DisplayIngredient(previewPart, 1, 1, cardX + 4, cardY + 4));
 
         String partName = trimToWidth(BeybladePartItem.extractPartDisplayName(activeTab, selSpec), 88);
         gg.drawString(this.font, partName, cardX + 24, cardY + 4, 0xFF1F1F1F, false);

@@ -79,13 +79,14 @@ public class BeystadiumBlock extends Block implements EntityBlock {
     private static final List<String> BOT_SPARRING_IDS = List.of(
             "victory_valkyrie_boost_variable",
             "lost_longinus_nine_spiral",
+            "draciel_shield_central_press",
             "kreis_satan_2glaive_loop",
             "strike_god_valkyrie_6vortex_ultimate_reboot",
             "nightmare_longinus_destroy",
             "emperor_forneus_0_yard",
             "cho_z_valkyrie_zenith_evolution",
             "revive_phoenix_10_friction",
-            "dead_phoenix_0_atomic",
+            "perfect_phoenix_0_atomic",
             "buster_xcalibur_1dash_sword"
     );
 
@@ -276,7 +277,7 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 return InteractionResult.CONSUME;
             }
 
-            // SHIFT + RIGHT-CLICK (empty hand) on a PVP stadium spawns a smart WBBA AI Sparring Bot for solo 1v1 battles!
+            // SHIFT + RIGHT-CLICK (empty hand) on a PVP stadium spawns (or dismisses a lone waiting) WBBA AI Sparring Bot!
             if (current == StadiumMode.PVP && player.isShiftKeyDown() && main.isEmpty()) {
                 List<BeybladeEntity> active = level.getEntitiesOfClass(
                         BeybladeEntity.class,
@@ -284,6 +285,15 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                         b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
                 );
                 boolean botAlreadyActive = active.stream().anyMatch(BeybladeEntity::isAiBot);
+                if (botAlreadyActive && active.size() == 1) {
+                    active.getFirst().discard();
+                    level.playSound(null, centerPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.6f, 0.75f);
+                    player.displayClientMessage(
+                            Component.literal("Dismissed waiting WBBA Bot from PVP Stadium.").withStyle(ChatFormatting.GRAY),
+                            true
+                    );
+                    return InteractionResult.CONSUME;
+                }
                 if (botAlreadyActive || active.size() >= 2) {
                     player.displayClientMessage(
                             Component.literal("PVP Stadium already has an active opponent!").withStyle(ChatFormatting.RED),
@@ -316,6 +326,28 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                     ).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
                 }
                 return InteractionResult.CONSUME;
+            }
+
+            // Prevent accidental mode toggle mid-PVP battle; dismiss lone waiting AI Bot cleanly when switching out of PVP!
+            if (current == StadiumMode.PVP) {
+                List<BeybladeEntity> pvpActive = level.getEntitiesOfClass(
+                        BeybladeEntity.class,
+                        getArenaBox(centerPos),
+                        b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                );
+                boolean hasPlayerBey = pvpActive.stream().anyMatch(b -> !b.isAiBot());
+                if (hasPlayerBey) {
+                    player.displayClientMessage(
+                            Component.literal("Cannot switch Stadium mode while a PVP match is active!").withStyle(ChatFormatting.RED),
+                            true
+                    );
+                    return InteractionResult.CONSUME;
+                }
+                for (BeybladeEntity strayBot : pvpActive) {
+                    if (strayBot.isAiBot()) {
+                        strayBot.discard();
+                    }
+                }
             }
 
             StadiumMode next = current.nextMode();

@@ -240,20 +240,21 @@ def build_anime_defense_layer_cubes(spec: dict[str, Any], cube: Callable[..., di
             layer.append(cube(f"ef_sh_{i}", (-1.95, 4.22, 2.05), (1.95, 5.14, 5.45), "layer_metal", rot=(-6, ang, 0), origin=(0, 4.65, 0)))
             layer.append(cube(f"ef_cr_{i}", (-0.65, 4.65, 2.25), (0.65, 5.32, 5.15), "layer_edge", rot=(-6, ang, 0), origin=(0, 4.9, 0)))
 
-    # === 14. REVIVE PHOENIX & DEAD PHOENIX: TRUE 2-PIECE GLOWING CORE + FLOATING DETACHABLE OUTER ARMOR RING! ===
-    elif key in ("revive_phoenix_10_friction", "dead_phoenix_0_atomic"):
+    # === 14. REVIVE PHOENIX, DEAD PHOENIX & PERFECT PHOENIX: TRUE 2-PIECE GLOWING CORE + FLOATING DETACHABLE OUTER ARMOR RING! ===
+    elif key in ("revive_phoenix_10_friction", "dead_phoenix_0_atomic", "perfect_phoenix_0_atomic"):
         is_dead = key == "dead_phoenix_0_atomic"
-        # Compact sculpted inner Phoenix Bird Core (r=3.65)
+        is_perfect = key == "perfect_phoenix_0_atomic"
+        # Compact sculpted inner Phoenix Bird Core (white/gold on Revive & Perfect, obsidian on Dead!)
         _ring(layer, cube, "px_in", 8, 1.95, 3.65, y_bot, y_top, "layer_primary")
         for i, ang in enumerate((0, 180)):
             layer.append(cube(f"px_bd_{i}", (-1.55, 4.18, 1.95), (1.55, 5.12, 3.95), "layer_edge", rot=(-6, ang, 0), origin=(0, 4.6, 0)))
         # VISIBLE SEPARATION AIR GAP (r=3.65..4.35) -> FLOATING DETACHABLE OUTER REVIVE / DEAD ARMOR RING!!
-        armor_t = "layer_metal" if is_dead else "layer_accent"
-        trim_t = "layer_accent" if is_dead else "layer_edge"
+        armor_t = "layer_metal" if (is_dead or is_perfect) else "layer_accent"
+        trim_t = "layer_accent" if (is_dead or is_perfect) else "layer_edge"
         _ring(layer, cube, "px_arm", 12, 4.42, 5.75, 3.56, 4.92, armor_t)
-        for i in range(8 if is_dead else 4):
-            ang = i * (45 if is_dead else 90)
-            layer.append(cube(f"px_wg_{i}", (-1.35, 3.92, 4.65), (1.35, 5.18, 6.68), trim_t, rot=(-10, ang, 0), origin=(0, 4.5, 0)))
+        for i in range(8 if (is_dead or is_perfect) else 4):
+            ang = i * (45 if (is_dead or is_perfect) else 90)
+            layer.append(cube(f"px_wg_{i}", (-1.35, 3.92, 4.65), (1.35, 5.18, 6.68), trim_t if (i % 2 == 0 or not is_perfect) else "layer_edge", rot=(-10, ang, 0), origin=(0, 4.5, 0)))
         # 4 subtle armor locking clips bridging core -> armor ring
         for i in range(4):
             layer.append(cube(f"px_cl_{i}", (-0.42, 3.65, 3.45), (0.42, 4.35, 4.55), "layer_edge", rot=(0, i * 90 + 45, 0), origin=(0, 4.0, 0)))
@@ -271,6 +272,55 @@ def build_anime_defense_layer_cubes(spec: dict[str, Any], cube: Callable[..., di
             orad = math.radians(orb_ang)
             ox_c, oz_c = 5.50 * math.sin(orad), 5.50 * math.cos(orad)
             layer.append(cube(f"oe_orb_b_{i}", (ox_c - 0.80, 3.59, oz_c - 0.80), (ox_c + 0.80, 4.98, oz_c + 0.80), "layer_metal", rot=(0, orb_ang + 45, 0), origin=(ox_c, 4.3, oz_c)))
+
+    # === 16. DRACIEL SHIELD: Classic 4-Sided Square-Diamond Black Tortoise Fortress + 4 Corner Steel Ball Bumpers! ===
+    elif key == "draciel_shield_central_press":
+        _ring(layer, cube, "dr_sq", 4, 3.35, 5.15, y_bot, y_mid + 0.14, "layer_primary", w_scale=1.08)
+        for i in range(4):
+            ang = i * 90
+            layer.append(cube(f"dr_sp_{i}", (-0.95, y_bot + 0.08, 1.85), (0.95, y_mid, 3.55), "layer_accent", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"dr_sh_{i}", (-2.15, 3.92, 3.25), (2.15, 4.92, 5.65), "layer_accent", rot=(0, ang, 0), origin=(0, 4.4, 0)))
+            # 4 iconic silver steel-ball tortoise corner bumpers!
+            c_ang = ang + 45
+            layer.append(cube(f"dr_bl_{i}", (-0.92, 3.65, 4.75), (0.92, 4.98, 6.28), "layer_metal", rot=(0, c_ang, 0), origin=(0, 4.3, 0)))
+            layer.append(cube(f"dr_tr_{i}", (-0.55, 4.58, 3.85), (0.55, 5.12, 4.95), "layer_edge", rot=(0, ang, 0), origin=(0, 4.8, 0)))
+
+    # === 17. GARGOYLE: Dark Granite Octagonal Stone Fortress + 4 Raised Folded Gargoyle Wings! ===
+    elif key == "gargoyle_8_massive":
+        _ring(layer, cube, "gg_r", 8, 3.35, 4.95, y_bot, y_mid + 0.14, "layer_primary")
+        for i in range(4):
+            ang = i * 90
+            layer.append(cube(f"gg_sp_{i}", (-0.88, y_bot + 0.08, 1.85), (0.88, y_mid, 3.55), "layer_accent", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"gg_wg_{i}", (-2.25, 3.88, 2.55), (2.25, 5.06, 5.95), "layer_metal" if i % 2 == 0 else "layer_accent", rot=(-12, ang + 15, 0), origin=(0, 4.45, 0)))
+            layer.append(cube(f"gg_cl_{i}", (-0.95, 4.25, 4.45), (0.95, 5.20, 6.32), "layer_edge", rot=(-10, ang + 45, 0), origin=(0, 4.7, 0)))
+
+    # === 18. KRAKEN: Deep-Sea Armored Ring Wrapped in 6 Coiling Kraken Tentacles & Pearl Studs! ===
+    elif key == "kraken_11_prevail":
+        _ring(layer, cube, "kr_r", 12, 3.25, 4.75, y_bot, y_mid + 0.10, "layer_primary")
+        for i in range(6):
+            ang = i * 60
+            layer.append(cube(f"kr_sp_{i}", (-0.75, y_bot + 0.08, 1.85), (0.75, y_mid, 3.45), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"kr_tn_{i}", (-1.85, 3.86, 3.15), (1.85, 4.94, 5.98), "layer_accent", rot=(-6, ang + 20, 0), origin=(0, 4.4, 0)))
+            layer.append(cube(f"kr_sk_{i}", (-0.65, 4.42, 4.55), (0.65, 5.12, 5.85), "layer_edge", rot=(0, ang + 25, 0), origin=(0, 4.75, 0)))
+
+    # === 19. SPHINX: Golden Stepped Egyptian Pyramid Shield + Twin Lapis Nemes Crowns! ===
+    elif key == "sphinx_4_keep":
+        _ring(layer, cube, "sp_r", 8, 3.35, 4.92, y_bot, y_mid + 0.12, "layer_primary")
+        for i in range(4):
+            ang = i * 90
+            layer.append(cube(f"sp_s_{i}", (-0.85, y_bot + 0.08, 1.85), (0.85, y_mid, 3.55), "layer_accent", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"sp_st_{i}", (-2.15, 3.90, 2.75), (2.15, 4.94, 5.75), "layer_edge" if i % 2 == 0 else "layer_accent", rot=(-6, ang, 0), origin=(0, 4.4, 0)))
+        for i, ang in enumerate((0, 180)):
+            layer.append(cube(f"sp_cr_{i}", (-1.65, 4.28, 2.25), (1.65, 5.18, 5.45), "layer_metal", rot=(-4, ang, 0), origin=(0, 4.7, 0)))
+
+    # === 20. MORRIGNA: Obsidian-Violet Circular Shield Wrapped in 6 Layered Raven Deflection Wings! ===
+    elif key == "morrigna_7_defense":
+        _ring(layer, cube, "mr_r", 12, 3.35, 4.82, y_bot, y_mid + 0.12, "layer_primary")
+        for i in range(6):
+            ang = i * 60
+            layer.append(cube(f"mr_sp_{i}", (-0.78, y_bot + 0.08, 1.85), (0.78, y_mid, 3.55), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"mr_ft_{i}", (-1.95, 3.88, 2.85), (1.95, 4.96, 5.95), "layer_accent" if i % 2 == 0 else "layer_metal", rot=(-8, ang + 16, 0), origin=(0, 4.4, 0)))
+            layer.append(cube(f"mr_ed_{i}", (-1.15, 4.32, 4.35), (1.15, 5.12, 6.28), "layer_edge", rot=(-10, ang + 16, 0), origin=(0, 4.7, 0)))
     else:
         raise ValueError(f"Unknown defense model key: {key}")
 

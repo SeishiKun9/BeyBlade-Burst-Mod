@@ -118,6 +118,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     private UUID ownerUuid = null;
     private String ownerName = "Blader";
+    private String lastAttackerOwner = null;
     private String lastAttackerLabel = null;
     private float maxStamina = 320.0f;
     private float maxHealth = 150.0f;
@@ -173,6 +174,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_CMD_COOLDOWN, 0);
         this.entityData.set(DATA_CMD_MAX_COOLDOWN, 24);
         this.ownerName = owner != null ? owner.getName().getString() : "Blader";
+        this.lastAttackerOwner = null;
         this.lastAttackerLabel = null;
         this.spinTicks = 0;
         this.launchTicks = 7;
@@ -1021,8 +1023,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     "[PVP] " + finishTitle + " (+" + points + " pt" + (points > 1 ? "s" : "") + ")! "
                             + winnerLabel + " defeats " + selfLabel + "!"
             ).withStyle(color, ChatFormatting.BOLD));
-            if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
-                String winPlayer = winner != null ? winner.getOwnerName() : (lastAttackerLabel != null ? lastAttackerLabel : "Opponent");
+            if (stadiumPos != null && (winner != null || lastAttackerOwner != null)
+                    && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                String winPlayer = winner != null ? winner.getOwnerName() : lastAttackerOwner;
                 BeystadiumBlockEntity.MatchScoreResult res = stBe.recordRoundWin(winPlayer, this.ownerName, points);
                 announceNearby(Component.literal(
                         (res.matchWon() ? "🏆 " : "▸ ") + res.summary()
@@ -1196,7 +1199,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             foe.hitStopTicks = 2;
         }
 
+        this.lastAttackerOwner = foe.getOwnerName();
         this.lastAttackerLabel = foe.getOwnerName() + "'s " + foeSpec.displayName();
+        foe.lastAttackerOwner = this.getOwnerName();
         foe.lastAttackerLabel = this.getOwnerName() + "'s " + selfSpec.displayName();
 
         int foeExtraBurst = ((foe.activeSkill != null && (foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard)) ? foe.activeSkill.extraBurstClicks() : (foeCounterGuard ? 1 : 0))
@@ -1408,7 +1413,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         return beyId.equals("emperor_forneus_0_yard")
                 || beyId.equals("revive_phoenix_10_friction")
                 || beyId.equals("dead_phoenix_0_atomic")
-                || beyId.equals("quad_quetzalcoatl_jerk_press");
+                || beyId.equals("perfect_phoenix_0_atomic")
+                || beyId.equals("quad_quetzalcoatl_jerk_press")
+                || beyId.equals("draciel_shield_central_press")
+                || beyId.equals("gargoyle_8_massive");
     }
 
     private static double computeDefenseKnockMult(

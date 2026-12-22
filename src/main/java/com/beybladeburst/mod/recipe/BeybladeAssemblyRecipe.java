@@ -52,7 +52,13 @@ public class BeybladeAssemblyRecipe extends CustomRecipe {
                 }
             }
         }
-        return !head.isEmpty() && !body.isEmpty() && !driver.isEmpty();
+        if (head.isEmpty() || body.isEmpty() || driver.isEmpty()) {
+            return false;
+        }
+        String headId = BeybladePartItem.getPartBeyId(head);
+        String bodyId = BeybladePartItem.getPartBeyId(body);
+        String driverId = BeybladePartItem.getPartBeyId(driver);
+        return headId != null && headId.equals(bodyId) && headId.equals(driverId);
     }
 
     @Override

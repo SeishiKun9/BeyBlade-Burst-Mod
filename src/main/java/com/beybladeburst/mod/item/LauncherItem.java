@@ -291,7 +291,7 @@ public class LauncherItem extends Item {
         if (level.isClientSide || !isSelected || !(entity instanceof Player player)) {
             return;
         }
-        if (player.getMainHandItem() != stack || getLoadedBeybladeId(stack) != null) {
+        if (player.isUsingItem() || player.getMainHandItem() != stack || getLoadedBeybladeId(stack) != null) {
             return;
         }
         ItemStack offhand = player.getOffhandItem();
