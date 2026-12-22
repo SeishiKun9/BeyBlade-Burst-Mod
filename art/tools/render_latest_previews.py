@@ -1,0 +1,211 @@
+"""Render crisp 3D Blender previews of all latest mod additions (Workbenches, 16-Color Launchers + Loaded Bey, 5 New Beys, 128px Stadium)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import bpy
+from mathutils import Vector
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "art" / "tools"))
+from generate_s1_attack_blender import (  # noqa: E402
+    ART_BB,
+    ART_RENDERS,
+    ART_TEX,
+    build_contact_sheet,
+    build_cube_mesh_from_bb,
+    ensure_node_tree,
+    load_bbmodel_from_paths,
+    make_mc_stone_floor_texture,
+    make_minecraft_material,
+    set_bsdf,
+    setup_minecraft_stage,
+)
+from generate_s1_attack_models import ALL_ATTACK_ROSTER, MOD_ASSETS, SYS_DIR  # noqa: E402
+
+
+def load_mc_block_model(
+    name: str,
+    model_json: Path,
+    tex_path: Path,
+    loc: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    tint_rgb: tuple[float, float, float] | None = None,
+) -> bpy.types.Object:
+    """Load a Minecraft block/item JSON model into Blender with crisp nearest-neighbor UVs and optional tintindex=0 dye color."""
+    data = json.loads(model_json.read_text(encoding="utf-8"))
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = Vector(loc)
+
+    mat_plain = make_minecraft_material(f"{name}_mat", tex_path, roughness=0.72, metallic=0.14)
+    mat_tinted = mat_plain
+    if tint_rgb is not None:
+        mat_tinted = bpy.data.materials.new(name=f"{name}_tinted_mat")
+        nt = ensure_node_tree(mat_tinted)
+        bsdf = nt.nodes.get("Principled BSDF")
+        tex_node = nt.nodes.new("ShaderNodeTexImage")
+        img = bpy.data.images.load(str(tex_path), check_existing=True)
+        img.pack()
+        tex_node.image = img
+        tex_node.interpolation = "Closest"
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        mix.inputs["B"].default_value = (tint_rgb[0], tint_rgb[1], tint_rgb[2], 1.0)
+        nt.links.new(tex_node.outputs["Color"], mix.inputs["A"])
+        if bsdf:
+            nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+            set_bsdf(bsdf, "Roughness", 0.65)
+            set_bsdf(bsdf, "Metallic", 0.12)
+
+    img_size = 64
+    for idx, el in enumerate(data.get("elements", [])):
+        fr = [v - 8.0 for v in el["from"]]
+        to = [v - 8.0 for v in el["to"]]
+        rot_info = el.get("rotation")
+        if rot_info:
+            orig = [v - 8.0 for v in rot_info["origin"]]
+            axis = rot_info["axis"]
+            ang = float(rot_info["angle"])
+            rot = [ang if axis == "x" else 0.0, ang if axis == "y" else 0.0, ang if axis == "z" else 0.0]
+        else:
+            orig = [(fr[0] + to[0]) / 2.0, (fr[1] + to[1]) / 2.0, (fr[2] + to[2]) / 2.0]
+            rot = [0.0, 0.0, 0.0]
+
+        is_tinted = any(f.get("tintindex") == 0 for f in el["faces"].values())
+        faces = {
+            fn: {"uv": [u * (img_size / 16.0) for u in f["uv"]]}
+            for fn, f in el["faces"].items()
+        }
+        bb_el = {"name": f"{name}_{idx}", "from": fr, "to": to, "origin": orig, "rotation": rot, "faces": faces}
+        build_cube_mesh_from_bb(bb_el, img_size, img_size, mat_tinted if is_tinted else mat_plain, root)
+    return root
+
+
+def main() -> None:
+    floor_tex = make_mc_stone_floor_texture(ART_TEX / "_ref" / "_mc_stadium_floor_ref.png")
+    showcases = ART_RENDERS / "showcases"
+    showcases.mkdir(parents=True, exist_ok=True)
+    wb_renders = ART_RENDERS / "workbenches"
+    wb_renders.mkdir(parents=True, exist_ok=True)
+
+    # 1. Render the 5 New Attack Beyblades + Cho-Z Valkyrie showcase (3x2 contact sheet)
+    new_ids = [
+        "amaterios_aero_assault",
+        "fang_fenrir_boost_jaggy",
+        "shining_amaterios_3_destroy",
+        "duo_eclipse_12meteor_sword",
+        "shadow_amaterios_0_xtreme",
+        "cho_z_valkyrie_zenith_evolution",
+    ]
+    spec_by_id = {s["id"]: s for s in ALL_ATTACK_ROSTER}
+    new_paths: list[Path] = []
+    for mid in new_ids:
+        era = SYS_DIR[spec_by_id[mid]["system"]]
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        load_bbmodel_from_paths(mid, ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel", ART_TEX / "beyblades" / f"{mid}.png")
+        setup_minecraft_stage(scene, floor_tex, res=448)
+        rdir = ART_RENDERS / "beyblades" / era
+        rdir.mkdir(parents=True, exist_ok=True)
+        rpath = rdir / f"{mid}_preview.png"
+        scene.render.filepath = str(rpath)
+        bpy.ops.render.render(write_still=True)
+        new_paths.append(rpath)
+    build_contact_sheet(new_paths, showcases / "new_5_attack_beyblades.png", cols=3, rows=2, tile=384)
+
+    # 2. Render 1x2 Beyblade Workbench + 1x1 Bey Launcher Workbench side-by-side showcase!
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    wb_tex = MOD_ASSETS / "textures" / "block" / "beyblade_workbench.png"
+    load_mc_block_model("wb_left", MOD_ASSETS / "models" / "block" / "beyblade_workbench_left.json", wb_tex, loc=(-0.5, 0.0, 0.0))
+    load_mc_block_model("wb_right", MOD_ASSETS / "models" / "block" / "beyblade_workbench_right.json", wb_tex, loc=(0.5, 0.0, 0.0))
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(1.65, -2.65, 1.85), cam_target=(0.0, 0.0, 0.65), res=640)
+    wb_1x2_path = wb_renders / "beyblade_workbench_1x2_preview.png"
+    scene.render.filepath = str(wb_1x2_path)
+    bpy.ops.render.render(write_still=True)
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    load_mc_block_model("launcher_wb", MOD_ASSETS / "models" / "block" / "bey_launcher_workbench.json", wb_tex, loc=(0.0, 0.0, 0.0))
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(1.35, -1.95, 1.55), cam_target=(0.0, 0.0, 0.62), res=640)
+    lwb_path = wb_renders / "bey_launcher_workbench_preview.png"
+    scene.render.filepath = str(lwb_path)
+    bpy.ops.render.render(write_still=True)
+    build_contact_sheet([wb_1x2_path, lwb_path], showcases / "workbenches_showcase.png", cols=2, rows=1, tile=512)
+
+    # 3. Render 16-Color Dyeable Launchers (White-Front & Outside-Grip) + Loaded 3D Victory Valkyrie on prongs!
+    dye_samples = [
+        ("red_dyed_logger", "custom_logger_launcher", (0.85, 0.14, 0.18), True),
+        ("cyan_dyed_logger", "custom_logger_launcher", (0.09, 0.68, 0.78), False),
+        ("lime_dyed_logger", "custom_logger_launcher", (0.45, 0.85, 0.14), False),
+        ("blue_dyed_sword", "sword_launcher", (0.14, 0.36, 0.88), True),
+    ]
+    dye_paths: list[Path] = []
+    (ART_RENDERS / "launchers").mkdir(parents=True, exist_ok=True)
+    for out_name, lid, rgb, load_bey in dye_samples:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        load_mc_block_model(
+            out_name,
+            MOD_ASSETS / "models" / "item" / f"{lid}.json",
+            MOD_ASSETS / "textures" / "item" / f"{lid}.png",
+            loc=(0.0, 0.0, 0.35),
+            tint_rgb=rgb,
+        )
+        if load_bey:
+            bey_z = 0.25 if lid == "sword_launcher" else 0.17
+            load_bbmodel_from_paths(
+                "victory_valkyrie_boost_variable",
+                ART_BB / "beyblades" / "burst_dual_layer" / "victory_valkyrie_boost_variable" / "victory_valkyrie_boost_variable.bbmodel",
+                ART_TEX / "beyblades" / "victory_valkyrie_boost_variable.png",
+                loc=(0.0, 0.05, bey_z),
+                rot_z_deg=20.0,
+            )
+        if lid == "sword_launcher":
+            cam_loc, cam_tgt = (1.65, -1.85, 1.25), (0.0, 0.0, 0.65)
+        else:
+            cam_loc, cam_tgt = (1.35, -2.35, 1.55), (0.35, 0.0, 0.62)
+        setup_minecraft_stage(scene, floor_tex, cam_loc=cam_loc, cam_target=cam_tgt, res=512)
+        rpath = ART_RENDERS / "launchers" / f"{out_name}_preview.png"
+        scene.render.filepath = str(rpath)
+        bpy.ops.render.render(write_still=True)
+        dye_paths.append(rpath)
+    build_contact_sheet(dye_paths, showcases / "dyed_launchers_and_loaded_bey.png", cols=2, rows=2, tile=448)
+
+    # 4. Re-render crisp 128x128 Anime WBBA Tournament Stadium Battle Diorama!
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    load_bbmodel_from_paths(
+        "wbba_beystadium",
+        ART_BB / "stadium" / "wbba_beystadium" / "wbba_beystadium.bbmodel",
+        ART_TEX / "stadium" / "wbba_beystadium.png",
+        stadium_glow=True,
+    )
+    load_bbmodel_from_paths(
+        "cho_z_valkyrie_zenith_evolution",
+        ART_BB / "beyblades" / "turbo_cho_z" / "cho_z_valkyrie_zenith_evolution" / "cho_z_valkyrie_zenith_evolution.bbmodel",
+        ART_TEX / "beyblades" / "cho_z_valkyrie_zenith_evolution.png",
+        loc=(-0.50, 0.18, 0.09),
+        rot_z_deg=25.0,
+    )
+    load_bbmodel_from_paths(
+        "shadow_amaterios_0_xtreme",
+        ART_BB / "beyblades" / "turbo_cho_z" / "shadow_amaterios_0_xtreme" / "shadow_amaterios_0_xtreme.bbmodel",
+        ART_TEX / "beyblades" / "shadow_amaterios_0_xtreme.png",
+        loc=(0.50, -0.18, 0.09),
+        rot_z_deg=-35.0,
+    )
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(0.0, -4.25, 2.85), cam_target=(0.0, 0.0, 0.14), res=800)
+    scene.render.filepath = str(showcases / "wbba_stadium_128px_preview.png")
+    bpy.ops.render.render(write_still=True)
+    print("ALL 4 LATEST SHOWCASE PREVIEWS RENDERED OK!")
+
+
+if __name__ == "__main__":
+    main()
