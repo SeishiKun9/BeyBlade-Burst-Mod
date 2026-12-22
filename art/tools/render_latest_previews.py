@@ -150,8 +150,8 @@ def clear_object_tree(root: bpy.types.Object) -> None:
             bpy.data.materials.remove(mat)
 
 
-def render_all_31_parts_catalog(floor_tex: Path, showcases: Path) -> None:
-    """Render all 93 standalone 3D parts (Head, Body, Driver) for all 31 Beyblades and build 4 era catalog sheets."""
+def render_all_31_parts_catalog(floor_tex: Path, showcases: Path, render_full: bool = False) -> None:
+    """Render all 93 standalone 3D parts (and optionally all 31 full Beyblades) and build 4 Attack era catalog sheets."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     setup_minecraft_stage(scene, floor_tex, cam_loc=(0.68, -0.82, 0.62), cam_target=(0.0, 0.0, 0.09), res=320)
@@ -176,7 +176,9 @@ def render_all_31_parts_catalog(floor_tex: Path, showcases: Path) -> None:
     total_parts = 0
     for sys_key, sheet_name in era_order:
         era = SYS_DIR[sys_key]
+        era_bey_dir = ART_RENDERS / "beyblades" / era
         era_parts_dir = ART_RENDERS / "parts" / era
+        era_bey_dir.mkdir(parents=True, exist_ok=True)
         era_parts_dir.mkdir(parents=True, exist_ok=True)
         row_paths: list[Path] = []
         specs = by_sys[sys_key]
@@ -185,7 +187,14 @@ def render_all_31_parts_catalog(floor_tex: Path, showcases: Path) -> None:
             mid = spec["id"]
             bb_path = ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel"
             tex_path = ART_TEX / "beyblades" / f"{mid}.png"
-            full_preview = ART_RENDERS / "beyblades" / era / f"{mid}_preview.png"
+            full_preview = era_bey_dir / f"{mid}_preview.png"
+            if render_full or not full_preview.exists():
+                cam.location = Vector((0.76, -0.94, 0.58))
+                cam.rotation_euler = (Vector((0.0, 0.0, 0.18)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+                full_obj = load_bbmodel_from_paths(mid, bb_path, tex_path)
+                scene.render.filepath = str(full_preview)
+                bpy.ops.render.render(write_still=True)
+                clear_object_tree(full_obj)
             row_paths.append(full_preview)
 
             for short_name, bone_name, z_off, sc, cam_loc, cam_tgt in part_defs:
@@ -330,12 +339,53 @@ def load_mc_block_model(
     return root
 
 
+def render_remodel_hero_showcase(floor_tex: Path, showcases: Path) -> None:
+    """Render a crisp 3x3 high-res close-up hero sheet of iconic remodeled Attack & Defense Beyblades."""
+    hero_ids = [
+        "cho_z_valkyrie_zenith_evolution",
+        "buster_xcalibur_1dash_sword",
+        "bloody_longinus_13_jolt",
+        "strike_god_valkyrie_6vortex_ultimate_reboot",
+        "kreis_satan_2glaive_loop",
+        "tornado_wyvern_4glaive_atomic",
+        "emperor_forneus_0_yard",
+        "revive_phoenix_10_friction",
+        "dead_phoenix_0_atomic",
+    ]
+    spec_by_id = {s["id"]: s for s in ALL_ATTACK_ROSTER + ALL_DEFENSE_ROSTER}
+    hero_dir = ART_RENDERS / "hero_remodel"
+    hero_dir.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(0.86, -1.06, 0.64), cam_target=(0.0, 0.0, 0.20), res=512)
+    paths: list[Path] = []
+    for mid in hero_ids:
+        era = SYS_DIR[spec_by_id[mid]["system"]]
+        obj = load_bbmodel_from_paths(mid, ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel", ART_TEX / "beyblades" / f"{mid}.png")
+        rpath = hero_dir / f"{mid}_hero.png"
+        scene.render.filepath = str(rpath)
+        bpy.ops.render.render(write_still=True)
+        clear_object_tree(obj)
+        paths.append(rpath)
+    build_contact_sheet(paths, showcases / "remodel_hero_showcase.png", cols=3, rows=3, tile=480)
+    print("BUILT remodel_hero_showcase.png OK!")
+
+
 def main() -> None:
     floor_tex = make_mc_stone_floor_texture(ART_TEX / "_ref" / "_mc_stadium_floor_ref.png")
     showcases = ART_RENDERS / "showcases"
     showcases.mkdir(parents=True, exist_ok=True)
     wb_renders = ART_RENDERS / "workbenches"
     wb_renders.mkdir(parents=True, exist_ok=True)
+
+    if "--hero-only" in sys.argv:
+        render_remodel_hero_showcase(floor_tex, showcases)
+        return
+
+    if "--remodel-attack" in sys.argv:
+        render_remodel_hero_showcase(floor_tex, showcases)
+        render_all_31_parts_catalog(floor_tex, showcases, render_full=True)
+        return
 
     if "--defense-catalog" in sys.argv:
         render_all_24_defense_catalog(floor_tex, showcases)

@@ -20,10 +20,10 @@ from typing import Any
 from defense_roster import (
     ALL_DEFENSE_ROSTER,
     DEFENSE_EMBLEM_GLYPHS,
-    build_defense_disc_cubes,
-    build_defense_driver_cubes,
-    build_defense_layer_cubes,
 )
+from remodel_attack_layers import build_anime_attack_layer_cubes
+from remodel_defense_layers import build_anime_defense_layer_cubes
+from remodel_parts import build_anime_disc_cubes, build_anime_driver_cubes
 
 ROOT = Path(__file__).resolve().parents[2]
 ART_BB = ROOT / "art" / "blockbench"
@@ -31,20 +31,23 @@ ART_TEX = ROOT / "art" / "textures"
 STAGING = ROOT / "art" / "staging"
 MOD_ASSETS = ROOT / "src" / "main" / "resources" / "assets" / "beybladeburst"
 MOD_ID = "beybladeburst"
-TEX_SIZE = 64
+TEX_SIZE = 128
 
 ATLAS = {
-    "layer_primary": (0, 0, 16, 16),
-    "layer_accent": (16, 0, 16, 16),
-    "layer_edge": (32, 0, 16, 16),
-    "emblem": (48, 0, 16, 16),
-    "disc_metal": (0, 16, 16, 16),
-    "driver_body": (16, 16, 16, 16),
-    "driver_tip": (32, 16, 16, 16),
-    "inner_core": (48, 16, 16, 16),
-    "disc_frame": (0, 32, 16, 16),
-    "layer_metal": (16, 32, 16, 16),
-    "eye_gem": (32, 32, 16, 16),
+    "layer_primary": (0, 0, 32, 32),
+    "layer_accent": (32, 0, 32, 32),
+    "layer_edge": (64, 0, 32, 32),
+    "emblem": (96, 0, 32, 32),
+    "disc_metal": (0, 32, 32, 32),
+    "driver_body": (32, 32, 32, 32),
+    "driver_tip": (64, 32, 32, 32),
+    "inner_core": (96, 32, 32, 32),
+    "disc_frame": (0, 64, 32, 32),
+    "layer_metal": (32, 64, 32, 32),
+    "eye_gem": (64, 64, 32, 32),
+    "sticker_stripe": (96, 64, 32, 32),
+    "chain_metal": (0, 96, 32, 32),
+    "roller_neon": (32, 96, 32, 32),
 }
 
 # Stadium 64x64 texture atlas tiles
@@ -115,73 +118,116 @@ def fill_mc_tile(
     seed: int,
     style: str = "shell",
     accent: tuple[int, int, int, int] | None = None,
+    tile_sz: int = 16,
 ) -> None:
-    hi = hue_shift_shade(base, 1.22, hue_delta=0.022, sat_mult=0.86)
-    mid_hi = hue_shift_shade(base, 1.09, hue_delta=0.010, sat_mult=0.93)
-    mid_lo = hue_shift_shade(base, 0.87, hue_delta=-0.016, sat_mult=1.07)
-    dark = hue_shift_shade(base, 0.66, hue_delta=-0.028, sat_mult=1.14)
-    rim = hue_shift_shade(base, 0.52, hue_delta=-0.036, sat_mult=1.16)
+    hi = hue_shift_shade(base, 1.28, hue_delta=0.020, sat_mult=0.80)
+    mid_hi = hue_shift_shade(base, 1.12, hue_delta=0.010, sat_mult=0.92)
+    mid_lo = hue_shift_shade(base, 0.84, hue_delta=-0.016, sat_mult=1.08)
+    dark = hue_shift_shade(base, 0.62, hue_delta=-0.028, sat_mult=1.16)
+    rim = hue_shift_shade(base, 0.44, hue_delta=-0.036, sat_mult=1.20)
+    ac_hi = hue_shift_shade(accent, 1.18, 0.015, 0.88) if accent else hi
+    ac_lo = hue_shift_shade(accent, 0.78, -0.02, 1.1) if accent else mid_lo
 
-    for y in range(16):
-        for x in range(16):
+    for y in range(tile_sz):
+        for x in range(tile_sz):
             h = pixel_hash(x, y, seed)
             if x == 0 or y == 0:
                 c = hi if (x + y) % 3 != 0 else mid_hi
-            elif x == 15 or y == 15:
+            elif x == tile_sz - 1 or y == tile_sz - 1:
                 c = rim if (x + y) % 2 == 0 else dark
             elif x == 1 or y == 1:
-                c = mid_hi if h > 95 else base
-            elif x == 14 or y == 14:
-                c = dark if h > 115 else mid_lo
+                c = mid_hi if h > 70 else base
+            elif x == tile_sz - 2 or y == tile_sz - 2:
+                c = dark if h > 90 else mid_lo
             elif style == "metal":
-                diag = (x + y) % 8
-                if x in (2, 13) and y in (2, 13):
-                    c = dark
-                elif diag in (0, 1) and h > 50:
-                    c = hi
-                elif diag == 2:
+                # Crisp anime brushed forged-steel sheen with diagonal specular bands + rivet corners
+                diag = (x + y) % 12
+                if x in (3, tile_sz - 4) and y in (3, tile_sz - 4):
+                    c = rim
+                elif diag in (0, 1, 2):
+                    c = hi if h > 40 else mid_hi
+                elif diag in (3, 4):
                     c = mid_hi
-                elif diag in (5, 6) and h > 70:
+                elif diag in (8, 9):
                     c = mid_lo
-                elif h < 30:
+                elif diag == 10 and h < 120:
                     c = dark
                 else:
                     c = base
             elif style == "rubber":
-                if x % 2 == 0 and y % 2 == 0:
+                # High-grip micro-tread rubber pattern
+                if (x % 3 == 0 and y % 3 == 0) or (x % 3 == 1 and y % 3 == 2):
                     c = dark
-                elif (x + y) % 2 == 1:
-                    c = mid_hi if h > 135 else base
+                elif (x + y) % 3 == 0:
+                    c = mid_hi if h > 110 else base
                 else:
                     c = mid_lo
             elif style == "edge":
-                if (x - y) in (-1, 0, 1) and h > 65:
-                    c = hi
-                elif h < 50:
-                    c = mid_lo
-                elif h > 200:
+                # Razor-sharp anime blade edge highlight with center ridge glint
+                if abs(x - y) <= 2:
+                    c = hi if h > 50 else mid_hi
+                elif abs(x - y) in (3, 4):
                     c = mid_hi
+                elif h < 45:
+                    c = mid_lo
                 else:
                     c = base
             elif style == "gem":
-                d = abs(x - 7.5) + abs(y - 7.5)
-                if d < 3.0:
+                cx = (tile_sz - 1) / 2.0
+                d = math.hypot(x - cx, y - cx)
+                if d < tile_sz * 0.16:
+                    c = (255, 255, 255, 255)
+                elif d < tile_sz * 0.30:
                     c = hi
-                elif d < 6.0:
+                elif d < tile_sz * 0.44:
                     c = base
                 else:
                     c = dark
-            else:
-                if accent and (x in (5, 10) and 3 <= y <= 12) and h > 105:
-                    c = hue_shift_shade(accent, 0.96)
-                elif h < 42:
-                    c = mid_lo
-                elif h < 66:
-                    c = dark if (x + y) % 3 == 0 else mid_lo
-                elif h > 212:
-                    c = hi
-                elif h > 170:
+            elif style == "stripe":
+                # Bold Takara Tomy diagonal racing/flame sticker decal!
+                band = (x + y) % 10
+                if band in (0, 1, 2):
+                    c = ac_hi if band == 1 else (accent or hi)
+                elif band in (3, 9):
+                    c = rim
+                elif band in (5, 6):
                     c = mid_hi
+                else:
+                    c = base
+            elif style == "chain":
+                # Interlocking engraved chain-link / armor-scale metallic relief!
+                lx, ly = x % 8, y % 8
+                if (lx in (0, 7) or ly in (0, 7)) and (lx + ly) % 2 == 0:
+                    c = rim
+                elif lx in (2, 3) and ly in (2, 3):
+                    c = ac_hi if accent else hi
+                elif lx in (5, 6) and ly in (5, 6):
+                    c = dark
+                else:
+                    c = mid_hi if (x + y) % 4 == 0 else base
+            elif style == "roller":
+                # Luminous glowing neon roller wheel / crystal vortex rib texture!
+                if x % 4 == 0:
+                    c = hi
+                elif x % 4 == 3:
+                    c = dark
+                elif y in (4, tile_sz - 5):
+                    c = ac_hi if accent else hi
+                else:
+                    c = mid_hi if (y % 6 < 3) else base
+            else:
+                # Molded translucent anime polycarbonate with crisp inner panel bevels & light glint!
+                panel_line = (x in (6, tile_sz - 7) and 4 <= y <= tile_sz - 5) or (y in (6, tile_sz - 7) and 4 <= x <= tile_sz - 5)
+                if panel_line:
+                    c = ac_lo if accent else dark
+                elif accent and (x in (7, tile_sz - 8) and 5 <= y <= tile_sz - 6):
+                    c = ac_hi
+                elif (x + y) in (10, 11, 20) and h > 80:
+                    c = mid_hi
+                elif h < 34:
+                    c = mid_lo
+                elif h > 224:
+                    c = hi
                 else:
                     c = base
             grid[oy + y][ox + x] = c
@@ -474,41 +520,63 @@ def build_texture(spec: dict[str, Any]) -> bytes:
     ic_col = hex_rgba(pal["core"])
     hi_col = hex_rgba(pal["highlight"])
     fr_col = hex_rgba(pal.get("frame", pal["accent"]))
-    lm_col = hex_rgba(pal.get("layer_metal", "#CFD8E4"))
+    lm_col = hex_rgba(pal.get("layer_metal", "#D6E0EC"))
     eye_col = hex_rgba(pal.get("eye", "#E6283C"))
     seed_base = sum(ord(ch) for ch in spec["id"])
 
     grid = [[(0, 0, 0, 0) for _ in range(TEX_SIZE)] for _ in range(TEX_SIZE)]
-    rubber_drivers = {"accel", "xtreme", "variable", "impact", "hunter", "ultimate_reboot", "jolt", "evolution"}
+    rubber_drivers = {"accel", "xtreme", "variable", "impact", "hunter", "ultimate_reboot", "jolt", "evolution", "friction", "quest"}
 
-    fill_mc_tile(grid, 0, 0, p_col, seed_base + 1, style="shell", accent=a_col)
-    fill_mc_tile(grid, 16, 0, a_col, seed_base + 2, style="shell", accent=hi_col)
-    fill_mc_tile(grid, 32, 0, e_col, seed_base + 3, style="metal" if spec.get("metal_edge") else "edge")
-    fill_mc_tile(grid, 0, 16, m_col, seed_base + 4, style="metal")
-    fill_mc_tile(grid, 16, 16, db_col, seed_base + 5, style="shell")
-    fill_mc_tile(grid, 32, 16, dt_col, seed_base + 6, style="rubber" if spec["driver"] in rubber_drivers else "shell")
-    fill_mc_tile(grid, 48, 16, ic_col, seed_base + 7, style="shell", accent=e_col)
-    fill_mc_tile(grid, 0, 32, fr_col, seed_base + 8, style="edge", accent=hi_col)
-    fill_mc_tile(grid, 16, 32, lm_col, seed_base + 9, style="metal")
-    fill_mc_tile(grid, 32, 32, eye_col, seed_base + 10, style="gem")
+    fill_mc_tile(grid, 0, 0, p_col, seed_base + 1, style="shell", accent=a_col, tile_sz=32)
+    fill_mc_tile(grid, 32, 0, a_col, seed_base + 2, style="shell", accent=hi_col, tile_sz=32)
+    fill_mc_tile(grid, 64, 0, e_col, seed_base + 3, style="metal" if spec.get("metal_edge") else "edge", tile_sz=32)
+    fill_mc_tile(grid, 0, 32, m_col, seed_base + 4, style="metal", tile_sz=32)
+    fill_mc_tile(grid, 32, 32, db_col, seed_base + 5, style="shell", accent=e_col, tile_sz=32)
+    fill_mc_tile(grid, 64, 32, dt_col, seed_base + 6, style="rubber" if spec["driver"] in rubber_drivers else "shell", tile_sz=32)
+    fill_mc_tile(grid, 96, 32, ic_col, seed_base + 7, style="shell", accent=e_col, tile_sz=32)
+    fill_mc_tile(grid, 0, 64, fr_col, seed_base + 8, style="edge", accent=hi_col, tile_sz=32)
+    fill_mc_tile(grid, 32, 64, lm_col, seed_base + 9, style="metal", tile_sz=32)
+    fill_mc_tile(grid, 64, 64, eye_col, seed_base + 10, style="gem", tile_sz=32)
+    fill_mc_tile(grid, 96, 64, a_col, seed_base + 11, style="stripe", accent=e_col, tile_sz=32)
+    fill_mc_tile(grid, 0, 96, e_col, seed_base + 12, style="chain", accent=hi_col, tile_sz=32)
+    fill_mc_tile(grid, 32, 96, a_col, seed_base + 13, style="roller", accent=hi_col, tile_sz=32)
 
-    bg = hue_shift_shade(ic_col, 0.78, -0.02, 1.05)
-    bg_alt = hue_shift_shade(ic_col, 0.68, -0.03, 1.1)
-    border_hi = hue_shift_shade(e_col, 1.22, 0.02, 0.9)
-    border_lo = hue_shift_shade(e_col, 0.65, -0.03, 1.1)
+    # Ultra-crisp 32x32 shaded anime Avatar Center Emblem with octagonal God-Chip / Cho-Z bezel!
+    bg = hue_shift_shade(ic_col, 0.72, -0.02, 1.08)
+    bg_alt = hue_shift_shade(ic_col, 0.56, -0.03, 1.14)
+    border_hi = hue_shift_shade(lm_col if spec["system"] == "cho_z" else e_col, 1.24, 0.01, 0.88)
+    border_lo = hue_shift_shade(e_col, 0.58, -0.03, 1.12)
     glyph = EMBLEM_GLYPHS[spec["emblem"]]
-    cmap = {"P": p_col, "A": a_col, "E": e_col, "H": hi_col}
-    for y in range(16):
-        row = glyph[y]
-        for x in range(16):
-            if x == 0 or y == 0:
-                grid[y][48 + x] = border_hi
-            elif x == 15 or y == 15:
-                grid[y][48 + x] = border_lo
-            elif row[x] == ".":
-                grid[y][48 + x] = bg if (x + y) % 2 == 0 else bg_alt
+    cmap = {
+        "P": p_col,
+        "A": a_col,
+        "E": e_col,
+        "H": hi_col,
+    }
+    cmap_hi = {k: hue_shift_shade(v, 1.18, 0.015, 0.90) for k, v in cmap.items()}
+    cmap_lo = {k: hue_shift_shade(v, 0.78, -0.02, 1.10) for k, v in cmap.items()}
+
+    for y in range(32):
+        gy = y // 2
+        row = glyph[gy]
+        for x in range(32):
+            gx = x // 2
+            d = math.hypot(x - 15.5, y - 15.5)
+            if x <= 1 or y <= 1:
+                grid[y][96 + x] = border_hi
+            elif x >= 30 or y >= 30:
+                grid[y][96 + x] = border_lo
+            elif 13.8 <= d <= 15.2:
+                grid[y][96 + x] = border_hi if (x + y) < 31 else border_lo
             else:
-                grid[y][48 + x] = cmap.get(row[x], bg)
+                ch = row[gx]
+                if ch == ".":
+                    # Radial anime emblem backdrop glow
+                    grid[y][96 + x] = hue_shift_shade(bg, 1.12) if d < 9.5 else (bg if (x + y) % 2 == 0 else bg_alt)
+                else:
+                    # 2x2 sub-pixel bevel shading for crisp anime crest depth!
+                    sub = (x & 1) + (y & 1)
+                    grid[y][96 + x] = cmap_hi[ch] if sub == 0 else (cmap_lo[ch] if sub == 2 else cmap[ch])
 
     return encode_png(TEX_SIZE, TEX_SIZE, grid)
 
@@ -623,8 +691,9 @@ def face_uv_rect(tile_key: str, face_w: float, face_h: float, full_tile: bool = 
     u0, v0, tw, th = atlas[tile_key]
     if full_tile:
         return [u0, v0, u0 + tw, v0 + th]
-    pw = max(2, min(tw, int(round(face_w * 2.0))))
-    ph = max(2, min(th, int(round(face_h * 2.0))))
+    scale = 4.0 if tw >= 32 else 2.0
+    pw = max(4 if tw >= 32 else 2, min(tw, int(round(face_w * scale))))
+    ph = max(4 if th >= 32 else 2, min(th, int(round(face_h * scale))))
     du = (tw - pw) // 2
     dv = (th - ph) // 2
     return [u0 + du, v0 + dv, u0 + du + pw, v0 + dv + ph]
@@ -1888,10 +1957,13 @@ def main() -> None:
         mid = spec["id"]
         png_bytes = build_texture(spec)
         icon_bytes = build_item_icon(spec)
-        layer_cubes, emblem_cubes = build_layer_cubes(spec)
+        if spec.get("type") == "defense":
+            layer_cubes, emblem_cubes = build_anime_defense_layer_cubes(spec, cube)
+        else:
+            layer_cubes, emblem_cubes = build_anime_attack_layer_cubes(spec, cube)
         bones = {
-            "performance_tip": build_driver_cubes(spec["driver"]),
-            "weight_disc": build_disc_cubes(spec["disc"], spec.get("frame")),
+            "performance_tip": build_anime_driver_cubes(spec["driver"], cube),
+            "weight_disc": build_anime_disc_cubes(spec["disc"], spec.get("frame"), cube),
             "top_layer": layer_cubes,
             "center_emblem": emblem_cubes,
         }
