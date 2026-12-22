@@ -1,9 +1,13 @@
 package com.beybladeburst.mod.entity;
 
+import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModItems;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -18,6 +22,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -33,7 +38,8 @@ import java.util.List;
 
 /**
  * Server-authoritative spinning-top entity supporting all 26 Attack-type Beyblades,
- * right/left spin, stadium dashes, head-to-head clashes, and Burst Finishes.
+ * WBBA Beystadium concave bowl gravity, Tornado Ridge wall containment,
+ * 3 Ring-Out Pockets, head-to-head clashes, and Burst / Ring-Out / Survivor Finishes.
  */
 public class BeybladeEntity extends Entity implements GeoEntity {
     public static final int STATE_IDLE = 0;
@@ -130,6 +136,35 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         return InteractionResult.sidedSuccess(this.level().isClientSide);
     }
 
+    private BlockPos findNearbyStadium() {
+        BlockPos base = this.blockPosition();
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos p = base.offset(dx, dy, dz);
+                    if (this.level().getBlockState(p).getBlock() instanceof BeystadiumBlock) {
+                        double cx = p.getX() + 0.5;
+                        double cz = p.getZ() + 0.5;
+                        if (Math.hypot(this.getX() - cx, this.getZ() - cz) <= BeystadiumBlock.ARENA_SEARCH_RADIUS) {
+                            return p;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private void announceNearby(Component message) {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        AABB box = this.getBoundingBox().inflate(14.0);
+        for (Player player : serverLevel.getEntitiesOfClass(Player.class, box)) {
+            player.displayClientMessage(message, false);
+        }
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -139,11 +174,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         int state = getSpinState();
         BeybladeCatalog.BeybladeSpec spec = getSpec();
+        BlockPos stadiumPos = findNearbyStadium();
 
-        // Gravity & basic ground movement
         Vec3 vel = this.getDeltaMovement().add(0.0, -0.055, 0.0);
         if (this.onGround()) {
-            double friction = (state == STATE_STOP || state == STATE_BURST) ? 0.65 : 0.94;
+            double friction = (state == STATE_STOP || state == STATE_BURST) ? 0.65 : (stadiumPos != null ? 0.965 : 0.94);
             vel = new Vec3(vel.x * friction, Math.max(0.0, vel.y), vel.z * friction);
         }
 
@@ -151,7 +186,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             stoppedTicks++;
             this.setDeltaMovement(vel);
             this.move(MoverType.SELF, this.getDeltaMovement());
-            // Auto-return as dropped item after resting 20 seconds so worlds stay clean
             if (stoppedTicks > 400) {
                 var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
                 if (itemHolder != null) {
@@ -162,7 +196,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
 
-        // Drain stamina on server
         float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - 1.0f);
         this.entityData.set(DATA_STAMINA, stamina);
 
@@ -170,12 +203,67 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             clashCooldown--;
         }
 
-        // Attack-type curved arena banking impulse while actively spinning on ground
-        if (this.onGround() && stamina > 40.0f && (state == STATE_SPIN || state == STATE_LAUNCH)) {
+        // WBBA Beystadium concave bowl slope + Tornado Ridge containment + 3 Ring-Out Pockets!
+        if (stadiumPos != null) {
+            double cx = stadiumPos.getX() + 0.5;
+            double cz = stadiumPos.getZ() + 0.5;
+            double floorY = stadiumPos.getY() + BeystadiumBlock.BOWL_FLOOR_Y;
+            double dx = this.getX() - cx;
+            double dz = this.getZ() - cz;
+            double dist = Math.hypot(dx, dz);
+
+            // Keep riding smoothly on the stadium dish across its full 3x3 footprint
+            if (this.getY() <= floorY + 0.04 && vel.y < 0.0) {
+                this.setPos(this.getX(), floorY, this.getZ());
+                vel = new Vec3(vel.x, 0.0, vel.z);
+                this.setOnGround(true);
+            }
+
+            // Concave slope centripetal pull + Flower Pattern tangential Attack drive!
+            if (dist > 0.08 && stamina > 35.0f) {
+                double inv = 1.0 / dist;
+                double rx = dx * inv;
+                double rz = dz * inv;
+                double slopePull = 0.014 + 0.012 * Math.min(1.2, dist);
+                double spinSign = spec.leftSpin() ? -1.0 : 1.0;
+                double tangentDrive = 0.006 + spec.agility() * 0.0014;
+                vel = vel.add(
+                        (-rx * slopePull) + (-rz * spinSign * tangentDrive),
+                        0.0,
+                        (-rz * slopePull) + (rx * spinSign * tangentDrive)
+                );
+            }
+
+            // Stadium outer rim check: either knocked into a Ring-Out Pocket OR deflected off Tornado Ridge wall!
+            if (dist >= BeystadiumBlock.INNER_DISH_RADIUS) {
+                if (dist >= BeystadiumBlock.POCKET_RINGOUT_RADIUS && BeystadiumBlock.isInRingOutPocket(dx, dz)) {
+                    this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
+                    this.entityData.set(DATA_STAMINA, 0.0f);
+                    this.setDeltaMovement(Vec3.ZERO);
+                    if (this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.2, this.getZ(), 10, 0.12, 0.1, 0.12, 0.04);
+                        sl.playSound(null, this.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.8f, 0.65f);
+                    }
+                    announceNearby(Component.literal("RING-OUT FINISH! " + spec.displayName() + " was knocked into a pocket!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                    return;
+                } else {
+                    // Reflect cleanly inward off the Tornado Ridge outer wall
+                    double nx = dx / dist;
+                    double nz = dz / dist;
+                    double outward = vel.x * nx + vel.z * nz;
+                    if (outward > 0.0) {
+                        vel = new Vec3(vel.x - 1.72 * outward * nx, vel.y, vel.z - 1.72 * outward * nz);
+                    }
+                    double clamped = BeystadiumBlock.INNER_DISH_RADIUS - 0.02;
+                    this.setPos(cx + nx * clamped, this.getY(), cz + nz * clamped);
+                }
+            }
+        } else if (this.onGround() && stamina > 40.0f && (state == STATE_SPIN || state == STATE_LAUNCH)) {
+            // Free-floor curved Attack motion when launched outside a stadium
             double speed = Math.hypot(vel.x, vel.z);
-            double targetSpeed = 0.09 + spec.agility() * 0.016;
+            double targetSpeed = 0.09 + spec.agility() * 0.015;
             if (speed > 0.01) {
-                double turn = (spec.leftSpin() ? 0.14 : -0.14);
+                double turn = spec.leftSpin() ? 0.14 : -0.14;
                 double cos = Math.cos(turn);
                 double sin = Math.sin(turn);
                 double nx = vel.x * cos - vel.z * sin;
@@ -188,17 +276,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.setDeltaMovement(vel);
         this.move(MoverType.SELF, this.getDeltaMovement());
 
-        // Bounce cleanly off stadium / block walls
         if (this.horizontalCollision) {
             this.setDeltaMovement(vel.x * -0.75, vel.y, vel.z * -0.75);
         }
 
-        // Resolve Beyblade-vs-Beyblade collisions authoritatively on server
         if (clashCooldown == 0 && stamina > 0.0f) {
             resolveBeybladeClashes(spec);
         }
 
-        // Update state transitions
         if (launchTicks > 0) {
             launchTicks--;
             if (launchTicks == 0 && getSpinState() == STATE_LAUNCH) {
@@ -211,6 +296,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
         } else if (stamina <= 0.0f) {
             this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
+            if (stadiumPos != null) {
+                announceNearby(Component.literal("SURVIVOR FINISH! " + spec.displayName() + " ran out of stamina!").withStyle(ChatFormatting.YELLOW));
+            }
         } else if (stamina < 80.0f && getSpinState() == STATE_SPIN) {
             this.entityData.set(DATA_SPIN_STATE, STATE_WOBBLE);
         }
@@ -219,7 +307,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private void resolveBeybladeClashes(BeybladeCatalog.BeybladeSpec selfSpec) {
         List<BeybladeEntity> others = this.level().getEntitiesOfClass(
                 BeybladeEntity.class,
-                this.getBoundingBox().inflate(0.18),
+                this.getBoundingBox().inflate(0.2),
                 other -> other != this && other.isAlive() && other.getSpinState() != STATE_BURST && other.getSpinState() != STATE_STOP
         );
         if (others.isEmpty()) {
@@ -231,8 +319,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         Vec3 sep = this.position().subtract(foe.position());
         Vec3 dir = sep.horizontalDistanceSqr() > 1e-4 ? new Vec3(sep.x, 0.0, sep.z).normalize() : new Vec3(1.0, 0.0, 0.0);
 
-        double knockSelf = (0.14 + foeSpec.attack() * 0.022) / Math.max(0.6, selfSpec.weight() * 0.12);
-        double knockFoe = (0.14 + selfSpec.attack() * 0.022) / Math.max(0.6, foeSpec.weight() * 0.12);
+        double knockSelf = (0.16 + foeSpec.attack() * 0.024) / Math.max(0.6, selfSpec.weight() * 0.12);
+        double knockFoe = (0.16 + selfSpec.attack() * 0.024) / Math.max(0.6, foeSpec.weight() * 0.12);
 
         this.setDeltaMovement(dir.scale(knockSelf).add(0.0, 0.06, 0.0));
         foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, 0.06, 0.0));
@@ -245,7 +333,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         if (this.level() instanceof ServerLevel serverLevel) {
             Vec3 mid = this.position().lerp(foe.position(), 0.5).add(0.0, 0.2, 0.0);
-            serverLevel.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.1, 0.15, 0.12);
+            serverLevel.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 10, 0.16, 0.1, 0.16, 0.14);
             serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.NEUTRAL, 0.45f, 1.6f);
         }
     }
@@ -265,6 +353,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 serverLevel.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 0.25, this.getZ(), 1, 0, 0, 0, 0);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.NEUTRAL, 0.9f, 0.9f);
             }
+            announceNearby(Component.literal("BURST FINISH! " + attacker.displayName() + " burst " + self.displayName() + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         } else {
             this.recoilTicks = 5;
             this.entityData.set(DATA_SPIN_STATE, STATE_RECOIL);

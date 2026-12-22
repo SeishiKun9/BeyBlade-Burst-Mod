@@ -5,6 +5,7 @@ import com.beybladeburst.mod.item.BeybladeItem;
 import com.beybladeburst.mod.item.LauncherItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -19,6 +20,9 @@ public final class ModItems {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BeybladeBurstMod.MOD_ID);
 
+    public static final DeferredItem<BlockItem> WBBA_BEYSTADIUM =
+            ITEMS.registerSimpleBlockItem("wbba_beystadium", ModBlocks.WBBA_BEYSTADIUM);
+
     public static final DeferredItem<LauncherItem> BURST_LAUNCHER =
             ITEMS.register("burst_launcher", () -> new LauncherItem(new Item.Properties().stacksTo(1)));
 
@@ -29,6 +33,7 @@ public final class ModItems {
                     .title(Component.translatable("itemGroup.beybladeburst.attack_types"))
                     .icon(() -> BEYBLADES.get("cho_z_valkyrie_zenith_evolution").get().getDefaultInstance())
                     .displayItems((params, output) -> {
+                        output.accept(WBBA_BEYSTADIUM.get());
                         output.accept(BURST_LAUNCHER.get());
                         for (DeferredItem<BeybladeItem> item : BEYBLADES.values()) {
                             output.accept(item.get());

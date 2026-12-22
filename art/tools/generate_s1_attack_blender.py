@@ -1,4 +1,4 @@
-"""Build Minecraft-native voxel Blender scenes & renders directly from all 26 Blockbench .bbmodel sources.
+"""Build Minecraft-native voxel Blender scenes & renders for all 26 Attack Beyblades + WBBA Beystadium.
 
 Run inside Blender headless:
   blender --background --python-exit-code 1 --python art/tools/generate_s1_attack_blender.py
@@ -45,7 +45,9 @@ def bb_to_bl(x: float, y: float, z: float) -> Vector:
     return Vector((x * MC_UNIT, -z * MC_UNIT, y * MC_UNIT))
 
 
-def make_minecraft_material(name: str, tex_path: Path, roughness: float = 0.78, metallic: float = 0.06) -> bpy.types.Material:
+def make_minecraft_material(
+    name: str, tex_path: Path, roughness: float = 0.78, metallic: float = 0.06, use_alpha: bool = False
+) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     nt = ensure_node_tree(mat)
     bsdf = nt.nodes.get("Principled BSDF")
@@ -56,10 +58,17 @@ def make_minecraft_material(name: str, tex_path: Path, roughness: float = 0.78, 
     tex_node.interpolation = "Closest"
     if bsdf:
         nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
+        if use_alpha and "Alpha" in bsdf.inputs:
+            nt.links.new(tex_node.outputs["Alpha"], bsdf.inputs["Alpha"])
         set_bsdf(bsdf, "Roughness", roughness)
         set_bsdf(bsdf, "Metallic", metallic)
         set_bsdf(bsdf, "Specular IOR Level", 0.22, ("Specular",))
         set_bsdf(bsdf, "Coat Weight", 0.0, ("Clearcoat",))
+    if use_alpha and hasattr(mat, "blend_method"):
+        try:
+            mat.blend_method = "BLEND"
+        except Exception:
+            pass
     return mat
 
 
@@ -158,10 +167,32 @@ def import_bbmodel_tree(
     return grp
 
 
-def setup_minecraft_stage(scene: bpy.types.Scene, floor_tex: Path) -> None:
+def load_bbmodel_into_scene(model_id: str, use_alpha: bool = False, loc: tuple[float, float, float] = (0, 0, 0), rot_z_deg: float = 0.0) -> bpy.types.Object:
+    bb_path = ART_BB / model_id / f"{model_id}.bbmodel"
+    tex_path = ART_TEX / f"{model_id}.png"
+    bb = json.loads(bb_path.read_text(encoding="utf-8"))
+    mat = make_minecraft_material(f"mat_{model_id}", tex_path, roughness=0.76, metallic=0.06, use_alpha=use_alpha)
+    el_by_uuid = {el["uuid"]: el for el in bb["elements"]}
+    tex_w, tex_h = bb["resolution"]["width"], bb["resolution"]["height"]
+    wrapper = bpy.data.objects.new(f"asset_{model_id}", None)
+    wrapper.location = loc
+    wrapper.rotation_euler = Euler((0.0, 0.0, math.radians(rot_z_deg)), "XYZ")
+    bpy.context.scene.collection.objects.link(wrapper)
+    for root_node in bb["outliner"]:
+        import_bbmodel_tree(root_node, el_by_uuid, tex_w, tex_h, mat, wrapper)
+    return wrapper
+
+
+def setup_minecraft_stage(
+    scene: bpy.types.Scene,
+    floor_tex: Path,
+    cam_loc: tuple[float, float, float] = (0.94, -1.16, 0.84),
+    cam_target: tuple[float, float, float] = (0.0, 0.0, 0.19),
+    res: int = 512,
+) -> None:
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
-    size = 6.0
+    size = 8.0
     f = bm.faces.new((
         bm.verts.new((-size, -size, 0.0)),
         bm.verts.new((size, -size, 0.0)),
@@ -187,7 +218,7 @@ def setup_minecraft_stage(scene: bpy.types.Scene, floor_tex: Path) -> None:
     bg = nt.nodes.get("Background") if nt else None
     if bg:
         bg.inputs["Color"].default_value = (0.48, 0.66, 0.92, 1.0)
-        bg.inputs["Strength"].default_value = 0.75
+        bg.inputs["Strength"].default_value = 0.78
 
     sun_data = bpy.data.lights.new("MinecraftSun", type="SUN")
     sun_data.energy = 3.2
@@ -198,7 +229,7 @@ def setup_minecraft_stage(scene: bpy.types.Scene, floor_tex: Path) -> None:
     bpy.context.scene.collection.objects.link(sun)
 
     fill_data = bpy.data.lights.new("SkyFill", type="SUN")
-    fill_data.energy = 0.85
+    fill_data.energy = 0.9
     fill_data.angle = math.radians(25.0)
     fill_data.color = (0.78, 0.88, 1.0)
     fill = bpy.data.objects.new("SkyFill", fill_data)
@@ -206,10 +237,10 @@ def setup_minecraft_stage(scene: bpy.types.Scene, floor_tex: Path) -> None:
     bpy.context.scene.collection.objects.link(fill)
 
     cam_data = bpy.data.cameras.new("MinecraftCamera")
-    cam_data.lens = 52
+    cam_data.lens = 50
     cam = bpy.data.objects.new("MinecraftCamera", cam_data)
-    cam.location = (0.94, -1.16, 0.84)
-    direction = Vector((0.0, 0.0, 0.19)) - cam.location
+    cam.location = cam_loc
+    direction = Vector(cam_target) - cam.location
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.collection.objects.link(cam)
     scene.camera = cam
@@ -223,8 +254,8 @@ def setup_minecraft_stage(scene: bpy.types.Scene, floor_tex: Path) -> None:
         scene.render.engine = "CYCLES"
         scene.cycles.samples = 32
 
-    scene.render.resolution_x = 512
-    scene.render.resolution_y = 512
+    scene.render.resolution_x = res
+    scene.render.resolution_y = res
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     vt = {i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
@@ -264,23 +295,11 @@ def main() -> None:
     evo_turbo_paths: list[Path] = []
     for spec in ALL_ATTACK_ROSTER:
         mid = spec["id"]
-        bb_path = ART_BB / mid / f"{mid}.bbmodel"
-        tex_path = ART_TEX / f"{mid}.png"
-        bb = json.loads(bb_path.read_text(encoding="utf-8"))
-
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         scene["beyblade_id"] = mid
         scene["beyblade_series"] = spec["series"]
-        scene["style"] = "minecraft_voxel_native"
-
-        mat = make_minecraft_material(f"mat_{mid}", tex_path, roughness=0.78, metallic=0.06)
-        el_by_uuid = {el["uuid"]: el for el in bb["elements"]}
-        tex_w = bb["resolution"]["width"]
-        tex_h = bb["resolution"]["height"]
-        for root_node in bb["outliner"]:
-            import_bbmodel_tree(root_node, el_by_uuid, tex_w, tex_h, mat, None)
-
+        load_bbmodel_into_scene(mid)
         setup_minecraft_stage(scene, floor_tex)
 
         out_dir = ART_BLENDER / mid
@@ -293,12 +312,31 @@ def main() -> None:
         render_paths.append(render_path)
         if spec["system"] in ("god_layer", "cho_z"):
             evo_turbo_paths.append(render_path)
-        print(f"Rendered {mid}")
 
     build_contact_sheet(render_paths[:12], ART_RENDERS / "s1_attack_showcase.png", cols=4, rows=3, tile=320)
     build_contact_sheet(evo_turbo_paths, ART_RENDERS / "evo_turbo_attack_showcase.png", cols=4, rows=4, tile=288)
     build_contact_sheet(render_paths, ART_RENDERS / "all_attack_showcase.png", cols=6, rows=5, tile=224)
-    print(f"ALL {len(render_paths)} MINECRAFT-NATIVE BLEND SCENES + RENDERS COMPLETE!")
+
+    # Render standalone WBBA Standard Beystadium + Live Battle Diorama!
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene["asset_id"] = "wbba_beystadium"
+    load_bbmodel_into_scene("wbba_beystadium", use_alpha=True)
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(3.4, -4.1, 3.1), cam_target=(0.0, 0.0, 0.35), res=800)
+
+    st_dir = ART_BLENDER / "wbba_beystadium"
+    st_dir.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(st_dir / "wbba_beystadium.blend"))
+    scene.render.filepath = str(ART_RENDERS / "wbba_beystadium_preview.png")
+    bpy.ops.render.render(write_still=True)
+
+    # Live Battle Showcase: Cho-Z Valkyrie vs Bloody Longinus inside the WBBA Beystadium!
+    load_bbmodel_into_scene("cho_z_valkyrie_zenith_evolution", loc=(-0.48, 0.22, 0.175), rot_z_deg=25.0)
+    load_bbmodel_into_scene("bloody_longinus_13_jolt", loc=(0.48, -0.22, 0.175), rot_z_deg=-40.0)
+    scene.render.filepath = str(ART_RENDERS / "wbba_stadium_battle.png")
+    bpy.ops.render.render(write_still=True)
+
+    print("ALL 26 UPGRADED ANIME MODELS + WBBA BEYSTADIUM + BATTLE DIORAMA COMPLETE!")
 
 
 if __name__ == "__main__":

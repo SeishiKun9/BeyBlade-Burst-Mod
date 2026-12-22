@@ -1,0 +1,22 @@
+package com.beybladeburst.mod.registry;
+
+import com.beybladeburst.mod.BeybladeBurstMod;
+import com.beybladeburst.mod.block.BeystadiumBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public final class ModBlocks {
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(BeybladeBurstMod.MOD_ID);
+
+    public static final DeferredBlock<BeystadiumBlock> WBBA_BEYSTADIUM = BLOCKS.register(
+            "wbba_beystadium",
+            () -> new BeystadiumBlock(BlockBehaviour.Properties.of()
+                    .strength(1.5f, 6.0f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion())
+    );
+
+    private ModBlocks() {}
+}
