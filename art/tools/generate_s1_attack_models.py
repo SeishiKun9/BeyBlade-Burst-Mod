@@ -397,6 +397,60 @@ EMBLEM_GLYPHS: dict[str, list[str]] = {
         "................",
         "................",
     ],
+    "amaterios": [
+        ".......HH.......",
+        "..E....EE....E..",
+        "...EE.EHH.EE....",
+        "....EAPPPPAE....",
+        "..EEAPHHHHPAEE..",
+        ".EHHAPHAAHPAHHE.",
+        ".EHHAPHHHHPAHHE.",
+        "..EEAPHHHHPAEE..",
+        "....EAPPPPAE....",
+        "...EE.EHH.EE....",
+        "..E....EE....E..",
+        ".....AAHHAA.....",
+        "....AA.EE.AA....",
+        ".......HH.......",
+        "................",
+        "................",
+    ],
+    "fenrir": [
+        "................",
+        "..EE........EE..",
+        ".EHHHE....EHHHE.",
+        ".EHHPPAAAAHPPHE.",
+        "..EPPPPPPPPPPE..",
+        "..EPPHPPPPHPPE..",
+        "..EPPPPPPPPPPE..",
+        "...EPPAHHAPPE...",
+        "...E.PAHHAP.E...",
+        "....E.AAAA.E....",
+        "....EH.EE.HE....",
+        ".....EHHHHH.....",
+        "......EEEE......",
+        "................",
+        "................",
+        "................",
+    ],
+    "eclipse": [
+        ".......HH.......",
+        "..E..EEHHHEE....",
+        "...EEHHAAHHEE...",
+        "....EHH..AAHHE..",
+        "..EEAHH...AAHHE.",
+        ".EHHAHH....AAH..",
+        ".EHHAHH..HH.AA..",
+        "..EEAHH..HH.AA..",
+        "....EHH...AAHE..",
+        "...EEHHAAHHEE...",
+        "..E..EEHHHEE....",
+        ".......HH.......",
+        "................",
+        "................",
+        "................",
+        "................",
+    ],
 }
 
 
@@ -622,6 +676,9 @@ def build_driver_cubes(driver: str) -> list[dict[str, Any]]:
         cubes.append(cube("tip_sword_base", (-1.15, 0.0, -1.15), (1.15, 0.7, 1.15), "driver_tip", origin=(0, 0.35, 0)))
         for ang in (0, 90):
             cubes.append(cube(f"tip_sword_fin_{ang}", (-1.55, 0.24, -0.32), (1.55, 0.92, 0.32), "driver_body", rot=(0, ang + 45, 0), origin=(0, 0.6, 0)))
+    elif driver == "assault":
+        cubes.append(cube("tip_assault_base", (-1.12, 0.0, -1.12), (1.12, 0.72, 1.12), "driver_tip", origin=(0, 0.35, 0)))
+        cubes.append(cube("tip_assault_ring", (-1.45, 0.42, -1.45), (1.45, 0.88, 1.45), "driver_body", rot=(0, 45, 0), origin=(0, 0.65, 0)))
     else:
         raise ValueError(f"Unknown driver: {driver}")
     return cubes
@@ -662,6 +719,14 @@ def build_disc_cubes(disc: str, frame: str | None = None) -> list[dict[str, Any]
     elif disc == "heavy":
         cubes.append(cube("disc_heavy_a", (-3.7, 1.96, -3.7), (3.7, 3.15, 3.7), "disc_metal", origin=(0, 2.55, 0)))
         cubes.append(cube("disc_heavy_b", (-3.7, 1.99, -3.7), (3.7, 3.12, 3.7), "disc_metal", rot=(0, 45, 0), origin=(0, 2.55, 0)))
+    elif disc == "0":
+        cubes.append(cube("disc_zero_a", (-3.95, 1.94, -3.95), (3.95, 3.18, 3.95), "disc_metal", origin=(0, 2.55, 0)))
+        cubes.append(cube("disc_zero_b", (-3.95, 1.97, -3.95), (3.95, 3.15, 3.95), "disc_metal", rot=(0, 45, 0), origin=(0, 2.55, 0)))
+        for ang in (0, 180):
+            cubes.append(cube(f"disc_zero_lobe_{ang}", (-1.85, 1.96, 2.25), (1.85, 3.18, 4.55), "disc_metal", rot=(0, ang, 0), origin=(0, 2.55, 0)))
+    elif disc == "aero":
+        for ang in (0, 180):
+            cubes.append(cube(f"disc_aero_{ang}", (-1.85, 2.08, 1.75), (2.05, 3.04, 4.35), "disc_metal", rot=(0, ang + 14, 0), origin=(0, 2.55, 0)))
     elif disc in ("nine", "6", "7"):
         n_blades = {"nine": 9, "6": 6, "7": 7}[disc]
         for i in range(n_blades):
@@ -983,6 +1048,36 @@ def build_layer_cubes(spec: dict[str, Any]) -> tuple[list[dict[str, Any]], list[
             layer.append(cube(f"ra_low_{i}", (-1.95, 3.16, 1.95), (2.05, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
             layer.append(cube(f"ra_lunar_{i}", (-1.35, 3.92, 2.2), (2.55, 4.86, 5.75), "layer_metal", rot=(0, ang - 20, 0), origin=(0, 4.3, 0)))
             layer.append(cube(f"ra_cres_{i}", (1.25, 3.62, 3.9), (3.35, 4.78, 6.45), "layer_accent", rot=(0, ang - 34, 0), origin=(0, 4.3, 0)))
+
+    elif key in ("amaterios_aero_assault", "shining_amaterios_3_destroy", "shadow_amaterios_0_xtreme"):
+        # Iconic 4-wing celestial Amaterios sunburst silhouette (Single / God / Cho-Z Shadow metal-edged variants)
+        is_shadow = key == "shadow_amaterios_0_xtreme"
+        is_single = key == "amaterios_aero_assault"
+        outer_tile = "layer_metal" if is_shadow else "layer_edge"
+        for i, ang in enumerate((0, 90, 180, 270)):
+            if not is_single:
+                layer.append(cube(f"am_low_{i}", (-1.9, 3.16, 1.95), (1.9, 3.98, 5.2), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            y0_w = 3.22 if is_single else 3.92
+            y1_w = 4.46 if is_single else 4.88
+            layer.append(cube(f"am_wing_{i}", (-1.55, y0_w, 2.0), (1.85, y1_w, 5.65), "layer_primary" if is_single else "layer_accent", rot=(-8, ang - 12, 0), origin=(0, 4.2, 0)))
+            layer.append(cube(f"am_ray_{i}", (0.65, y0_w + 0.14, 4.15), (2.45, y1_w + 0.08, 6.45), outer_tile, rot=(-10, ang - 26, 0), origin=(0, 4.2, 0)))
+            layer.append(cube(f"am_crest_{i}", (-0.42, y1_w - 0.12, 2.15), (0.42, y1_w + 0.28, 5.25), "eye_gem" if is_shadow else "layer_edge", rot=(-6, ang, 0), origin=(0, 4.4, 0)))
+
+    elif key == "fang_fenrir_boost_jaggy":
+        # Iconic 4 jagged Wolf-Fang attack blades with raised silver-crimson canine crests
+        for i, ang in enumerate((0, 90, 180, 270)):
+            layer.append(cube(f"ff_low_{i}", (-2.1, 3.16, 1.9), (2.1, 3.96, 5.05), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"ff_fang_{i}", (-1.2, 3.92, 2.15), (1.75, 4.84, 5.55), "layer_accent", rot=(-10, ang - 14, 0), origin=(0, 4.3, 0)))
+            layer.append(cube(f"ff_tooth_{i}", (0.55, 3.72, 4.35), (2.15, 4.86, 6.35), "layer_edge", rot=(-14, ang - 26, 0), origin=(0, 4.3, 0)))
+
+    elif key == "duo_eclipse_12meteor_sword":
+        # Iconic fused Sun (Apollos Gold/Orange) + Moon (Artemis Indigo/Silver) split Attack Layer!
+        for i, ang in enumerate((0, 60, 120)):
+            layer.append(cube(f"de_sun_low_{i}", (-1.85, 3.16, 1.95), (1.85, 3.98, 5.15), "layer_accent", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"de_sun_flare_{i}", (-2.25, 3.92, 2.2), (1.45, 4.88, 6.25), "layer_edge", rot=(-8, ang + 18, 0), origin=(0, 4.3, 0)))
+        for i, ang in enumerate((180, 240, 300)):
+            layer.append(cube(f"de_moon_low_{i}", (-1.85, 3.16, 1.95), (1.85, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"de_moon_cres_{i}", (-1.45, 3.92, 2.2), (2.25, 4.88, 6.25), "layer_metal", rot=(-8, ang - 18, 0), origin=(0, 4.3, 0)))
     else:
         raise ValueError(f"Unknown model key: {key}")
 
@@ -1585,15 +1680,17 @@ ALL_ATTACK_ROSTER: list[dict[str, Any]] = [
     {"id": "odin_central_blow", "display_name": "Odin Central Blow", "hasbro_name": "Odax Central Blow", "blader": "Orochi Ginba", "series": "Beyblade Burst", "system": "single_layer", "spin": "right", "layer": "Odin", "disc": "central", "frame": None, "driver": "blow", "emblem": "odin", "stats": {"attack": 7, "burst": 7, "defense": 3, "weight": 5, "agility": 8, "stamina": 4}, "palette": {"primary": "#204084", "accent": "#3CB8DA", "edge": "#E8D46B", "metal": "#BEC6D0", "driver_body": "#244A94", "driver_tip": "#34ACC8", "core": "#14254A", "highlight": "#F4F9FF"}},
     {"id": "minoboros_oval_quake", "display_name": "Minoboros Oval Quake", "hasbro_name": "Minoboros Oval Quake", "blader": "Season 1 Single Layer", "series": "Beyblade Burst", "system": "single_layer", "spin": "right", "layer": "Minoboros", "disc": "oval", "frame": None, "driver": "quake", "emblem": "minoboros", "stats": {"attack": 8, "burst": 7, "defense": 2, "weight": 4, "agility": 9, "stamina": 2}, "palette": {"primary": "#BC2B2B", "accent": "#EE7F2D", "edge": "#E2B84A", "metal": "#A8B0BC", "driver_body": "#9E2828", "driver_tip": "#E86E28", "core": "#3E1A1C", "highlight": "#FFE08A"}},
     {"id": "xcalibur_force_xtreme", "display_name": "Xcalibur Force Xtreme", "hasbro_name": "Xcalius Force Xtreme", "blader": "Xander Shakadera", "series": "Beyblade Burst", "system": "single_layer", "spin": "right", "layer": "Xcalibur", "disc": "force", "frame": None, "driver": "xtreme", "emblem": "xcalibur", "metal_edge": True, "stats": {"attack": 9, "burst": 9, "defense": 2, "weight": 6, "agility": 8, "stamina": 2}, "palette": {"primary": "#C92432", "accent": "#F0BE32", "edge": "#D8E0EA", "eye": "#E62C3C", "metal": "#B6BFC9", "driver_body": "#B8222E", "driver_tip": "#D93232", "core": "#4E1824", "highlight": "#FFFFFF"}},
-    # === SEASON 1 DUAL LAYER (7) ===
+    {"id": "amaterios_aero_assault", "display_name": "Amaterios Aero Assault", "hasbro_name": "Amaterios Aero Assault", "blader": "Rare Single Layer", "series": "Beyblade Burst", "system": "single_layer", "spin": "right", "layer": "Amaterios", "disc": "aero", "frame": None, "driver": "assault", "emblem": "amaterios", "stats": {"attack": 9, "burst": 8, "defense": 2, "weight": 5, "agility": 9, "stamina": 3}, "palette": {"primary": "#F2F5FA", "accent": "#F4C22C", "edge": "#FF981A", "eye": "#E82C3C", "metal": "#C4CCD8", "driver_body": "#E8EEF5", "driver_tip": "#F4B824", "core": "#5A2814", "highlight": "#FFFFFF"}},
+    # === SEASON 1 DUAL LAYER (8) ===
     {"id": "victory_valkyrie_boost_variable", "display_name": "Victory Valkyrie Boost Variable", "hasbro_name": "Victory Valtryek V2 Boost Variable", "blader": "Valt Aoi", "series": "Beyblade Burst", "system": "dual_layer", "spin": "right", "layer": "Victory Valkyrie", "disc": "boost", "frame": None, "driver": "variable", "emblem": "valkyrie", "stats": {"attack": 9, "burst": 8, "defense": 2, "weight": 6, "agility": 10, "stamina": 3}, "palette": {"primary": "#1A50CA", "accent": "#46D6FC", "edge": "#F5C834", "eye": "#E22D3A", "metal": "#BFC7D4", "driver_body": "#1C56D6", "driver_tip": "#E23838", "core": "#122662", "highlight": "#FFF4B0"}},
     {"id": "dark_deathscyther_force_jaggy", "display_name": "Dark Deathscyther Force Jaggy", "hasbro_name": "Dark Doomscizor D2 Force Jaggy", "blader": "Daigo Kurogami", "series": "Beyblade Burst", "system": "dual_layer", "spin": "right", "layer": "Dark Deathscyther", "disc": "force", "frame": None, "driver": "jaggy", "emblem": "deathscyther", "stats": {"attack": 8, "burst": 7, "defense": 5, "weight": 6, "agility": 8, "stamina": 6}, "palette": {"primary": "#201C2A", "accent": "#8438CA", "edge": "#E0386E", "metal": "#A8B0BE", "driver_body": "#2A2438", "driver_tip": "#9040DA", "core": "#14101D", "highlight": "#F5A8FF"}},
     {"id": "obelisk_odin_triple_xtreme", "display_name": "Obelisk Odin Triple Xtreme", "hasbro_name": "Obelisk Odax O2 Triple Xtreme", "blader": "Orochi Ginba", "series": "Beyblade Burst", "system": "dual_layer", "spin": "right", "layer": "Obelisk Odin", "disc": "triple", "frame": None, "driver": "xtreme", "emblem": "odin", "stats": {"attack": 9, "burst": 8, "defense": 3, "weight": 6, "agility": 9, "stamina": 3}, "palette": {"primary": "#1E4292", "accent": "#32C6C6", "edge": "#EED05E", "metal": "#C0C8D4", "driver_body": "#2250A2", "driver_tip": "#2BB6B6", "core": "#132854", "highlight": "#F2FFFF"}},
     {"id": "xeno_xcalibur_magnum_impact", "display_name": "Xeno Xcalibur Magnum Impact", "hasbro_name": "Xeno Xcalius X2 Magnum Impact", "blader": "Xander Shakadera", "series": "Beyblade Burst", "system": "dual_layer", "spin": "right", "layer": "Xeno Xcalibur", "disc": "magnum", "frame": None, "driver": "impact", "emblem": "xcalibur", "metal_edge": True, "stats": {"attack": 10, "burst": 10, "defense": 2, "weight": 8, "agility": 8, "stamina": 2}, "palette": {"primary": "#BE202E", "accent": "#F2C034", "edge": "#DCE4EE", "eye": "#E42838", "metal": "#B0B9C6", "driver_body": "#A81E2A", "driver_tip": "#DC3434", "core": "#44151E", "highlight": "#FFFFFF"}},
     {"id": "mad_minoboros_quarter_quake", "display_name": "Mad Minoboros Quarter Quake", "hasbro_name": "Mad Minoboros M2 Quarter Quake", "blader": "Season 1 Dual Layer", "series": "Beyblade Burst", "system": "dual_layer", "spin": "right", "layer": "Mad Minoboros", "disc": "quarter", "frame": None, "driver": "quake", "emblem": "minoboros", "stats": {"attack": 9, "burst": 8, "defense": 2, "weight": 6, "agility": 9, "stamina": 2}, "palette": {"primary": "#C42828", "accent": "#EE8C2B", "edge": "#E6BE4C", "metal": "#A5AEBA", "driver_body": "#922424", "driver_tip": "#EA7E24", "core": "#361A1E", "highlight": "#FFE89E"}},
     {"id": "beast_behemoth_heavy_hold", "display_name": "Beast Behemoth Heavy Hold", "hasbro_name": "Beast Betromoth B2 Heavy Hold", "blader": "Ben Azuki", "series": "Beyblade Burst", "system": "dual_layer", "spin": "right", "layer": "Beast Behemoth", "disc": "heavy", "frame": None, "driver": "hold", "emblem": "behemoth", "stats": {"attack": 8, "burst": 8, "defense": 4, "weight": 8, "agility": 7, "stamina": 4}, "palette": {"primary": "#802036", "accent": "#E66A2A", "edge": "#EEB83E", "metal": "#9FA7B5", "driver_body": "#521E2E", "driver_tip": "#D85C26", "core": "#2C1622", "highlight": "#FFE38E"}},
+    {"id": "fang_fenrir_boost_jaggy", "display_name": "Fang Fenrir Boost Jaggy", "hasbro_name": "Fengriff F2 Boost Jaggy", "blader": "Season 1 Dual Layer", "series": "Beyblade Burst", "system": "dual_layer", "spin": "right", "layer": "Fang Fenrir", "disc": "boost", "frame": None, "driver": "jaggy", "emblem": "fenrir", "stats": {"attack": 9, "burst": 8, "defense": 3, "weight": 6, "agility": 9, "stamina": 3}, "palette": {"primary": "#262834", "accent": "#D8263C", "edge": "#DCE4F0", "eye": "#F4C230", "metal": "#B6C0CC", "driver_body": "#242632", "driver_tip": "#D8283E", "core": "#18141E", "highlight": "#FFFFFF"}},
     {"id": "lost_longinus_nine_spiral", "display_name": "Lost Longinus Nine Spiral", "hasbro_name": "Lost Luinor L2 Nine Spiral", "blader": "Lui Shirosagi", "series": "Beyblade Burst", "system": "dual_layer", "spin": "left", "layer": "Lost Longinus", "disc": "nine", "frame": None, "driver": "spiral", "emblem": "longinus", "metal_edge": True, "stats": {"attack": 10, "burst": 9, "defense": 3, "weight": 9, "agility": 9, "stamina": 3}, "palette": {"primary": "#E4ECF5", "accent": "#4AD0F2", "edge": "#D42C48", "eye": "#E6223C", "layer_metal": "#C8D2DE", "metal": "#B8C2D0", "driver_body": "#36B8DE", "driver_tip": "#E4F0FC", "core": "#D42C48", "highlight": "#FFFFFF"}},
-    # === SEASON 2 EVOLUTION / GOD LAYER (7) ===
+    # === SEASON 2 EVOLUTION / GOD LAYER (8) ===
     {"id": "god_valkyrie_6vortex_reboot", "display_name": "God Valkyrie 6Vortex Reboot", "hasbro_name": "Genesis Valtryek V3 6Vortex Reboot", "blader": "Valt Aoi", "series": "Beyblade Burst Evolution", "system": "god_layer", "spin": "right", "layer": "God Valkyrie", "disc": "6", "frame": "vortex", "driver": "reboot", "emblem": "valkyrie", "stats": {"attack": 10, "burst": 9, "defense": 3, "weight": 7, "agility": 9, "stamina": 4}, "palette": {"primary": "#1A52CE", "accent": "#44D8FF", "edge": "#F2C430", "eye": "#E22E3C", "frame": "#F06424", "metal": "#BCC4D0", "driver_body": "#E8EEF5", "driver_tip": "#E23434", "core": "#12265E", "highlight": "#FFF4A8"}},
     {"id": "strike_god_valkyrie_6vortex_ultimate_reboot", "display_name": "Strike God Valkyrie 6Vortex Ultimate Reboot", "hasbro_name": "Strike Valtryek V3 6Vortex Ultimate Reboot", "blader": "Valt Aoi", "series": "Beyblade Burst Evolution", "system": "god_layer", "spin": "right", "layer": "Strike God Valkyrie", "disc": "6", "frame": "vortex", "driver": "ultimate_reboot", "emblem": "valkyrie", "stats": {"attack": 11, "burst": 10, "defense": 3, "weight": 8, "agility": 10, "stamina": 4}, "palette": {"primary": "#1748BE", "accent": "#DE2E3C", "edge": "#F7CA36", "eye": "#FFF08A", "frame": "#F06424", "metal": "#C0C8D4", "driver_body": "#1B56D8", "driver_tip": "#E62E34", "core": "#112258", "highlight": "#FFF6B8"}},
     {"id": "killer_deathscyther_2vortex_hunter", "display_name": "Killer Deathscyther 2Vortex Hunter", "hasbro_name": "Krusher Doomscizor D3 2Vortex Hunter", "blader": "Daigo Kurogami", "series": "Beyblade Burst Evolution", "system": "god_layer", "spin": "right", "layer": "Killer Deathscyther", "disc": "2", "frame": "vortex", "driver": "hunter", "emblem": "deathscyther", "stats": {"attack": 9, "burst": 8, "defense": 4, "weight": 7, "agility": 9, "stamina": 5}, "palette": {"primary": "#211D2C", "accent": "#8236CC", "edge": "#A6F038", "frame": "#7E32C4", "metal": "#AEB6C2", "driver_body": "#1C1826", "driver_tip": "#8C38D8", "core": "#13101B", "highlight": "#E0FFA8"}},
@@ -1601,7 +1698,8 @@ ALL_ATTACK_ROSTER: list[dict[str, Any]] = [
     {"id": "nightmare_longinus_destroy", "display_name": "Nightmare Longinus Destroy", "hasbro_name": "Nightmare Luinor L3 Destroy", "blader": "Lui Shirosagi", "series": "Beyblade Burst Evolution", "system": "god_layer", "spin": "left", "layer": "Nightmare Longinus", "disc": "integrated", "frame": None, "driver": "destroy", "emblem": "longinus", "metal_edge": True, "stats": {"attack": 11, "burst": 10, "defense": 4, "weight": 11, "agility": 9, "stamina": 4}, "palette": {"primary": "#E6EEF8", "accent": "#38C8F2", "edge": "#E8B93A", "eye": "#E6223C", "layer_metal": "#CCD6E4", "metal": "#BCC6D4", "driver_body": "#1D56B8", "driver_tip": "#42CCF5", "core": "#D82442", "highlight": "#FFFFFF"}},
     {"id": "twin_nemesis_3hit_ultimate_reboot", "display_name": "Twin Nemesis 3Hit Ultimate Reboot", "hasbro_name": "Twin Noctemis N3 3Hit Ultimate Reboot", "blader": "Norman Tarver", "series": "Beyblade Burst Evolution", "system": "god_layer", "spin": "right", "layer": "Twin Nemesis", "disc": "3", "frame": "hit", "driver": "ultimate_reboot", "emblem": "nemesis", "stats": {"attack": 10, "burst": 9, "defense": 4, "weight": 8, "agility": 8, "stamina": 4}, "palette": {"primary": "#2C1E42", "accent": "#C82444", "edge": "#E8B838", "frame": "#B8203E", "metal": "#A8B0BE", "driver_body": "#241838", "driver_tip": "#D42A48", "core": "#181026", "highlight": "#FFE294"}},
     {"id": "beat_kukulcan_7under_hunter", "display_name": "Beat Kukulcan 7Under Hunter", "hasbro_name": "Beat Kukulcan K3 7Under Hunter", "blader": "Kurt Baratier", "series": "Beyblade Burst Evolution", "system": "god_layer", "spin": "right", "layer": "Beat Kukulcan", "disc": "7", "frame": "under", "driver": "hunter", "emblem": "kukulcan", "stats": {"attack": 10, "burst": 9, "defense": 4, "weight": 8, "agility": 9, "stamina": 4}, "palette": {"primary": "#1C7A52", "accent": "#D62B3C", "edge": "#F0C234", "frame": "#189462", "metal": "#B4BCC8", "driver_body": "#165C3E", "driver_tip": "#D42E3E", "core": "#103B28", "highlight": "#FFF0A6"}},
-    # === SEASON 3 TURBO / CHO-Z LAYER (7) ===
+    {"id": "shining_amaterios_3_destroy", "display_name": "Shining Amaterios 3 Destroy'", "hasbro_name": "Shining Amaterios A3 3 Destroy'", "blader": "Rare God Layer", "series": "Beyblade Burst Evolution", "system": "god_layer", "spin": "right", "layer": "Shining Amaterios", "disc": "3", "frame": None, "driver": "destroy", "emblem": "amaterios", "stats": {"attack": 11, "burst": 10, "defense": 3, "weight": 9, "agility": 9, "stamina": 4}, "palette": {"primary": "#F6F8FC", "accent": "#F8C828", "edge": "#E82C3C", "eye": "#FF4824", "metal": "#C8D0DC", "driver_body": "#F4C428", "driver_tip": "#E82A38", "core": "#5A1818", "highlight": "#FFFFFF"}},
+    # === SEASON 3 TURBO / CHO-Z LAYER (9) ===
     {"id": "winning_valkyrie_12_volcanic", "display_name": "Winning Valkyrie 12 Volcanic", "hasbro_name": "Wonder Valtryek V4 12 Volcanic", "blader": "Valt Aoi", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Winning Valkyrie", "disc": "12", "frame": None, "driver": "volcanic", "emblem": "valkyrie", "metal_edge": True, "stats": {"attack": 11, "burst": 10, "defense": 3, "weight": 10, "agility": 10, "stamina": 3}, "palette": {"primary": "#1C56D6", "accent": "#DF2C3C", "edge": "#F6C832", "eye": "#DF2C3C", "layer_metal": "#D6E0EC", "metal": "#B8C2CE", "driver_body": "#E23438", "driver_tip": "#F07038", "core": "#122966", "highlight": "#FFF6B8"}},
     {"id": "bloody_longinus_13_jolt", "display_name": "Bloody Longinus 13 Jolt", "hasbro_name": "Brutal Luinor L4 13 Jolt", "blader": "Lui Shirosagi", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "left", "layer": "Bloody Longinus", "disc": "13", "frame": None, "driver": "jolt", "emblem": "longinus", "metal_edge": True, "stats": {"attack": 12, "burst": 11, "defense": 4, "weight": 11, "agility": 10, "stamina": 3}, "palette": {"primary": "#EBF2FA", "accent": "#D82442", "edge": "#40CCF4", "eye": "#E61E3C", "layer_metal": "#D2DCE8", "metal": "#BAC4D2", "driver_body": "#2466CC", "driver_tip": "#DF2844", "core": "#C81E3C", "highlight": "#FFFFFF"}},
     {"id": "vise_leopard_12lift_destroy", "display_name": "Vise Leopard 12Lift Destroy", "hasbro_name": "Vise Leopard L4 12Lift Destroy", "blader": "Laban Vanot", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Vise Leopard", "disc": "12", "frame": "lift", "driver": "destroy", "emblem": "leopard", "stats": {"attack": 10, "burst": 10, "defense": 5, "weight": 10, "agility": 8, "stamina": 5}, "palette": {"primary": "#26232C", "accent": "#F0A824", "edge": "#D62E3E", "frame": "#E8981E", "layer_metal": "#CCD4E0", "metal": "#AEB6C4", "driver_body": "#24202A", "driver_tip": "#EEA622", "core": "#1A161E", "highlight": "#FFF0A0"}},
@@ -1609,6 +1707,8 @@ ALL_ATTACK_ROSTER: list[dict[str, Any]] = [
     {"id": "cho_z_valkyrie_zenith_evolution", "display_name": "Cho-Z Valkyrie Zenith Evolution", "hasbro_name": "Turbo Valtryek V5 Zenith Evolution", "blader": "Valt Aoi", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Cho-Z Valkyrie", "disc": "zenith", "frame": None, "driver": "evolution", "emblem": "valkyrie", "metal_edge": True, "stats": {"attack": 12, "burst": 11, "defense": 5, "weight": 12, "agility": 10, "stamina": 5}, "palette": {"primary": "#164CC8", "accent": "#E02C3C", "edge": "#F8CA34", "eye": "#F8CA34", "frame": "#DE2C3C", "layer_metal": "#D6E0EC", "metal": "#BAC4D2", "driver_body": "#1C56D6", "driver_tip": "#E43038", "core": "#10245C", "highlight": "#FFF8C0"}},
     {"id": "left_apollos_12meteor_sword", "display_name": "Left Apollos 12Meteor Sword", "hasbro_name": "Left Astro A4 12Meteor Sword", "blader": "Evel / Eclipse Duo", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "left", "layer": "Left Apollos", "disc": "12", "frame": "meteor", "driver": "sword", "emblem": "apollos", "stats": {"attack": 10, "burst": 9, "defense": 4, "weight": 10, "agility": 9, "stamina": 4}, "palette": {"primary": "#F2F4F8", "accent": "#F06E22", "edge": "#F4C22C", "frame": "#EE8A24", "layer_metal": "#DCE4EE", "metal": "#BEC6D2", "driver_body": "#E88222", "driver_tip": "#F4C430", "core": "#7A3414", "highlight": "#FFFFFF"}},
     {"id": "right_artemis_12meteor_sword", "display_name": "Right Artemis 12Meteor Sword", "hasbro_name": "Right Artemis A4 12Meteor Sword", "blader": "Evel / Eclipse Duo", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Right Artemis", "disc": "12", "frame": "meteor", "driver": "sword", "emblem": "artemis", "metal_edge": True, "stats": {"attack": 10, "burst": 9, "defense": 4, "weight": 10, "agility": 9, "stamina": 4}, "palette": {"primary": "#1E2B68", "accent": "#3CCCF0", "edge": "#C8D6E8", "frame": "#32BCE4", "layer_metal": "#D2DCE8", "metal": "#B8C2D0", "driver_body": "#24347A", "driver_tip": "#42D0F4", "core": "#121A42", "highlight": "#F4FFFF"}},
+    {"id": "duo_eclipse_12meteor_sword", "display_name": "Duo Eclipse 12Meteor Sword", "hasbro_name": "Duo Eclipse E4 12Meteor Sword", "blader": "Eclipse Twins", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Duo Eclipse", "disc": "12", "frame": "meteor", "driver": "sword", "emblem": "eclipse", "metal_edge": True, "stats": {"attack": 11, "burst": 10, "defense": 4, "weight": 11, "agility": 9, "stamina": 4}, "palette": {"primary": "#1E2B68", "accent": "#F06E22", "edge": "#F6C832", "frame": "#42C8F0", "layer_metal": "#D8E4F2", "metal": "#BCC6D4", "driver_body": "#28367A", "driver_tip": "#F4C22C", "core": "#181E42", "highlight": "#FFFFFF"}},
+    {"id": "shadow_amaterios_0_xtreme", "display_name": "Shadow Amaterios 0 Xtreme'", "hasbro_name": "Shadow Amaterios A4 0 Xtreme'", "blader": "Rare Cho-Z Layer", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Shadow Amaterios", "disc": "0", "frame": None, "driver": "xtreme", "emblem": "amaterios", "metal_edge": True, "stats": {"attack": 12, "burst": 11, "defense": 3, "weight": 11, "agility": 10, "stamina": 3}, "palette": {"primary": "#181620", "accent": "#D81834", "edge": "#F4C22C", "eye": "#FF1E3C", "layer_metal": "#C8D0DC", "metal": "#AEB6C4", "driver_body": "#1C1824", "driver_tip": "#E61E38", "core": "#100E16", "highlight": "#FFE88A"}},
 ]
 
 S1_ATTACK_ROSTER = ALL_ATTACK_ROSTER
@@ -1624,7 +1724,7 @@ SYS_DIR = {
 
 def validate_outputs(catalog: list[dict[str, Any]], anim_data: dict[str, Any]) -> None:
     expected_bones = {"root", "performance_tip", "weight_disc", "top_layer", "center_emblem", "effects"}
-    assert len(catalog) == 26
+    assert len(catalog) == 31
     for entry in catalog:
         mid = entry["id"]
         era = SYS_DIR[entry["system"]]

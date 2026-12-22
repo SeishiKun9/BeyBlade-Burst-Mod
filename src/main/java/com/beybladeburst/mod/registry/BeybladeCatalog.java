@@ -200,7 +200,13 @@ public final class BeybladeCatalog {
                     BeybladeSkill.saber("Saber Impact", 0.41f, 1.90f, 1, 13f, 29),
                     BeybladeSkill.saber("One-Hit Saber", 0.46f, 2.25f, 2, 19f, 36)),
 
-            // ================= Burst Season 1 — Dual Layer (7) =================
+            atk("amaterios_aero_assault", "Amaterios Aero Assault", "Beyblade Burst", "Single Layer", false,
+                    9, 8, 2, 5, 9, 3, 0xFFD828, 0xFFF4C0,
+                    BeybladeSkill.rush("Sunbeam Dash", 0.35f, 1.50f, 7f),
+                    BeybladeSkill.meteor("Solar Assault", 0.40f, 1.80f, 1, 12f, 27),
+                    BeybladeSkill.flashWhip("Amaterios Flare", 0.45f, 2.10f, 2, 17f, 34)),
+
+            // ================= Burst Season 1 — Dual Layer (8) =================
             atk("victory_valkyrie_boost_variable", "Victory Valkyrie Boost Variable", "Beyblade Burst", "Dual Layer", false,
                     9, 8, 2, 6, 10, 3, 0x1A78FF, 0xFFC820,
                     BeybladeSkill.rush("Rush Launch", 0.36f, 1.50f, 7f),
@@ -236,6 +242,12 @@ public final class BeybladeCatalog {
                     BeybladeSkill.rush("Beast Fang", 0.33f, 1.55f, 7f),
                     BeybladeSkill.saber("Savage Charge", 0.38f, 1.85f, 1, 12f, 28),
                     BeybladeSkill.quake("Behemoth Crush", 0.42f, 2.15f, 2, 17f, 34)),
+
+            atk("fang_fenrir_boost_jaggy", "Fang Fenrir Boost Jaggy", "Beyblade Burst", "Dual Layer", false,
+                    9, 8, 3, 6, 9, 3, 0xE82838, 0xD8E4F8,
+                    BeybladeSkill.rush("Wolf Fang Rush", 0.36f, 1.55f, 7f),
+                    BeybladeSkill.springBound("Jaggy Bite", 0.40f, 1.85f, 1, 12f, 27),
+                    BeybladeSkill.saber("Fenrir Howl Crash", 0.45f, 2.15f, 2, 17f, 34)),
 
             atk("lost_longinus_nine_spiral", "Lost Longinus Nine Spiral", "Beyblade Burst", "Dual Layer", true,
                     10, 9, 3, 9, 9, 3, 0x38DCFF, 0xE8F8FF,
@@ -286,7 +298,13 @@ public final class BeybladeCatalog {
                     BeybladeSkill.springBound("Kukulcan Strike", 0.42f, 1.90f, 1, 13f, 29),
                     BeybladeSkill.flashWhip("Winged Serpent Whip", 0.46f, 2.25f, 2, 18f, 35)),
 
-            // ================= Beyblade Burst Turbo — Cho-Z Layer (7) =================
+            atk("shining_amaterios_3_destroy", "Shining Amaterios 3 Destroy'", "Beyblade Burst Evolution", "God Layer", false,
+                    11, 10, 3, 9, 9, 4, 0xFFE030, 0xFF3828,
+                    BeybladeSkill.rush("Shining Rush", 0.38f, 1.65f, 8f),
+                    BeybladeSkill.dragonSpiral("Radiant Destroy", 0.43f, 2.00f, 1, 13f, 29),
+                    BeybladeSkill.flashWhip("Amaterios Nova", 0.48f, 2.35f, 2, 19f, 35)),
+
+            // ================= Beyblade Burst Turbo — Cho-Z Layer (9) =================
             atk("winning_valkyrie_12_volcanic", "Winning Valkyrie 12 Volcanic", "Beyblade Burst Turbo", "Cho-Z Layer", false,
                     11, 10, 3, 10, 10, 3, 0x1088FF, 0xFFAA10,
                     BeybladeSkill.saber("Winning Slash", 0.39f, 1.70f, 1, 8f, 25),
@@ -327,7 +345,19 @@ public final class BeybladeCatalog {
                     10, 9, 4, 10, 9, 4, 0xA8D8FF, 0x5868FF,
                     BeybladeSkill.meteor("Lunar Dash", 0.37f, 1.60f, 0, 8f, 24),
                     BeybladeSkill.scythe("Meteor Crescent", 0.42f, 1.95f, 1, 13f, 29),
-                    BeybladeSkill.meteor("Eclipse Moonfall", 0.47f, 2.30f, 2, 18f, 35))
+                    BeybladeSkill.meteor("Eclipse Moonfall", 0.47f, 2.30f, 2, 18f, 35)),
+
+            atk("duo_eclipse_12meteor_sword", "Duo Eclipse 12Meteor Sword", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                    11, 10, 4, 11, 9, 4, 0xFFD428, 0x5868FF,
+                    BeybladeSkill.scythe("Twin Eclipse Slash", 0.39f, 1.70f, 1, 9f, 25),
+                    BeybladeSkill.meteor("Sun-Moon Vortex", 0.44f, 2.05f, 1, 14f, 29),
+                    BeybladeSkill.flashWhip("Total Eclipse Burst", 0.49f, 2.40f, 2, 19f, 36)),
+
+            atk("shadow_amaterios_0_xtreme", "Shadow Amaterios 0 Xtreme'", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                    12, 11, 3, 11, 10, 3, 0xFF1A3C, 0x5A189A,
+                    BeybladeSkill.rush("Shadow Xtreme", 0.40f, 1.75f, 9f),
+                    BeybladeSkill.scythe("Eclipse Reap", 0.45f, 2.10f, 2, 14f, 29),
+                    BeybladeSkill.saber("Dark Solar Annihilation", 0.51f, 2.48f, 3, 20f, 37))
     );
 
     public static final Map<String, BeybladeSpec> BY_ID = buildMap();
