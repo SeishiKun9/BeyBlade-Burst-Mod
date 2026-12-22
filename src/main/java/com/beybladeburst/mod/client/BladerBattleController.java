@@ -293,34 +293,59 @@ public final class BladerBattleController {
         int auraPrimary = 0xFF000000 | spec.primaryTrailRgb();
         int auraSecondary = 0xFF000000 | spec.secondaryTrailRgb();
 
-        // Top-Center Minecraft BossBar for PvP Opponent Beyblade!
+        // Top-Center Minecraft BossBar for PvP Opponent Beyblade + Real-Time Skill Telegraph!
         BeybladeEntity foe = findActiveOpponentBey(mc, bey);
         if (foe != null) {
             BeybladeCatalog.BeybladeSpec foeSpec = foe.getSpec();
             float foeHpRatio = Math.max(0.0f, Math.min(1.0f, foe.getBeyHealth() / foe.getBeyMaxHealth()));
             float foeStaRatio = Math.max(0.0f, Math.min(1.0f, foe.getStamina() / Math.max(1.0f, foe.getMaxStamina())));
-            int bossW = 196;
+            int foeCmd = foe.getActiveCommand();
+            int foeSkillIdx = foe.getActiveSkillIndex();
+            String telegraph = null;
+            int teleColor = 0xFFFFD866;
+            if (foeCmd == BeybladeCommandPayload.CMD_ATTACK) {
+                BeybladeCatalog.BeybladeSkill fsk = foeSkillIdx >= 0 ? foeSpec.getAttackSkill(foeSkillIdx) : null;
+                telegraph = "⚠ INCOMING: " + (fsk != null ? fsk.name().toUpperCase() : "ATTACK") + "!! [2=PARRY / 3=EVADE]";
+                teleColor = 0xFFFF5555;
+            } else if (foeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+                BeybladeCatalog.BeybladeSkill fsk = foeSkillIdx >= 0 ? foeSpec.getDefendSkill(foeSkillIdx) : null;
+                telegraph = "🛡 GUARDING: " + (fsk != null ? fsk.name().toUpperCase() : "COUNTER GUARD");
+                teleColor = 0xFF66EEFF;
+            } else if (foeCmd == BeybladeCommandPayload.CMD_EVADE) {
+                telegraph = "💨 EVADING!";
+                teleColor = 0xFF78FF88;
+            }
+
+            String foeTitle = "VS " + (foe.isAiBot() ? "[BOT] " : "") + foeSpec.displayName() + "  HP " + Math.round(foeHpRatio * 100.0f) + "%";
+            int bossW = Math.max(204, Math.max(font.width(foeTitle) + 8, telegraph != null ? font.width(telegraph) + 8 : 0));
             int bx = (sw - bossW) / 2;
             int by = 8;
-            McUiHelper.drawHudFrame(gg, bx - 4, by - 3, bossW + 8, 28, 0xFFAA3030);
-            String foeTitle = "VS " + foeSpec.displayName() + "  HP " + Math.round(foeHpRatio * 100.0f) + "%";
-            gg.drawString(font, foeTitle, (sw - font.width(foeTitle)) / 2, by, 0xFFFF7878, true);
+            int boxH = telegraph != null ? 39 : 28;
+            McUiHelper.drawHudFrame(gg, bx - 4, by - 3, bossW + 8, boxH, foeCmd == BeybladeCommandPayload.CMD_ATTACK ? 0xFFFF4444 : 0xFFAA3030);
+            gg.drawString(font, foeTitle, (sw - font.width(foeTitle)) / 2, by, 0xFFFF8080, true);
             McUiHelper.drawMinecraftBar(gg, bx, by + 10, bossW, 6, foeHpRatio, 0xFFD42828, 0xFFFF7A7A, foeSpec.burstResistanceClicks());
             McUiHelper.drawMinecraftBar(gg, bx, by + 17, bossW, 4, foeStaRatio, 0xFF56C838, 0xFFA6FF78, 1);
+            if (telegraph != null) {
+                gg.drawString(font, telegraph, (sw - font.width(telegraph)) / 2, by + 24, teleColor, true);
+            }
         }
 
-        // Bottom Minecraft Hotbar-Styled Battle Dock + Dedicated HEALTH / DEFENSE / STAMINA Status Panel!
+        // Bottom Minecraft Hotbar-Styled Battle Dock + Dedicated HEALTH / DEFENSE / STAMINA / RESONANCE Status Panel!
+        float res = Math.max(0.0f, Math.min(100.0f, bey.getResonance()));
+        float resRatio = res / 100.0f;
+        boolean awakenedReady = res >= 100.0f;
+
         int cardW = 94;
         int cardH = 30;
         int gap = 5;
         int totalW = cardW * 3 + gap * 2;
         int startX = (sw - totalW) / 2;
         int cardY = sh - cardH - 13;
-        int statusH = 34;
+        int statusH = 44;
         int statusY = cardY - statusH - 3;
 
-        // Outer Minecraft-style stone/obsidian hotbar & status frame
-        McUiHelper.drawHudFrame(gg, startX - 5, statusY - 4, totalW + 10, statusH + cardH + 20, 0xFF7A7A7A);
+        // Outer Minecraft-style stone/obsidian hotbar & status frame (glows gold when Resonance 100% Awakened!)
+        McUiHelper.drawHudFrame(gg, startX - 5, statusY - 4, totalW + 10, statusH + cardH + 20, awakenedReady ? 0xFFFFCC33 : 0xFF7A7A7A);
 
         // Header line: Mode + Beyblade Name + Type
         String modeLabel = (mode == BeystadiumBlock.StadiumMode.PVP ? "PVP" : "TRAINING")
@@ -333,8 +358,8 @@ public final class BladerBattleController {
 
         // 3 Dedicated Minecraft-Style Beyblade Status Bars: HEALTH | DEFENSE | STAMINA!
         int colW = (totalW - 10) / 3;
-        int rowLblY = statusY + 11;
-        int rowBarY = statusY + 21;
+        int rowLblY = statusY + 10;
+        int rowBarY = statusY + 19;
 
         // 1) HEALTH (Heart Icon + HP % + Lock pips)
         int hX = startX;
@@ -358,6 +383,13 @@ public final class BladerBattleController {
         McUiHelper.drawMinecraftBar(gg, sX, rowBarY, colW, 7, staRatio,
                 staRatio > 0.45f ? 0xFF4CC832 : (staRatio > 0.22f ? 0xFFE4A820 : 0xFFD83030),
                 staRatio > 0.45f ? 0xFFA8FF78 : 0xFFFFE488, 5);
+
+        // 4) RESONANCE / AWAKENING GAUGE (full-width slim XP/Boss strip below HP/DEF/STA!)
+        int resY = statusY + 29;
+        String resLbl = awakenedReady ? "✦ RESONANCE 100% — NEXT SKILL AWAKENED!" : ("✦ RESONANCE " + Math.round(res) + "%");
+        gg.drawString(font, resLbl, startX, resY, awakenedReady ? 0xFFFFE044 : 0xFFD8B8FF, true);
+        McUiHelper.drawMinecraftBar(gg, startX, resY + 9, totalW, 5, resRatio,
+                awakenedReady ? 0xFFF2B820 : 0xFF8C42D8, awakenedReady ? 0xFFFFFFAA : 0xFFD8A0FF, 4);
 
         if (activeMenu == MENU_ATTACK_SKILLS && !spec.attackSkills().isEmpty()) {
             List<BeybladeCatalog.BeybladeSkill> skills = spec.attackSkills();

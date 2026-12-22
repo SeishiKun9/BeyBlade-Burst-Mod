@@ -3,7 +3,9 @@ package com.beybladeburst.mod.block;
 import com.beybladeburst.mod.entity.BeybladeEntity;
 import com.beybladeburst.mod.item.BeybladeItem;
 import com.beybladeburst.mod.item.LauncherItem;
+import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModBlocks;
+import com.beybladeburst.mod.registry.ModEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -73,6 +75,19 @@ public class BeystadiumBlock extends Block implements EntityBlock {
     public static final double INNER_DISH_RADIUS = 2.68;
     public static final double POCKET_RINGOUT_RADIUS = 2.82;
     public static final double ARENA_SEARCH_RADIUS = 3.85;
+
+    private static final List<String> BOT_SPARRING_IDS = List.of(
+            "victory_valkyrie_boost_variable",
+            "lost_longinus_nine_spiral",
+            "kreis_satan_2glaive_loop",
+            "strike_god_valkyrie_6vortex_ultimate_reboot",
+            "nightmare_longinus_destroy",
+            "emperor_forneus_0_yard",
+            "cho_z_valkyrie_zenith_evolution",
+            "revive_phoenix_10_friction",
+            "dead_phoenix_0_atomic",
+            "buster_xcalibur_1dash_sword"
+    );
 
     private static final VoxelShape CENTER_PIT_SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 2.8, 16.0);
 
@@ -261,13 +276,58 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 return InteractionResult.CONSUME;
             }
 
+            // SHIFT + RIGHT-CLICK (empty hand) on a PVP stadium spawns a smart WBBA AI Sparring Bot for solo 1v1 battles!
+            if (current == StadiumMode.PVP && player.isShiftKeyDown() && main.isEmpty()) {
+                List<BeybladeEntity> active = level.getEntitiesOfClass(
+                        BeybladeEntity.class,
+                        getArenaBox(centerPos),
+                        b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                );
+                boolean botAlreadyActive = active.stream().anyMatch(BeybladeEntity::isAiBot);
+                if (botAlreadyActive || active.size() >= 2) {
+                    player.displayClientMessage(
+                            Component.literal("PVP Stadium already has an active opponent!").withStyle(ChatFormatting.RED),
+                            true
+                    );
+                    return InteractionResult.CONSUME;
+                }
+                int pickIdx = 0;
+                if (level.getBlockEntity(centerPos) instanceof BeystadiumBlockEntity stBe) {
+                    pickIdx = stBe.nextBotRosterIndex(BOT_SPARRING_IDS.size());
+                }
+                BeybladeCatalog.BeybladeSpec botSpec = BeybladeCatalog.getOrDefault(BOT_SPARRING_IDS.get(pickIdx));
+                BeybladeEntity bot = ModEntities.BEYBLADE.get().create(level);
+                if (bot != null) {
+                    double angle = (pickIdx * 1.35) % (Math.PI * 2.0);
+                    double dropR = botSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.65 : 1.45;
+                    double sx = centerPos.getX() + 0.5 + Math.cos(angle) * dropR;
+                    double sz = centerPos.getZ() + 0.5 + Math.sin(angle) * dropR;
+                    double sy = centerPos.getY() + getBowlFloorY(dropR) + 0.35;
+                    double spinSign = botSpec.leftSpin() ? -1.0 : 1.0;
+                    double tx = -Math.sin(angle) * spinSign;
+                    double tz = Math.cos(angle) * spinSign;
+                    double spd = botSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.09 : 0.17;
+                    bot.setPos(sx, sy, sz);
+                    bot.initializeBotLaunch(botSpec, new Vec3(tx * spd, -0.05, tz * spd), "WBBA Bot");
+                    level.addFreshEntity(bot);
+                    level.playSound(null, centerPos, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.85f, 1.35f);
+                    bot.announceNearby(Component.literal(
+                            "★ WBBA BOT CHALLENGER: " + botSpec.displayName() + " (" + botSpec.type().label() + ") entered the arena! Launch yours!"
+                    ).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+                }
+                return InteractionResult.CONSUME;
+            }
+
             StadiumMode next = current.nextMode();
             level.setBlock(centerPos, state.setValue(MODE, next), Block.UPDATE_ALL);
+            if (level.getBlockEntity(centerPos) instanceof BeystadiumBlockEntity stBe) {
+                stBe.resetMatchScore();
+            }
             level.playSound(null, centerPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.65f, next == StadiumMode.PVP ? 1.35f : 1.0f);
 
             Component msg = next == StadiumMode.PVP
-                    ? Component.literal("Stadium Mode set to PVP (1v1 Match — Burst +2 / Ring-Out +1 / Survivor +1)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                    : Component.literal("Stadium Mode set to TRAINING (Stamina Test — Right-Click stadium to stop)").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
+                    ? Component.literal("Stadium Mode: PVP (First to 3 pts! Shift+Empty-Hand click to summon WBBA Bot!)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                    : Component.literal("Stadium Mode: TRAINING (Stamina Test — Right-Click stadium to stop)").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
             player.displayClientMessage(msg, true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
