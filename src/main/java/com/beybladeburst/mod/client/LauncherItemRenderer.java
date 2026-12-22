@@ -5,6 +5,7 @@ import com.beybladeburst.mod.item.BeybladeItem;
 import com.beybladeburst.mod.item.LauncherItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -32,9 +33,10 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Custom item renderer for all 5 Beyblade Launchers:
- * renders the 3D Launcher model and, whenever a Beyblade is loaded onto it,
- * renders that exact Beyblade's 3D GeckoLib model physically locked onto the launcher's twin prongs underneath.
+ * Custom 3D item renderer for all 26 Beyblades and all 5 Beyblade Launchers:
+ * - Standalone Beyblade items render in full 3D in hand, hotbar, ground, and item frames.
+ * - Loaded Launchers render both the 3D Launcher AND the exact loaded 3D Beyblade locked onto the prongs underneath,
+ *   leveling the launcher horizontally when the Blader locks into the two-handed third-person launching stance.
  */
 public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final Map<Item, BakedModel> UNWRAPPED_LAUNCHER_MODELS = new IdentityHashMap<>();
@@ -76,6 +78,27 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             return;
         }
 
+        String loadedId = LauncherItem.getLoadedBeybladeId(stack);
+        boolean sword = stack.getItem() instanceof LauncherItem launcher && launcher.isSwordStyle();
+        boolean thirdPersonStance = loadedId != null
+                && (displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                || displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
+
+        poseStack.pushPose();
+        if (thirdPersonStance) {
+            // In CROSSBOW_HOLD / BOW_AND_ARROW launching stance, the arm pitches up -90 deg straight forward.
+            // Cancel the hanging-arm +90 deg X rotation so the white BeyLogger points straight forward
+            // and the loaded 3D Beyblade hangs straight down over the stadium!
+            poseStack.translate(0.5f, 0.5f, 0.5f);
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0f));
+            poseStack.translate(-0.5f, -0.5f, -0.5f);
+            if (sword) {
+                poseStack.translate(0.0f, -0.52f, -0.58f);
+            } else {
+                poseStack.translate(0.0f, -0.05f, -0.22f);
+            }
+        }
+
         BakedModel launcherModel = UNWRAPPED_LAUNCHER_MODELS.get(stack.getItem());
         if (launcherModel != null) {
             VertexConsumer vc = ItemRenderer.getFoilBufferDirect(
@@ -89,20 +112,17 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             );
         }
 
-        String loadedId = LauncherItem.getLoadedBeybladeId(stack);
-        if (loadedId == null) {
-            return;
+        if (loadedId != null) {
+            float prongX = 8.0f / 16.0f;
+            float prongY = (sword ? -1.4f : -2.6f) / 16.0f;
+            float prongZ = (sword ? 7.0f : 7.2f) / 16.0f;
+
+            poseStack.pushPose();
+            poseStack.translate(prongX, prongY, prongZ);
+            poseStack.scale(0.90f, 0.90f, 0.90f);
+            renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay);
+            poseStack.popPose();
         }
-
-        boolean sword = stack.getItem() instanceof LauncherItem launcher && launcher.isSwordStyle();
-        float prongX = 8.0f / 16.0f;
-        float prongY = (sword ? -0.4f : -1.5f) / 16.0f;
-        float prongZ = (sword ? 7.0f : 7.2f) / 16.0f;
-
-        poseStack.pushPose();
-        poseStack.translate(prongX, prongY, prongZ);
-        poseStack.scale(0.82f, 0.82f, 0.82f);
-        renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
@@ -137,7 +157,7 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             int packedLight,
             int packedOverlay
     ) {
-        // Render directly from static cube geometry so world entity spin/burst animations never distort the loaded item.
+        // Render directly from static cube geometry so world entity spin/burst animations never distort the item.
         for (GeoCube cube : bone.getCubes()) {
             poseStack.pushPose();
             RenderUtil.translateToPivotPoint(poseStack, cube);

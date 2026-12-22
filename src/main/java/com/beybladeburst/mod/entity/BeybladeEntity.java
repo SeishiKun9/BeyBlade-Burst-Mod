@@ -340,6 +340,19 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 vRad = Math.max(-0.18, Math.min(0.18, vRad));
                 vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
 
+                // In PvP / multi-Beyblade battles, gently bias Attack trajectories to intercept the active opponent
+                if (spinRatio > 0.25 && clashCooldown == 0) {
+                    BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
+                    if (foe != null) {
+                        Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
+                        double foeDist = toFoe.length();
+                        if (foeDist > 0.45 && foeDist < 4.5) {
+                            double hunt = 0.014 + spec.attack() * 0.0012;
+                            vel = vel.add(toFoe.x / foeDist * hunt, 0.0, toFoe.z / foeDist * hunt);
+                        }
+                    }
+                }
+
                 // Subtle Tornado Ridge friction sparks during a high-RPM PERFECT launch
                 if (launchGradeScale >= 1.3f && spinRatio > 0.65 && dist > 1.75 && this.spinTicks % 6 == 0 && this.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.08, this.getZ(), 1, 0.05, 0.02, 0.05, 0.02);

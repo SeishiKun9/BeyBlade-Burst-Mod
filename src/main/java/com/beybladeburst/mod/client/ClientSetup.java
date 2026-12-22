@@ -5,9 +5,15 @@ import com.beybladeburst.mod.item.LauncherItem;
 import com.beybladeburst.mod.registry.ModBlockEntities;
 import com.beybladeburst.mod.registry.ModEntities;
 import com.beybladeburst.mod.registry.ModItems;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -51,6 +57,12 @@ public final class ClientSetup {
                     public boolean isCustomRenderer() {
                         return true;
                     }
+
+                    @Override
+                    public BakedModel applyTransform(ItemDisplayContext context, PoseStack poseStack, boolean applyLeftHandTransform) {
+                        super.applyTransform(context, poseStack, applyLeftHandTransform);
+                        return this;
+                    }
                 });
             }
         }
@@ -58,17 +70,37 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
-        IClientItemExtensions customRendererExt = new IClientItemExtensions() {
+        IClientItemExtensions launcherExt = new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return LauncherItemRenderer.getInstance();
+            }
+
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack itemStack) {
+                if (LauncherItem.getLoadedBeybladeId(itemStack) != null) {
+                    if (entity.isUsingItem() && entity.getUsedItemHand() == hand) {
+                        // Actively pulling back the string/ripcord on "3... 2... 1... LET IT RIP!"
+                        return HumanoidModel.ArmPose.BOW_AND_ARROW;
+                    }
+                    // Locked in a two-handed ready anime launching stance visible in 3rd person & to opponents!
+                    return HumanoidModel.ArmPose.CROSSBOW_HOLD;
+                }
+                return HumanoidModel.ArmPose.ITEM;
+            }
+        };
+        for (DeferredItem<LauncherItem> holder : allLaunchers()) {
+            event.registerItem(launcherExt, holder.get());
+        }
+
+        IClientItemExtensions beybladeExt = new IClientItemExtensions() {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return LauncherItemRenderer.getInstance();
             }
         };
-        for (DeferredItem<LauncherItem> holder : allLaunchers()) {
-            event.registerItem(customRendererExt, holder.get());
-        }
         for (var beyHolder : ModItems.BEYBLADES.values()) {
-            event.registerItem(customRendererExt, beyHolder.get());
+            event.registerItem(beybladeExt, beyHolder.get());
         }
     }
 
