@@ -58,14 +58,17 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
-        IClientItemExtensions launcherExt = new IClientItemExtensions() {
+        IClientItemExtensions customRendererExt = new IClientItemExtensions() {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return LauncherItemRenderer.getInstance();
             }
         };
         for (DeferredItem<LauncherItem> holder : allLaunchers()) {
-            event.registerItem(launcherExt, holder.get());
+            event.registerItem(customRendererExt, holder.get());
+        }
+        for (var beyHolder : ModItems.BEYBLADES.values()) {
+            event.registerItem(customRendererExt, beyHolder.get());
         }
     }
 

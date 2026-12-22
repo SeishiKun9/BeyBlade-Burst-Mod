@@ -1588,7 +1588,23 @@ def main() -> None:
         (ART_TEX / "beyblades").mkdir(parents=True, exist_ok=True)
         bb_json = json.dumps(make_bbmodel(spec, png_bytes, bones), indent=2)
         geo_json = json.dumps(make_geo_json(spec, bones), indent=2)
-        item_model = json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/{mid}"}}, indent=2)
+        item_model = json.dumps(
+            {
+                "parent": "minecraft:builtin/entity",
+                "gui_light": "side",
+                "textures": {"particle": f"{MOD_ID}:item/{mid}"},
+                "display": {
+                    "gui": {"rotation": [52, 35, 0], "translation": [0, 0.5, 0], "scale": [1.35, 1.35, 1.35]},
+                    "firstperson_righthand": {"rotation": [42, 20, -12], "translation": [0.5, 3.0, 0.5], "scale": [1.05, 1.05, 1.05]},
+                    "firstperson_lefthand": {"rotation": [42, -20, 12], "translation": [0.5, 3.0, 0.5], "scale": [1.05, 1.05, 1.05]},
+                    "thirdperson_righthand": {"rotation": [90, 0, 0], "translation": [0.0, 2.5, 1.2], "scale": [0.85, 0.85, 0.85]},
+                    "thirdperson_lefthand": {"rotation": [90, 0, 0], "translation": [0.0, 2.5, 1.2], "scale": [0.85, 0.85, 0.85]},
+                    "ground": {"rotation": [0, 0, 0], "translation": [0, 2.0, 0], "scale": [0.90, 0.90, 0.90]},
+                    "fixed": {"rotation": [90, 0, 0], "translation": [0, 0, -1.5], "scale": [1.35, 1.35, 1.35]},
+                },
+            },
+            indent=2,
+        )
 
         (bb_dir / f"{mid}.bbmodel").write_text(bb_json, encoding="utf-8")
         (ART_TEX / "beyblades" / f"{mid}.png").write_bytes(png_bytes)

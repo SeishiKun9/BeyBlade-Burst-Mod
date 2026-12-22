@@ -1,6 +1,7 @@
 package com.beybladeburst.mod.client;
 
 import com.beybladeburst.mod.BeybladeBurstMod;
+import com.beybladeburst.mod.item.BeybladeItem;
 import com.beybladeburst.mod.item.LauncherItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -66,6 +67,15 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             int packedLight,
             int packedOverlay
     ) {
+        // Standalone 3D Beyblade item (hand, hotbar GUI, ground, and item frames!)
+        if (stack.getItem() instanceof BeybladeItem beyItem) {
+            poseStack.pushPose();
+            poseStack.translate(0.5f, 0.34f, 0.5f);
+            renderGeoBeyblade(beyItem.getSpec().id(), poseStack, buffer, packedLight, packedOverlay);
+            poseStack.popPose();
+            return;
+        }
+
         BakedModel launcherModel = UNWRAPPED_LAUNCHER_MODELS.get(stack.getItem());
         if (launcherModel != null) {
             VertexConsumer vc = ItemRenderer.getFoilBufferDirect(
@@ -84,19 +94,6 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             return;
         }
 
-        ResourceLocation geoLoc = ResourceLocation.fromNamespaceAndPath(
-                BeybladeBurstMod.MOD_ID, "geo/" + loadedId + ".geo.json"
-        );
-        BakedGeoModel geoModel = GeckoLibCache.getBakedModels().get(geoLoc);
-        if (geoModel == null) {
-            return;
-        }
-
-        ResourceLocation texLoc = ResourceLocation.fromNamespaceAndPath(
-                BeybladeBurstMod.MOD_ID, "textures/entity/" + loadedId + ".png"
-        );
-        VertexConsumer beyConsumer = buffer.getBuffer(RenderType.entityCutoutNoCull(texLoc));
-
         boolean sword = stack.getItem() instanceof LauncherItem launcher && launcher.isSwordStyle();
         float prongX = 8.0f / 16.0f;
         float prongY = (sword ? -0.4f : -1.5f) / 16.0f;
@@ -105,10 +102,32 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
         poseStack.pushPose();
         poseStack.translate(prongX, prongY, prongZ);
         poseStack.scale(0.82f, 0.82f, 0.82f);
+        renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
+    }
+
+    private void renderGeoBeyblade(
+            String beyId,
+            PoseStack poseStack,
+            MultiBufferSource buffer,
+            int packedLight,
+            int packedOverlay
+    ) {
+        ResourceLocation geoLoc = ResourceLocation.fromNamespaceAndPath(
+                BeybladeBurstMod.MOD_ID, "geo/" + beyId + ".geo.json"
+        );
+        BakedGeoModel geoModel = GeckoLibCache.getBakedModels().get(geoLoc);
+        if (geoModel == null) {
+            return;
+        }
+
+        ResourceLocation texLoc = ResourceLocation.fromNamespaceAndPath(
+                BeybladeBurstMod.MOD_ID, "textures/entity/" + beyId + ".png"
+        );
+        VertexConsumer beyConsumer = buffer.getBuffer(RenderType.entityCutoutNoCull(texLoc));
         for (GeoBone bone : geoModel.topLevelBones()) {
             renderStaticGeoBone(poseStack, bone, beyConsumer, packedLight, packedOverlay);
         }
-        poseStack.popPose();
     }
 
     private void renderStaticGeoBone(
