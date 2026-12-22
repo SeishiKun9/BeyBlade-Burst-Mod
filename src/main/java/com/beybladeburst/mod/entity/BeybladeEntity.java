@@ -93,6 +93,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private static final RawAnimation ANIM_SKILL_SPRING = RawAnimation.begin().then("animation.beyblade.skill_spring", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_SKILL_REBOOT = RawAnimation.begin().then("animation.beyblade.skill_reboot", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_SKILL_DEFEND = RawAnimation.begin().then("animation.beyblade.skill_defend", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DEF_CHAIN = RawAnimation.begin().then("animation.beyblade.skill_defend_chain", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DEF_ROLLER = RawAnimation.begin().then("animation.beyblade.skill_defend_roller", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DEF_CYCLONE = RawAnimation.begin().then("animation.beyblade.skill_defend_cyclone", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DEF_LOCK = RawAnimation.begin().then("animation.beyblade.skill_defend_lock", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DEF_ARMOR = RawAnimation.begin().then("animation.beyblade.skill_defend_armor", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_SKILL_DEF_ANCHOR = RawAnimation.begin().then("animation.beyblade.skill_defend_anchor", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_SKILL_EVADE = RawAnimation.begin().then("animation.beyblade.skill_evade", Animation.LoopType.LOOP);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -367,25 +373,41 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             int cd = skill != null ? skill.cooldownTicks() : 24;
             int active = skill != null ? skill.activeTicks() : 12;
             float cost = skill != null ? skill.staminaCost() : 8.0f;
+            float gain = skill != null ? skill.staminaGain() : 0.0f;
 
             this.activeSkill = skill;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_DEFEND);
             this.entityData.set(DATA_ACTIVE_SKILL, skill != null ? (int) skillIndex : -1);
             this.entityData.set(DATA_CMD_COOLDOWN, cd);
             this.entityData.set(DATA_CMD_MAX_COOLDOWN, cd);
-            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - cost));
+            this.entityData.set(DATA_STAMINA, Math.min(this.maxStamina, Math.max(1.0f, curSta - cost + gain)));
             this.commandTicks = active;
+            this.skillElapsedTicks = 0;
             this.knockbackTicks = 0;
 
-            this.setDeltaMovement(new Vec3(-rx * 0.10 + tx * 0.05, 0.0, -rz * 0.10 + tz * 0.05));
+            // Bahamut / Hazard / Orichalcum burst-lock skills tighten the lock by 1 click!
+            if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.BAHAMUT_LOCK && this.burstClicks > 0) {
+                this.burstClicks--;
+            }
+
+            // Pull cleanly toward center stage on defend activation!
+            this.setDeltaMovement(new Vec3(-rx * 0.14 + tx * 0.05, 0.0, -rz * 0.14 + tz * 0.05));
             if (skill != null) {
                 announceNearby(Component.literal(
-                        "★ " + ownerName + "'s " + spec.displayName() + ": " + skill.name().toUpperCase() + "!"
-                ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                        "★ " + ownerName + "'s " + spec.displayName() + ": " + skill.name().toUpperCase() + "!!"
+                ).withStyle(skillIndex == 2 ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD));
             }
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.22, this.getZ(), 14, 0.26, 0.05, 0.26, 0.02);
-                sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.9f, 1.35f);
+                sl.sendParticles(auraPrimary, this.getX(), this.getY() + 0.18, this.getZ(), 16, 0.28, 0.08, 0.28, 0.03);
+                sl.sendParticles(auraSecondary, this.getX(), this.getY() + 0.22, this.getZ(), 10, 0.24, 0.06, 0.24, 0.02);
+                sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.22, this.getZ(), 12, 0.26, 0.05, 0.26, 0.02);
+                sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.95f, skillIndex == 2 ? 1.55f : 1.30f);
+                if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.ARMOR_BURST) {
+                    sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.22, this.getZ(), 18, 0.34, 0.08, 0.34, 0.06);
+                    sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.7f, 1.45f);
+                } else if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.SUCTION_ANCHOR) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.PISTON_CONTRACT, SoundSource.PLAYERS, 0.75f, 1.25f);
+                }
             }
         } else if (cmd == BeybladeCommandPayload.CMD_EVADE) {
             this.activeSkill = null;
@@ -524,7 +546,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
 
-        float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - 1.0f);
+        // Defense types conserve stamina while holding calm center stage
+        float drainRate = (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE && stadiumPos != null
+                && Math.hypot(this.getX() - (stadiumPos.getX() + 0.5), this.getZ() - (stadiumPos.getZ() + 0.5)) < 0.85)
+                ? 0.84f : 1.0f;
+        float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - drainRate);
         this.entityData.set(DATA_STAMINA, stamina);
         this.spinTicks++;
 
@@ -610,6 +636,44 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 if (activeCmd == BeybladeCommandPayload.CMD_ATTACK && this.activeSkill != null) {
                     // Execute authentic multi-phase anime attack trajectory!
                     vel = applyAnimeSkillTrajectory(this.activeSkill, stadiumPos, vel, cx, cz, dx, dz, dist, rx, rz, tx, tz, spinSign);
+                } else if (activeCmd == BeybladeCommandPayload.CMD_DEFEND && this.activeSkill != null) {
+                    // Execute authentic anime Defense Skill movement (center-lock anchor, roller barrier, armor shockwave, emperor drift!)
+                    vel = applyDefenseSkillTrajectory(this.activeSkill, stadiumPos, vel, dist, rx, rz, tx, tz);
+                } else if (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
+                    // Defense-Type Logic: Most go straight to Center Stage and anchor the center pit!
+                    boolean counterPatrol = isCounterDefenseStyle(spec.id());
+                    double targetRadius = counterPatrol ? (0.34 + 0.24 * spinRatio) : (0.12 + 0.18 * spinRatio);
+                    double maxOrbit = (counterPatrol ? 0.115 : 0.072) + spec.agility() * 0.007;
+                    double targetTan = maxOrbit * (0.25 + 0.75 * Math.sqrt(spinRatio));
+
+                    if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+                        targetRadius = 0.14;
+                        targetTan *= 0.45;
+                    } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
+                        targetRadius = Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.55, 1.55);
+                        targetTan *= 1.80;
+                    }
+
+                    vTan += (targetTan - vTan) * 0.18;
+                    double radialPull = (targetRadius - dist) * (activeCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.11 : 0.072);
+                    vRad = vRad * 0.80 + radialPull;
+                    vRad = Math.max(-0.20, Math.min(0.20, vRad));
+                    vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
+
+                    // Counter-defense types (Forneus, Phoenix, Quetzalcoatl) snap to intercept close attackers while guarding center!
+                    if (counterPatrol && activeCmd == 0 && spinRatio > 0.22 && clashCooldown == 0) {
+                        BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
+                        if (foe != null) {
+                            double foeFromCenter = Math.hypot(foe.getX() - cx, foe.getZ() - cz);
+                            if (foeFromCenter < 1.85) {
+                                Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
+                                double foeDist = toFoe.length();
+                                if (foeDist > 0.35) {
+                                    vel = vel.add(toFoe.x / foeDist * 0.015, 0.0, toFoe.z / foeDist * 0.015);
+                                }
+                            }
+                        }
+                    }
                 } else {
                     // Desired orbital speed & Attack-type flower-pattern target radius based on current RPM
                     double maxOrbit = (0.145 + spec.agility() * 0.011) * Math.max(0.75, Math.min(1.30, launchGradeScale));
@@ -809,8 +873,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 ? (this.activeSkill != null ? this.activeSkill.knockMult() : 1.75) : 1.0;
         double foeOffense = foeCmd == BeybladeCommandPayload.CMD_ATTACK
                 ? (foe.activeSkill != null ? foe.activeSkill.knockMult() : 1.75) : 1.0;
-        double selfDefense = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.22 : 1.0;
-        double foeDefense = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.22 : 1.0;
+        double selfDefense = computeDefenseKnockMult(selfSpec, selfCmd, this.activeSkill);
+        double foeDefense = computeDefenseKnockMult(foeSpec, foeCmd, foe.activeSkill);
 
         // Spin-Steal rule for Stamina-type Attack & Defend skills
         applySpinStealIfActive(this, foe);
@@ -819,12 +883,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         boolean selfCounterGuard = selfCmd == BeybladeCommandPayload.CMD_DEFEND && foeCmd == BeybladeCommandPayload.CMD_ATTACK;
         boolean foeCounterGuard = foeCmd == BeybladeCommandPayload.CMD_DEFEND && selfCmd == BeybladeCommandPayload.CMD_ATTACK;
         if (selfCounterGuard) {
-            selfOffense = 1.85;
+            selfOffense = this.activeSkill != null ? Math.max(1.85, this.activeSkill.knockMult()) : 1.85;
+            applyDefenseParryBonus(this, foe);
             this.announceNearby(Component.literal(
                     "★ COUNTER GUARD! " + this.ownerName + " parried " + foe.ownerName + "'s Attack!"
             ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         } else if (foeCounterGuard) {
-            foeOffense = 1.85;
+            foeOffense = foe.activeSkill != null ? Math.max(1.85, foe.activeSkill.knockMult()) : 1.85;
+            applyDefenseParryBonus(foe, this);
             foe.announceNearby(Component.literal(
                     "★ COUNTER GUARD! " + foe.ownerName + " parried " + this.ownerName + "'s Attack!"
             ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
@@ -835,19 +901,19 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * foeDefense
                 / Math.max(0.6, foeSpec.weight() * 0.12);
 
-        double selfLift = (foe.activeSkill != null && (foe.activeSkill.style() == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL || foe.activeSkill.style() == BeybladeCatalog.SkillStyle.QUAKE_HOP)) ? 0.16 : 0.07;
-        double foeLift = (this.activeSkill != null && (this.activeSkill.style() == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL || this.activeSkill.style() == BeybladeCatalog.SkillStyle.QUAKE_HOP)) ? 0.16 : 0.07;
+        double selfLift = computeClashLift(foe.activeSkill, foeCmd);
+        double foeLift = computeClashLift(this.activeSkill, selfCmd);
 
         this.setDeltaMovement(dir.scale(knockSelf).add(0.0, selfLift, 0.0));
         foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, foeLift, 0.0));
-        this.knockbackTicks = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 4 : 20;
-        foe.knockbackTicks = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 4 : 20;
+        this.knockbackTicks = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 3 : (selfSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 12 : 20);
+        foe.knockbackTicks = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 3 : (foeSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 12 : 20);
 
         this.lastAttackerLabel = foe.getOwnerName() + "'s " + foeSpec.displayName();
         foe.lastAttackerLabel = this.getOwnerName() + "'s " + selfSpec.displayName();
 
-        int foeExtraBurst = (foe.activeSkill != null && foeCmd == BeybladeCommandPayload.CMD_ATTACK) ? foe.activeSkill.extraBurstClicks() : (foeCounterGuard ? 1 : 0);
-        int selfExtraBurst = (this.activeSkill != null && selfCmd == BeybladeCommandPayload.CMD_ATTACK) ? this.activeSkill.extraBurstClicks() : (selfCounterGuard ? 1 : 0);
+        int foeExtraBurst = (foe.activeSkill != null && (foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard)) ? foe.activeSkill.extraBurstClicks() : (foeCounterGuard ? 1 : 0);
+        int selfExtraBurst = (this.activeSkill != null && (selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard)) ? this.activeSkill.extraBurstClicks() : (selfCounterGuard ? 1 : 0);
 
         this.applyClashImpact(foeSpec, foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND, foeExtraBurst, stadiumPos, mode);
         foe.applyClashImpact(selfSpec, selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND, selfExtraBurst, stadiumPos, mode);
@@ -1044,6 +1110,120 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
     }
 
+    private static boolean isCounterDefenseStyle(String beyId) {
+        return beyId.equals("emperor_forneus_0_yard")
+                || beyId.equals("revive_phoenix_10_friction")
+                || beyId.equals("dead_phoenix_0_atomic")
+                || beyId.equals("quad_quetzalcoatl_jerk_press");
+    }
+
+    private static double computeDefenseKnockMult(
+            BeybladeCatalog.BeybladeSpec spec,
+            int cmd,
+            BeybladeCatalog.BeybladeSkill skill
+    ) {
+        if (cmd == BeybladeCommandPayload.CMD_DEFEND) {
+            if (skill != null) {
+                return switch (skill.style()) {
+                    case SUCTION_ANCHOR -> 0.08;
+                    case ARMOR_BURST -> 0.12;
+                    case CHAIN_FORTRESS, BAHAMUT_LOCK -> 0.14;
+                    case ROLLER_PARRY, CYCLONE_WALL -> 0.18;
+                    default -> 0.22;
+                };
+            }
+            return spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.16 : 0.22;
+        }
+        return spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.68 : 1.0;
+    }
+
+    private static double computeClashLift(BeybladeCatalog.BeybladeSkill skill, int cmd) {
+        if (skill == null) {
+            return 0.07;
+        }
+        if (cmd == BeybladeCommandPayload.CMD_DEFEND && skill.style() == BeybladeCatalog.SkillStyle.CYCLONE_WALL) {
+            return 0.22;
+        }
+        if (cmd == BeybladeCommandPayload.CMD_DEFEND && skill.style() == BeybladeCatalog.SkillStyle.ARMOR_BURST) {
+            return 0.18;
+        }
+        if (cmd == BeybladeCommandPayload.CMD_ATTACK
+                && (skill.style() == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL || skill.style() == BeybladeCatalog.SkillStyle.QUAKE_HOP)) {
+            return 0.16;
+        }
+        return 0.07;
+    }
+
+    private void applyDefenseParryBonus(BeybladeEntity defender, BeybladeEntity attacker) {
+        if (defender.activeSkill == null) {
+            return;
+        }
+        if (defender.activeSkill.style() == BeybladeCatalog.SkillStyle.ROLLER_PARRY) {
+            float bonus = Math.max(10.0f, defender.activeSkill.staminaGain() * 0.65f);
+            defender.entityData.set(DATA_STAMINA, Math.min(defender.maxStamina, defender.entityData.get(DATA_STAMINA) + bonus));
+            attacker.entityData.set(DATA_STAMINA, Math.max(1.0f, attacker.entityData.get(DATA_STAMINA) - 10.0f));
+        } else if (defender.activeSkill.style() == BeybladeCatalog.SkillStyle.ARMOR_BURST && defender.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.FLAME, defender.getX(), defender.getY() + 0.22, defender.getZ(), 20, 0.36, 0.10, 0.36, 0.08);
+            sl.playSound(null, defender.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.55f, 1.55f);
+        }
+    }
+
+    /**
+     * Anime Defense Skill movement choreography inside the WBBA Beystadium (center-stage fortress, rollers, cyclone, armor shockwave, suction anchor).
+     */
+    private Vec3 applyDefenseSkillTrajectory(
+            BeybladeCatalog.BeybladeSkill skill,
+            BlockPos stadiumPos,
+            Vec3 vel,
+            double dist,
+            double rx,
+            double rz,
+            double tx,
+            double tz
+    ) {
+        int t = this.skillElapsedTicks;
+        return switch (skill.style()) {
+            case SUCTION_ANCHOR -> {
+                // Orb Egis Quest Suction dead-center lock OR Emperor Forneus tight Emperor Drift sweep!
+                boolean isDrift = getBeybladeId().equals("emperor_forneus_0_yard") && t > 6;
+                double targetR = isDrift ? 0.48 : 0.08;
+                double rad = (targetR - dist) * 0.18;
+                double tan = isDrift ? 0.22 : 0.03;
+                yield new Vec3(rx * rad + tx * tan, vel.y, rz * rad + tz * tan);
+            }
+            case ARMOR_BURST -> {
+                // Revive / Dead Phoenix: lock center (ticks 1..7) then snap an explosive Armor Crush counter toward foe (ticks 8..18)!
+                if (t <= 7) {
+                    double rad = (0.18 - dist) * 0.16;
+                    yield new Vec3(rx * rad + tx * 0.08, vel.y, rz * rad + tz * 0.08);
+                } else {
+                    BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
+                    if (foe != null && Math.hypot(foe.getX() - this.getX(), foe.getZ() - this.getZ()) < 2.2) {
+                        Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ()).normalize();
+                        yield new Vec3(toFoe.x * 0.26, vel.y, toFoe.z * 0.26);
+                    }
+                    double rad = (0.28 - dist) * 0.14;
+                    yield new Vec3(rx * rad + tx * 0.18, vel.y, rz * rad + tz * 0.18);
+                }
+            }
+            case ROLLER_PARRY -> {
+                // Kreis Satan / Tornado Wyvern tight smooth roller deflection orbit around center stage!
+                double rad = (0.36 - dist) * 0.14;
+                yield new Vec3(rx * rad + tx * 0.15, vel.y, rz * rad + tz * 0.15);
+            }
+            case CYCLONE_WALL -> {
+                // Blast Jinnius / Shelter Regulus elevated center barrier!
+                double rad = (0.22 - dist) * 0.16;
+                yield new Vec3(rx * rad + tx * 0.12, vel.y, rz * rad + tz * 0.12);
+            }
+            default -> {
+                // CHAIN_FORTRESS / BAHAMUT_LOCK: unyielding iron center-stage lock!
+                double rad = (0.14 - dist) * 0.18;
+                yield new Vec3(rx * rad + tx * 0.06, vel.y, rz * rad + tz * 0.06);
+            }
+        };
+    }
+
     private static void applySpinStealIfActive(BeybladeEntity thief, BeybladeEntity target) {
         if (thief.activeSkill != null && thief.activeSkill.spinStealAmount() > 0.0f) {
             float steal = thief.activeSkill.spinStealAmount();
@@ -1109,12 +1289,22 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 0.0, 0.04, 0.0);
             }
         } else if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
-            // Glowing cyan/white protective ring around the Beyblade
-            DustParticleOptions guardDust = new DustParticleOptions(new Vector3f(0.28f, 0.85f, 1.0f), 1.15f);
-            double ang = this.tickCount * 0.9;
-            for (int i = 0; i < 2; i++) {
-                double a = ang + i * Math.PI;
-                this.level().addParticle(guardDust, this.getX() + Math.cos(a) * 0.36, this.getY() + 0.16, this.getZ() + Math.sin(a) * 0.36, 0.0, 0.01, 0.0);
+            // Glowing twin-color anime Defense Barrier dome/ring tailored to the active Defense Skill!
+            BeybladeCatalog.BeybladeSkill curDef = spec.getDefendSkill(Math.max(0, skillIdx));
+            BeybladeCatalog.SkillStyle dStyle = curDef != null ? curDef.style() : BeybladeCatalog.SkillStyle.FORTRESS;
+            DustParticleOptions p1 = new DustParticleOptions(spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? c1 : new Vector3f(0.28f, 0.85f, 1.0f), 1.30f);
+            DustParticleOptions p2 = new DustParticleOptions(spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? c2 : new Vector3f(0.85f, 0.96f, 1.0f), 1.15f);
+            double ang = this.tickCount * 0.95;
+            double rad = dStyle == BeybladeCatalog.SkillStyle.ARMOR_BURST ? 0.52 : 0.40;
+            for (int i = 0; i < 3; i++) {
+                double a = ang + i * (Math.PI * 2.0 / 3.0);
+                double yOff = dStyle == BeybladeCatalog.SkillStyle.CYCLONE_WALL ? 0.18 + ((this.tickCount + i * 2) % 6) * 0.05 : 0.16;
+                this.level().addParticle((i & 1) == 0 ? p1 : p2, this.getX() + Math.cos(a) * rad, this.getY() + yOff, this.getZ() + Math.sin(a) * rad, 0.0, 0.02, 0.0);
+            }
+            if (dStyle == BeybladeCatalog.SkillStyle.ARMOR_BURST && this.tickCount % 2 == 0) {
+                this.level().addParticle(ParticleTypes.FLAME, this.getX() + Math.cos(-ang) * 0.48, this.getY() + 0.18, this.getZ() + Math.sin(-ang) * 0.48, 0.0, 0.03, 0.0);
+            } else if (dStyle == BeybladeCatalog.SkillStyle.ROLLER_PARRY && this.tickCount % 2 == 0) {
+                this.level().addParticle(ParticleTypes.ELECTRIC_SPARK, this.getX() + Math.cos(-ang) * 0.42, this.getY() + 0.16, this.getZ() + Math.sin(-ang) * 0.42, 0.0, 0.02, 0.0);
             }
         } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
             // Emerald-white anime speed-dodge wind trail
@@ -1230,9 +1420,22 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return state.setAndContinue(ANIM_RECOIL);
         }
 
-        // Play the matching 3D GeckoLib anime animation whenever an Attack Skill / Defend / Evade is active!
+        // Play the matching 3D GeckoLib anime animation whenever an Attack Skill / Defend Skill / Evade is active!
         int activeCmd = getActiveCommand();
         if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+            int idx = getActiveSkillIndex();
+            BeybladeCatalog.BeybladeSkill defSkill = idx >= 0 ? getSpec().getDefendSkill(idx) : null;
+            if (defSkill != null) {
+                return switch (defSkill.style()) {
+                    case CHAIN_FORTRESS -> state.setAndContinue(ANIM_SKILL_DEF_CHAIN);
+                    case ROLLER_PARRY -> state.setAndContinue(ANIM_SKILL_DEF_ROLLER);
+                    case CYCLONE_WALL -> state.setAndContinue(ANIM_SKILL_DEF_CYCLONE);
+                    case BAHAMUT_LOCK -> state.setAndContinue(ANIM_SKILL_DEF_LOCK);
+                    case ARMOR_BURST -> state.setAndContinue(ANIM_SKILL_DEF_ARMOR);
+                    case SUCTION_ANCHOR -> state.setAndContinue(ANIM_SKILL_DEF_ANCHOR);
+                    default -> state.setAndContinue(ANIM_SKILL_DEFEND);
+                };
+            }
             return state.setAndContinue(ANIM_SKILL_DEFEND);
         }
         if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {

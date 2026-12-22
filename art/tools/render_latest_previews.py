@@ -26,7 +26,7 @@ from generate_s1_attack_blender import (  # noqa: E402
     set_bsdf,
     setup_minecraft_stage,
 )
-from generate_s1_attack_models import ALL_ATTACK_ROSTER, MOD_ASSETS, SYS_DIR  # noqa: E402
+from generate_s1_attack_models import ALL_ATTACK_ROSTER, ALL_DEFENSE_ROSTER, MOD_ASSETS, SYS_DIR  # noqa: E402
 
 
 def find_outliner_node(nodes: list[Any], name: str) -> dict[str, Any] | None:
@@ -205,6 +205,72 @@ def render_all_31_parts_catalog(floor_tex: Path, showcases: Path) -> None:
     print(f"ALL 31 BEYBLADES ({total_parts} 3D PARTS) RENDERED & CATALOGED OK!")
 
 
+def render_all_24_defense_catalog(floor_tex: Path, showcases: Path) -> None:
+    """Render all 24 Defense Beyblades (full 3D + all 72 Head/Body/Driver 3D parts) and build 4 Defense era sheets."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(0.76, -0.94, 0.58), cam_target=(0.0, 0.0, 0.18), res=320)
+    cam = scene.camera
+
+    part_defs = [
+        ("head", "top_layer", -0.17, 1.15, (0.68, -0.82, 0.62), (0.0, 0.0, 0.09)),
+        ("body", "weight_disc", -0.10, 1.30, (0.66, -0.80, 0.56), (0.0, 0.0, 0.08)),
+        ("driver", "performance_tip", 0.01, 1.95, (0.62, -0.78, 0.36), (0.0, 0.0, 0.14)),
+    ]
+    era_order = [
+        ("single_layer", "catalog_05_defense_burst_single.png"),
+        ("dual_layer", "catalog_06_defense_burst_dual.png"),
+        ("god_layer", "catalog_07_defense_evolution_god.png"),
+        ("cho_z", "catalog_08_defense_turbo_cho_z.png"),
+    ]
+    by_sys: dict[str, list[dict[str, Any]]] = {k: [] for k, _ in era_order}
+    for spec in ALL_DEFENSE_ROSTER:
+        by_sys[spec["system"]].append(spec)
+
+    total_views = 0
+    for sys_key, sheet_name in era_order:
+        era = SYS_DIR[sys_key]
+        era_bey_dir = ART_RENDERS / "beyblades" / era
+        era_parts_dir = ART_RENDERS / "parts" / era
+        era_bey_dir.mkdir(parents=True, exist_ok=True)
+        era_parts_dir.mkdir(parents=True, exist_ok=True)
+        row_paths: list[Path] = []
+        specs = by_sys[sys_key]
+
+        for spec in specs:
+            mid = spec["id"]
+            bb_path = ART_BB / "beyblades" / era / mid / f"{mid}.bbmodel"
+            tex_path = ART_TEX / "beyblades" / f"{mid}.png"
+
+            # 1) Full 3D Defense Beyblade preview
+            cam.location = Vector((0.76, -0.94, 0.58))
+            cam.rotation_euler = (Vector((0.0, 0.0, 0.18)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+            full_obj = load_bbmodel_from_paths(mid, bb_path, tex_path)
+            full_path = era_bey_dir / f"{mid}_preview.png"
+            scene.render.filepath = str(full_path)
+            bpy.ops.render.render(write_still=True)
+            clear_object_tree(full_obj)
+            row_paths.append(full_path)
+            total_views += 1
+
+            # 2) Standalone 3D Head / Body / Driver parts
+            for short_name, bone_name, z_off, sc, cam_loc, cam_tgt in part_defs:
+                cam.location = Vector(cam_loc)
+                cam.rotation_euler = (Vector(cam_tgt) - cam.location).to_track_quat("-Z", "Y").to_euler()
+                wrapper = load_bbmodel_part(mid, bb_path, tex_path, bone_name, loc=(0.0, 0.0, z_off * sc), scale=sc)
+                rpath = era_parts_dir / f"{mid}_{short_name}_3d_preview.png"
+                scene.render.filepath = str(rpath)
+                bpy.ops.render.render(write_still=True)
+                clear_object_tree(wrapper)
+                row_paths.append(rpath)
+                total_views += 1
+
+        build_contact_sheet(row_paths, showcases / sheet_name, cols=4, rows=len(specs), tile=288)
+        print(f"BUILT {sheet_name}: {len(specs)} Defense Beyblades ({len(row_paths)} tiles)")
+
+    print(f"ALL 24 DEFENSE BEYBLADES ({total_views} 3D VIEWS) RENDERED & CATALOGED OK!")
+
+
 def load_mc_block_model(
     name: str,
     model_json: Path,
@@ -270,6 +336,10 @@ def main() -> None:
     showcases.mkdir(parents=True, exist_ok=True)
     wb_renders = ART_RENDERS / "workbenches"
     wb_renders.mkdir(parents=True, exist_ok=True)
+
+    if "--defense-catalog" in sys.argv:
+        render_all_24_defense_catalog(floor_tex, showcases)
+        return
 
     if "--all-parts" in sys.argv:
         render_all_31_parts_catalog(floor_tex, showcases)

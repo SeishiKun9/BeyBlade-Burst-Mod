@@ -305,27 +305,35 @@ public final class BladerBattleController {
             List<BeybladeCatalog.BeybladeSkill> skills = spec.defendSkills();
             for (int i = 0; i < Math.min(3, skills.size()); i++) {
                 BeybladeCatalog.BeybladeSkill sk = skills.get(i);
+                int tierColor = i == 2 ? auraSecondary : auraPrimary;
                 drawCommandCard(gg, font, startX + (cardW + gap) * i, cardY, cardW, cardH,
                         sk.name(), "[" + (i + 1) + "] " + skillStyleTag(sk.style()),
-                        0xFF2688E8, 0xFF66E2FF,
+                        auraPrimary, tierColor,
                         activeCmd == BeybladeCommandPayload.CMD_DEFEND && bey.getActiveSkillIndex() == i,
                         cooldown, maxCd);
             }
-            String footer = "Choose Defend Skill [1 / 2 / 3]  |  [SPACE] Instant Evade";
-            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, 0xFF8CE6FF, false);
+            String footer = "Choose Defense Skill [1 / 2 / 3]  |  [SPACE] Instant Evade  |  [4] Back";
+            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, auraSecondary, false);
         } else {
             String atkHint = spec.type().hasAttackSkills() ? "[1] Skills >" : "[1]";
             String defHint = spec.type().hasDefendSkills() ? "[2] Skills >" : "[2 / RMB]";
             drawCommandCard(gg, font, startX, cardY, cardW, cardH, "ATTACK", atkHint,
-                    auraPrimary, auraSecondary, activeCmd == BeybladeCommandPayload.CMD_ATTACK, cooldown, maxCd);
+                    spec.type().hasAttackSkills() ? auraPrimary : 0xFFCC4444,
+                    spec.type().hasAttackSkills() ? auraSecondary : 0xFFFF8866,
+                    activeCmd == BeybladeCommandPayload.CMD_ATTACK, cooldown, maxCd);
             drawCommandCard(gg, font, startX + cardW + gap, cardY, cardW, cardH, "DEFEND", defHint,
-                    0xFF2688E8, 0xFF56D8FF, activeCmd == BeybladeCommandPayload.CMD_DEFEND, cooldown, maxCd);
+                    spec.type().hasDefendSkills() ? auraPrimary : 0xFF2688E8,
+                    spec.type().hasDefendSkills() ? auraSecondary : 0xFF56D8FF,
+                    activeCmd == BeybladeCommandPayload.CMD_DEFEND, cooldown, maxCd);
             drawCommandCard(gg, font, startX + (cardW + gap) * 2, cardY, cardW, cardH, "EVADE", "[3 / SPACE]",
                     0xFF28B85C, 0xFF66FF88, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown, maxCd);
 
+            String skillsPrompt = spec.type().hasDefendSkills() && !spec.type().hasAttackSkills()
+                    ? "1=Bump | 2=Defend Skills | 3=Evade"
+                    : "1=Attack Skills | 2=Defend | 3=Evade";
             String footer = mode == BeystadiumBlock.StadiumMode.TRAINING
-                    ? "1=Attack Skills | 2=Defend | 3=Evade | [SHIFT] Stop Training"
-                    : "Real-Time Prediction: 1=Attack Skills | 2=Defend | 3=Evade";
+                    ? skillsPrompt + " | [SHIFT] Stop Training"
+                    : "Real-Time Prediction: " + skillsPrompt;
             gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, 0xFFB8C2D8, false);
         }
     }
@@ -343,6 +351,12 @@ public final class BladerBattleController {
             case METEOR_ORBIT -> "Meteor";
             case SPIN_STEAL -> "Steal";
             case FORTRESS -> "Guard";
+            case CHAIN_FORTRESS -> "Chain";
+            case ROLLER_PARRY -> "Roller";
+            case CYCLONE_WALL -> "Cyclone";
+            case BAHAMUT_LOCK -> "Lock";
+            case ARMOR_BURST -> "Armor";
+            case SUCTION_ANCHOR -> "Anchor";
         };
     }
 

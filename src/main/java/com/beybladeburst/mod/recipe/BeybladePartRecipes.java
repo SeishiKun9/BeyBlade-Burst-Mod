@@ -30,6 +30,9 @@ public final class BeybladePartRecipes {
             Map.entry("sieg_xcalibur_1_iron", List.of("xeno_xcalibur_magnum_impact")),
             Map.entry("nightmare_longinus_destroy", List.of("lost_longinus_nine_spiral")),
             Map.entry("shining_amaterios_3_destroy", List.of("amaterios_aero_assault")),
+            Map.entry("tornado_wyvern_4glaive_atomic", List.of("wild_wyvern_vertical_orbit")),
+            Map.entry("guardian_kerbeus_heavy_revolve", List.of("kaiser_kerbeus_limited_press")),
+            Map.entry("shadow_orichalcum_aero_bite", List.of("orichalcum_outer_octa")),
 
             // === Turbo (Cho-Z) upgrading from Evolution (God) ===
             Map.entry("winning_valkyrie_12_volcanic", List.of("strike_god_valkyrie_6vortex_ultimate_reboot")),
@@ -37,7 +40,9 @@ public final class BeybladePartRecipes {
             Map.entry("bloody_longinus_13_jolt", List.of("nightmare_longinus_destroy")),
             Map.entry("buster_xcalibur_1dash_sword", List.of("sieg_xcalibur_1_iron")),
             Map.entry("shadow_amaterios_0_xtreme", List.of("shining_amaterios_3_destroy")),
-            Map.entry("duo_eclipse_12meteor_sword", List.of("left_apollos_12meteor_sword", "right_artemis_12meteor_sword"))
+            Map.entry("duo_eclipse_12meteor_sword", List.of("left_apollos_12meteor_sword", "right_artemis_12meteor_sword")),
+            Map.entry("hazard_kerbeus_7_atomic", List.of("guardian_kerbeus_heavy_revolve")),
+            Map.entry("dead_phoenix_0_atomic", List.of("revive_phoenix_10_friction"))
     );
 
     /**
@@ -59,6 +64,14 @@ public final class BeybladePartRecipes {
         if (beyId.contains("apollos")) return Items.BLAZE_POWDER;
         if (beyId.contains("artemis")) return Items.QUARTZ;
         if (beyId.contains("eclipse")) return Items.QUARTZ;
+        // Defense lineages
+        if (beyId.contains("kerbeus") || beyId.contains("satan") || beyId.contains("quetzalcoatl")) return Items.EMERALD;
+        if (beyId.contains("wyvern") || beyId.contains("egis")) return Items.AMETHYST_SHARD;
+        if (beyId.contains("unicorn") || beyId.contains("jinnius") || beyId.contains("forneus")) return Items.PRISMARINE_SHARD;
+        if (beyId.contains("evil_eye") || beyId.contains("bahamut")) return Items.REDSTONE;
+        if (beyId.contains("phoenix")) return Items.BLAZE_POWDER;
+        if (beyId.contains("anubis") || beyId.contains("baldur") || beyId.contains("regulus")) return Items.GOLD_INGOT;
+        if (beyId.contains("orichalcum")) return beyId.contains("shadow") ? Items.OBSIDIAN : Items.DIAMOND;
         return Items.GOLD_INGOT;
     }
 

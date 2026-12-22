@@ -17,6 +17,14 @@ import zlib
 from pathlib import Path
 from typing import Any
 
+from defense_roster import (
+    ALL_DEFENSE_ROSTER,
+    DEFENSE_EMBLEM_GLYPHS,
+    build_defense_disc_cubes,
+    build_defense_driver_cubes,
+    build_defense_layer_cubes,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 ART_BB = ROOT / "art" / "blockbench"
 ART_TEX = ROOT / "art" / "textures"
@@ -452,6 +460,7 @@ EMBLEM_GLYPHS: dict[str, list[str]] = {
         "................",
     ],
 }
+EMBLEM_GLYPHS.update(DEFENSE_EMBLEM_GLYPHS)
 
 
 def build_texture(spec: dict[str, Any]) -> bytes:
@@ -680,7 +689,7 @@ def build_driver_cubes(driver: str) -> list[dict[str, Any]]:
         cubes.append(cube("tip_assault_base", (-1.12, 0.0, -1.12), (1.12, 0.72, 1.12), "driver_tip", origin=(0, 0.35, 0)))
         cubes.append(cube("tip_assault_ring", (-1.45, 0.42, -1.45), (1.45, 0.88, 1.45), "driver_body", rot=(0, 45, 0), origin=(0, 0.65, 0)))
     else:
-        raise ValueError(f"Unknown driver: {driver}")
+        return build_defense_driver_cubes(driver, cube)
     return cubes
 
 
@@ -739,7 +748,7 @@ def build_disc_cubes(disc: str, frame: str | None = None) -> list[dict[str, Any]
             cubes.append(cube(f"disc_zenith_arm_{i}", (-0.98, 2.04, 1.95), (0.98, 3.08, 4.4), "disc_metal", rot=(0, i * 72, 0), origin=(0, 2.55, 0)))
             cubes.append(cube(f"disc_zenith_rub_{i}", (-0.6, 2.12, 3.45), (0.6, 3.0, 4.65), "disc_frame", rot=(0, i * 72, 0), origin=(0, 2.55, 0)))
     else:
-        raise ValueError(f"Unknown disc: {disc}")
+        return build_defense_disc_cubes(disc, frame, cube)
 
     if frame == "vortex":
         for ang in (0, 120, 240):
@@ -750,6 +759,15 @@ def build_disc_cubes(disc: str, frame: str | None = None) -> list[dict[str, Any]
     elif frame == "meteor":
         for ang in (0, 72, 144, 216, 288):
             cubes.append(cube(f"frame_meteor_{ang}", (-1.05, 2.16, 3.3), (1.3, 2.92, 4.85), "disc_frame", rot=(0, ang + 15, 0), origin=(0, 2.55, 0)))
+    elif frame == "glaive":
+        for ang in (0, 180):
+            cubes.append(cube(f"frame_glv_{ang}", (-2.2, 2.16, 3.15), (2.2, 2.94, 4.85), "disc_frame", rot=(0, ang, 0), origin=(0, 2.55, 0)))
+    elif frame == "bump":
+        for i in range(6):
+            cubes.append(cube(f"frame_bmp_{i}", (-1.15, 2.12, 3.25), (1.15, 2.98, 4.82), "disc_frame", rot=(0, i * 60, 0), origin=(0, 2.55, 0)))
+    elif frame == "star":
+        for i in range(5):
+            cubes.append(cube(f"frame_str_{i}", (-1.05, 2.14, 3.15), (1.05, 2.96, 4.88), "disc_frame", rot=(0, i * 72 + 12, 0), origin=(0, 2.55, 0)))
 
     return cubes
 
@@ -1079,7 +1097,7 @@ def build_layer_cubes(spec: dict[str, Any]) -> tuple[list[dict[str, Any]], list[
             layer.append(cube(f"de_moon_low_{i}", (-1.85, 3.16, 1.95), (1.85, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
             layer.append(cube(f"de_moon_cres_{i}", (-1.45, 3.92, 2.2), (2.25, 4.88, 6.25), "layer_metal", rot=(-8, ang - 18, 0), origin=(0, 4.3, 0)))
     else:
-        raise ValueError(f"Unknown model key: {key}")
+        return build_defense_layer_cubes(spec, cube)
 
     return layer, emblem
 
@@ -1659,6 +1677,76 @@ def make_shared_animations() -> dict[str, Any]:
                     },
                 },
             },
+            # === AUTHENTIC ANIME DEFENSE SPECIAL MOVE 3D ANIMATIONS ===
+            "animation.beyblade.skill_defend_chain": {
+                "loop": True,
+                "animation_length": 0.30,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.15": [0, -360, 0], "0.30": [0, -720, 0]},
+                        "position": {"0.0": [0, -0.55, 0], "0.15": [0, -0.30, 0], "0.30": [0, -0.55, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0.15, 0], "0.15": [0, 0.45, 0], "0.30": [0, 0.15, 0]}},
+                },
+            },
+            "animation.beyblade.skill_defend_roller": {
+                "loop": True,
+                "animation_length": 0.25,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.25": [0, -720, 0]},
+                        "position": {"0.0": [0, -0.20, 0], "0.25": [0, -0.20, 0]},
+                    },
+                    "top_layer": {"rotation": {"0.0": [0, 0, 0], "0.25": [0, 360, 0]}},
+                },
+            },
+            "animation.beyblade.skill_defend_cyclone": {
+                "loop": True,
+                "animation_length": 0.32,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.16": [6, -420, -6], "0.32": [0, -840, 0]},
+                        "position": {"0.0": [0, 0.0, 0], "0.16": [0, 0.85, 0], "0.32": [0, 0.25, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0.4, 0], "0.16": [0, 1.35, 0], "0.32": [0, 0.65, 0]}},
+                },
+            },
+            "animation.beyblade.skill_defend_lock": {
+                "loop": True,
+                "animation_length": 0.28,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.28": [0, 600, 0]},
+                        "position": {"0.0": [0, -0.65, 0], "0.28": [0, -0.65, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, -0.25, 0], "0.28": [0, -0.25, 0]}},
+                },
+            },
+            "animation.beyblade.skill_defend_armor": {
+                "loop": True,
+                "animation_length": 0.35,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.14": [4, -360, 0], "0.35": [0, -960, 0]},
+                        "position": {"0.0": [0, -0.2, 0], "0.14": [0, 0.9, 0], "0.35": [0, 0.1, 0]},
+                    },
+                    "top_layer": {
+                        "position": {"0.0": [0, 0.0, 0], "0.14": [0, 1.65, 0], "0.35": [0, 0.35, 0]},
+                        "rotation": {"0.0": [0, 0, 0], "0.14": [0, -90, 0], "0.35": [0, 0, 0]},
+                    },
+                },
+            },
+            "animation.beyblade.skill_defend_anchor": {
+                "loop": True,
+                "animation_length": 0.25,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.25": [0, -480, 0]},
+                        "position": {"0.0": [0, -0.75, 0], "0.25": [0, -0.75, 0]},
+                    },
+                    "performance_tip": {"position": {"0.0": [0, -0.25, 0], "0.25": [0, -0.25, 0]}},
+                },
+            },
             "animation.beyblade.skill_evade": {
                 "loop": True,
                 "animation_length": 0.25,
@@ -1711,7 +1799,8 @@ ALL_ATTACK_ROSTER: list[dict[str, Any]] = [
     {"id": "shadow_amaterios_0_xtreme", "display_name": "Shadow Amaterios 0 Xtreme'", "hasbro_name": "Shadow Amaterios A4 0 Xtreme'", "blader": "Rare Cho-Z Layer", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Shadow Amaterios", "disc": "0", "frame": None, "driver": "xtreme", "emblem": "amaterios", "metal_edge": True, "stats": {"attack": 12, "burst": 11, "defense": 3, "weight": 11, "agility": 10, "stamina": 3}, "palette": {"primary": "#181620", "accent": "#D81834", "edge": "#F4C22C", "eye": "#FF1E3C", "layer_metal": "#C8D0DC", "metal": "#AEB6C4", "driver_body": "#1C1824", "driver_tip": "#E61E38", "core": "#100E16", "highlight": "#FFE88A"}},
 ]
 
-S1_ATTACK_ROSTER = ALL_ATTACK_ROSTER
+ALL_ROSTER = ALL_ATTACK_ROSTER + ALL_DEFENSE_ROSTER
+S1_ATTACK_ROSTER = ALL_ROSTER
 
 
 SYS_DIR = {
@@ -1724,7 +1813,7 @@ SYS_DIR = {
 
 def validate_outputs(catalog: list[dict[str, Any]], anim_data: dict[str, Any]) -> None:
     expected_bones = {"root", "performance_tip", "weight_disc", "top_layer", "center_emblem", "effects"}
-    assert len(catalog) == 31
+    assert len(catalog) == len(ALL_ROSTER), f"Expected {len(ALL_ROSTER)}, got {len(catalog)}"
     for entry in catalog:
         mid = entry["id"]
         era = SYS_DIR[entry["system"]]
@@ -1795,7 +1884,7 @@ def main() -> None:
         "tooltip.beybladeburst.stadium_modes": "Right-click stadium to choose Training / PvP (or stop a Training test).",
     }
 
-    for spec in ALL_ATTACK_ROSTER:
+    for spec in ALL_ROSTER:
         mid = spec["id"]
         png_bytes = build_texture(spec)
         icon_bytes = build_item_icon(spec)
@@ -1849,7 +1938,7 @@ def main() -> None:
             "blader": spec["blader"],
             "series": spec["series"],
             "system": spec["system"],
-            "type": "attack",
+            "type": spec.get("type", "attack"),
             "spin": spec["spin"],
             "parts": {"layer": spec["layer"], "disc": spec["disc"], "frame": spec.get("frame"), "driver": spec["driver"]},
             "stats": spec["stats"],
@@ -1860,6 +1949,7 @@ def main() -> None:
     import generate_stadium_and_launchers as sl_gen
     sl_gen.export_wbba_stadium()
     sl_gen.export_launchers()
+    sl_gen.export_workbench_and_parts()
 
     anim_data = make_shared_animations()
     anim_json = json.dumps(anim_data, indent=2)

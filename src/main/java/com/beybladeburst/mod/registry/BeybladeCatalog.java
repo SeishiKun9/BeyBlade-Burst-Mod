@@ -52,7 +52,13 @@ public final class BeybladeCatalog {
         REBOOT_SURGE,  // Mid-battle driver retraction center drop -> awakened overdrive surge + stamina gain!
         METEOR_ORBIT,  // High-speed elliptical comet slingshot along outer rim -> diagonal meteor dive!
         SPIN_STEAL,    // Low-attack spin-equalization stamina drain (ready for Stamina types)
-        FORTRESS       // Iron counter-guard wall (ready for Defense types)
+        FORTRESS,      // Base iron counter-guard wall
+        CHAIN_FORTRESS,// Kerbeus / Unicorn / Anubis / Baldur / Orichalcum iron chain center-lock + heavy counter repel
+        ROLLER_PARRY,  // Kreis Satan / Wyvern / Evil-eye free-spinning roller deflection + stamina heal + zero burst
+        CYCLONE_WALL,  // Blast Jinnius / Shelter Regulus / Quetzalcoatl elevated rising shield + attacker airborne lift
+        BAHAMUT_LOCK,  // Arc Bahamut / Hazard Kerbeus / Shadow Orichalcum burst-proof lock recovering burst clicks
+        ARMOR_BURST,   // Revive Phoenix / Dead Phoenix detachable armor shockwave counter + heavy burst impact
+        SUCTION_ANCHOR // Orb Egis Quest suction / Emperor Forneus Emperor Drift immovable dead-center anchor
     }
 
     public record BeybladeSkill(
@@ -110,6 +116,30 @@ public final class BeybladeCatalog {
         public static BeybladeSkill fortress(String name, float knock, float cost, int cd) {
             return new BeybladeSkill(name, SkillStyle.FORTRESS, 0.10f, knock, 0, cost, 0.0f, 14, cd, 0.0f);
         }
+
+        public static BeybladeSkill chainFortress(String name, float knock, float cost, int cd) {
+            return new BeybladeSkill(name, SkillStyle.CHAIN_FORTRESS, 0.10f, knock, 1, cost, 0.0f, 18, cd, 0.0f);
+        }
+
+        public static BeybladeSkill rollerParry(String name, float knock, float heal, float cost, int cd) {
+            return new BeybladeSkill(name, SkillStyle.ROLLER_PARRY, 0.14f, knock, 0, cost, heal, 18, cd, 0.0f);
+        }
+
+        public static BeybladeSkill cycloneWall(String name, float knock, int burst, float cost, int cd) {
+            return new BeybladeSkill(name, SkillStyle.CYCLONE_WALL, 0.14f, knock, burst, cost, 0.0f, 18, cd, 0.0f);
+        }
+
+        public static BeybladeSkill bahamutLock(String name, float knock, int burst, float cost, int cd) {
+            return new BeybladeSkill(name, SkillStyle.BAHAMUT_LOCK, 0.12f, knock, burst, cost, 8.0f, 20, cd, 0.0f);
+        }
+
+        public static BeybladeSkill armorBurst(String name, float knock, int burst, float cost, int cd) {
+            return new BeybladeSkill(name, SkillStyle.ARMOR_BURST, 0.24f, knock, burst, cost, 0.0f, 20, cd, 0.0f);
+        }
+
+        public static BeybladeSkill suctionAnchor(String name, float knock, float cost, int cd) {
+            return new BeybladeSkill(name, SkillStyle.SUCTION_ANCHOR, 0.16f, knock, 1, cost, 4.0f, 20, cd, 0.0f);
+        }
     }
 
     public record BeybladeSpec(
@@ -165,6 +195,21 @@ public final class BeybladeCatalog {
                 c1, c2,
                 List.of(s1, s2, s3),
                 List.of()
+        );
+    }
+
+    private static BeybladeSpec def(
+            String id, String name, String series, String sys, boolean left,
+            int atk, int bst, int def, int wgt, int agl, int sta,
+            int c1, int c2,
+            BeybladeSkill d1, BeybladeSkill d2, BeybladeSkill d3
+    ) {
+        return new BeybladeSpec(
+                id, name, series, sys, BeybladeType.DEFENSE, left,
+                atk, bst, def, wgt, agl, sta,
+                c1, c2,
+                List.of(),
+                List.of(d1, d2, d3)
         );
     }
 
@@ -357,7 +402,155 @@ public final class BeybladeCatalog {
                     12, 11, 3, 11, 10, 3, 0xFF1A3C, 0x5A189A,
                     BeybladeSkill.rush("Shadow Xtreme", 0.40f, 1.75f, 9f),
                     BeybladeSkill.scythe("Eclipse Reap", 0.45f, 2.10f, 2, 14f, 29),
-                    BeybladeSkill.saber("Dark Solar Annihilation", 0.51f, 2.48f, 3, 20f, 37))
+                    BeybladeSkill.saber("Dark Solar Annihilation", 0.51f, 2.48f, 3, 20f, 37)),
+
+            // ================= DEFENSE: Burst Season 1 — Single Layer (4) =================
+            def("kerbeus_central_defense", "Kerbeus Central Defense", "Beyblade Burst", "Single Layer", false,
+                    2, 2, 8, 5, 2, 5, 0x26C452, 0xFFD238,
+                    BeybladeSkill.chainFortress("Chain Guard", 1.85f, 6f, 22),
+                    BeybladeSkill.chainFortress("Cerberus Wall", 2.05f, 9f, 26),
+                    BeybladeSkill.chainFortress("Chain Launch", 2.25f, 13f, 30)),
+
+            def("wyvern_armed_massive", "Wyvern Armed Massive", "Beyblade Burst", "Single Layer", false,
+                    2, 2, 8, 5, 3, 6, 0x9C38F0, 0xFFE042,
+                    BeybladeSkill.rollerParry("Wing Deflect", 1.80f, 12f, 6f, 22),
+                    BeybladeSkill.rollerParry("Massive Guard", 2.00f, 18f, 9f, 26),
+                    BeybladeSkill.cycloneWall("Wyvern Shield", 2.20f, 1, 13f, 30)),
+
+            def("unicorn_ring_defense", "Unicorn Ring Defense", "Beyblade Burst", "Single Layer", false,
+                    3, 2, 7, 5, 3, 5, 0x28D4EC, 0xE6F2FF,
+                    BeybladeSkill.chainFortress("Ring Guard", 1.80f, 6f, 22),
+                    BeybladeSkill.chainFortress("Horn Parry", 2.00f, 9f, 26),
+                    BeybladeSkill.cycloneWall("Unicorn Counter", 2.20f, 1, 13f, 30)),
+
+            def("evil_eye_wing_needle", "Evil-eye Wing Needle", "Beyblade Burst", "Single Layer", false,
+                    2, 2, 8, 4, 2, 6, 0xD42040, 0xF8CC38,
+                    BeybladeSkill.rollerParry("Serpent Coil", 1.80f, 12f, 6f, 22),
+                    BeybladeSkill.chainFortress("Needle Anchor", 2.00f, 9f, 26),
+                    BeybladeSkill.rollerParry("Ouroboros Glare", 2.20f, 20f, 12f, 30)),
+
+            // ================= DEFENSE: Burst Season 1 — Dual Layer (7) =================
+            def("kaiser_kerbeus_limited_press", "Kaiser Kerbeus Limited Press", "Beyblade Burst", "Dual Layer", false,
+                    3, 2, 9, 7, 2, 6, 0x22D658, 0xFFE038,
+                    BeybladeSkill.chainFortress("Chain Launch", 1.95f, 7f, 22),
+                    BeybladeSkill.chainFortress("Kaiser Guard", 2.15f, 10f, 26),
+                    BeybladeSkill.chainFortress("Triple Chain Wall", 2.35f, 14f, 31)),
+
+            def("wild_wyvern_vertical_orbit", "Wild Wyvern Vertical Orbit", "Beyblade Burst", "Dual Layer", false,
+                    3, 3, 9, 7, 3, 7, 0xA844FF, 0xFFE448,
+                    BeybladeSkill.rollerParry("Orbit Glide", 1.90f, 15f, 6f, 22),
+                    BeybladeSkill.rollerParry("Shield Crash", 2.15f, 20f, 10f, 26),
+                    BeybladeSkill.cycloneWall("Tempest Deflect", 2.35f, 1, 14f, 31)),
+
+            def("unlock_unicorn_down_needle", "Unlock Unicorn Down Needle", "Beyblade Burst", "Dual Layer", false,
+                    3, 3, 9, 6, 3, 6, 0x30DCFA, 0xEEF6FF,
+                    BeybladeSkill.chainFortress("Needle Lock", 1.90f, 7f, 22),
+                    BeybladeSkill.cycloneWall("Horn Barrier", 2.10f, 1, 10f, 26),
+                    BeybladeSkill.chainFortress("Unlock Counter", 2.30f, 14f, 30)),
+
+            def("exceed_evil_eye_gravity_atomic", "Exceed Evil-eye Gravity Atomic", "Beyblade Burst", "Dual Layer", false,
+                    3, 3, 9, 7, 2, 7, 0xE62246, 0xFFCE38,
+                    BeybladeSkill.rollerParry("Atomic Orbit", 1.95f, 16f, 6f, 22),
+                    BeybladeSkill.bahamutLock("Gravity Lock", 2.15f, 1, 10f, 27),
+                    BeybladeSkill.rollerParry("Exceed Ouroboros", 2.35f, 24f, 13f, 31)),
+
+            def("quad_quetzalcoatl_jerk_press", "Quad Quetzalcoatl Jerk Press", "Beyblade Burst", "Dual Layer", false,
+                    4, 3, 8, 7, 4, 6, 0x26D884, 0xFFD438,
+                    BeybladeSkill.cycloneWall("Plume Guard", 1.95f, 1, 7f, 23),
+                    BeybladeSkill.chainFortress("Press Counter", 2.15f, 10f, 26),
+                    BeybladeSkill.cycloneWall("Quetzal Cyclone", 2.38f, 1, 14f, 31)),
+
+            def("acid_anubis_yell_orbit", "Acid Anubis Yell Orbit", "Beyblade Burst", "Dual Layer", false,
+                    3, 2, 9, 7, 3, 6, 0x2E58FF, 0xFFD840,
+                    BeybladeSkill.rollerParry("Orbit Guard", 1.90f, 15f, 6f, 22),
+                    BeybladeSkill.chainFortress("Jackal Wall", 2.12f, 10f, 26),
+                    BeybladeSkill.chainFortress("Anubis Judgment", 2.32f, 14f, 31)),
+
+            def("baldur_bumper_bite", "Baldur Bumper Bite", "Beyblade Burst", "Dual Layer", false,
+                    3, 3, 10, 8, 2, 6, 0xFFD030, 0x3894FF,
+                    BeybladeSkill.chainFortress("Bumper Shield", 1.95f, 7f, 22),
+                    BeybladeSkill.bahamutLock("Sacred Octagon", 2.18f, 1, 10f, 27),
+                    BeybladeSkill.chainFortress("Baldur Aegis", 2.40f, 14f, 31)),
+
+            // ================= DEFENSE: Beyblade Burst Evolution — God Layer (8) =================
+            def("kreis_satan_2glaive_loop", "Kreis Satan 2Glaive Loop", "Beyblade Burst Evolution", "God Layer", false,
+                    3, 3, 10, 8, 3, 7, 0x52FF36, 0xA240FF,
+                    BeybladeSkill.rollerParry("Roller Defense", 2.00f, 18f, 6f, 22),
+                    BeybladeSkill.rollerParry("Roller Drift", 2.22f, 24f, 10f, 26),
+                    BeybladeSkill.cycloneWall("Cyclone Loop", 2.45f, 1, 14f, 31)),
+
+            def("tornado_wyvern_4glaive_atomic", "Tornado Wyvern 4Glaive Atomic", "Beyblade Burst Evolution", "God Layer", false,
+                    3, 3, 11, 8, 3, 8, 0x9C3CFF, 0x38E2FF,
+                    BeybladeSkill.rollerParry("Tornado Wall", 2.05f, 18f, 6f, 22),
+                    BeybladeSkill.rollerParry("Atomic Deflect", 2.25f, 26f, 10f, 26),
+                    BeybladeSkill.cycloneWall("Tornado Barrier", 2.48f, 1, 14f, 31)),
+
+            def("guardian_kerbeus_heavy_revolve", "Guardian Kerbeus Heavy Revolve", "Beyblade Burst Evolution", "God Layer", false,
+                    3, 3, 10, 9, 2, 8, 0x24D858, 0xFF8824,
+                    BeybladeSkill.chainFortress("Guardian Chain", 2.05f, 7f, 22),
+                    BeybladeSkill.rollerParry("Revolve Guard", 2.20f, 22f, 10f, 26),
+                    BeybladeSkill.bahamutLock("Kerbeus Sanctuary", 2.45f, 1, 14f, 31)),
+
+            def("blast_jinnius_5glaive_guard", "Blast Jinnius 5Glaive Guard", "Beyblade Burst Evolution", "God Layer", false,
+                    4, 3, 10, 8, 3, 7, 0x32F0E2, 0xFFD438,
+                    BeybladeSkill.cycloneWall("Cyclone Lift", 2.05f, 1, 7f, 23),
+                    BeybladeSkill.cycloneWall("Cyclone Wall", 2.28f, 1, 11f, 27),
+                    BeybladeSkill.cycloneWall("Jinnius Hurricane", 2.52f, 2, 15f, 32)),
+
+            def("arc_bahamut_2bump_atomic", "Arc Bahamut 2Bump Atomic", "Beyblade Burst Evolution", "God Layer", true,
+                    4, 3, 11, 9, 3, 8, 0xE62244, 0xF8C832,
+                    BeybladeSkill.bahamutLock("Arc Guard", 2.05f, 1, 7f, 23),
+                    BeybladeSkill.rollerParry("Draco Deflect", 2.25f, 24f, 10f, 27),
+                    BeybladeSkill.bahamutLock("Final Guard", 2.55f, 2, 15f, 32)),
+
+            def("shelter_regulus_5star_tower", "Shelter Regulus 5Star Tower", "Beyblade Burst Evolution", "God Layer", false,
+                    4, 3, 10, 8, 3, 7, 0xFFA820, 0xEE2C3A,
+                    BeybladeSkill.cycloneWall("Tower Guard", 2.02f, 1, 7f, 23),
+                    BeybladeSkill.cycloneWall("Shelter Counter", 2.28f, 1, 11f, 27),
+                    BeybladeSkill.chainFortress("Lion Claw Fortress", 2.48f, 15f, 31)),
+
+            def("orichalcum_outer_octa", "Orichalcum Outer Octa", "Beyblade Burst Evolution", "God Layer", false,
+                    3, 3, 11, 10, 2, 8, 0x38D8FF, 0xFFD838,
+                    BeybladeSkill.bahamutLock("Metal Lock", 2.05f, 1, 7f, 23),
+                    BeybladeSkill.chainFortress("Octa Bastion", 2.28f, 11f, 27),
+                    BeybladeSkill.bahamutLock("Orichalcum Seal", 2.52f, 2, 15f, 32)),
+
+            def("shadow_orichalcum_aero_bite", "Shadow Orichalcum Aero Bite", "Beyblade Burst Evolution", "God Layer", false,
+                    4, 4, 11, 10, 3, 7, 0xE62040, 0x7A24D8,
+                    BeybladeSkill.bahamutLock("Shadow Lock", 2.08f, 1, 7f, 23),
+                    BeybladeSkill.chainFortress("Dark Bite Guard", 2.30f, 11f, 27),
+                    BeybladeSkill.bahamutLock("Obsidian Fortress", 2.55f, 2, 15f, 32)),
+
+            // ================= DEFENSE: Beyblade Burst Turbo — Cho-Z Layer (5) =================
+            def("emperor_forneus_0_yard", "Emperor Forneus 0 Yard", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                    5, 4, 11, 11, 4, 8, 0x249CFF, 0xFFD638,
+                    BeybladeSkill.suctionAnchor("Emperor Guard", 2.10f, 7f, 23),
+                    BeybladeSkill.suctionAnchor("Emperor Drift", 2.35f, 11f, 27),
+                    BeybladeSkill.cycloneWall("Emperor Crash", 2.60f, 2, 15f, 32)),
+
+            def("revive_phoenix_10_friction", "Revive Phoenix 10 Friction", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                    6, 5, 12, 12, 4, 9, 0xFF2C34, 0xFFD432,
+                    BeybladeSkill.chainFortress("Revive Guard", 2.12f, 7f, 23),
+                    BeybladeSkill.armorBurst("Revive Armor", 2.40f, 1, 12f, 28),
+                    BeybladeSkill.armorBurst("Revive Crush", 2.68f, 2, 16f, 33)),
+
+            def("hazard_kerbeus_7_atomic", "Hazard Kerbeus 7 Atomic", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                    4, 3, 12, 11, 3, 8, 0x28E658, 0xFFF038,
+                    BeybladeSkill.chainFortress("Hazard Chain", 2.10f, 7f, 23),
+                    BeybladeSkill.rollerParry("Atomic Absorb", 2.32f, 26f, 10f, 27),
+                    BeybladeSkill.bahamutLock("Hazard Wall", 2.60f, 2, 15f, 32)),
+
+            def("orb_egis_outer_quest", "Orb Egis Outer Quest", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                    3, 3, 12, 11, 2, 8, 0x3888FF, 0xA848FF,
+                    BeybladeSkill.suctionAnchor("Quest Suction", 2.10f, 6f, 22),
+                    BeybladeSkill.rollerParry("Medusa Orbs", 2.32f, 24f, 10f, 26),
+                    BeybladeSkill.suctionAnchor("Total Quest Lock", 2.62f, 14f, 32)),
+
+            def("dead_phoenix_0_atomic", "Dead Phoenix 0 Atomic", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                    6, 6, 13, 13, 4, 9, 0xE6182C, 0xFFC428,
+                    BeybladeSkill.bahamutLock("Dead Fortress", 2.15f, 1, 8f, 23),
+                    BeybladeSkill.armorBurst("Dead Armor", 2.45f, 2, 12f, 28),
+                    BeybladeSkill.armorBurst("Dead Stinger", 2.75f, 2, 17f, 34))
     );
 
     public static final Map<String, BeybladeSpec> BY_ID = buildMap();
