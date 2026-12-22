@@ -12,14 +12,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Client-to-server packet for crafting Beyblade Head / Body / Driver parts
- * and assembling complete Beyblades inside the 1x2 Beyblade Workbench GUI.
+ * Client-to-server packet for crafting & upgrading Head / Body / Driver parts
+ * inside the 1x2 Beyblade Workbench GUI.
  */
 public record WorkbenchCraftPayload(byte action, int beyIndex) implements CustomPacketPayload {
     public static final byte ACTION_CRAFT_HEAD = 1;
     public static final byte ACTION_CRAFT_BODY = 2;
     public static final byte ACTION_CRAFT_DRIVER = 3;
-    public static final byte ACTION_ASSEMBLE = 4;
 
     public static final CustomPacketPayload.Type<WorkbenchCraftPayload> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(BeybladeBurstMod.MOD_ID, "workbench_craft"));
@@ -50,7 +49,6 @@ public record WorkbenchCraftPayload(byte action, int beyIndex) implements Custom
                 case ACTION_CRAFT_HEAD -> menu.craftPart(player, BeybladePartItem.PartKind.HEAD, payload.beyIndex());
                 case ACTION_CRAFT_BODY -> menu.craftPart(player, BeybladePartItem.PartKind.BODY, payload.beyIndex());
                 case ACTION_CRAFT_DRIVER -> menu.craftPart(player, BeybladePartItem.PartKind.DRIVER, payload.beyIndex());
-                case ACTION_ASSEMBLE -> menu.assembleBeyblade(player);
                 default -> {}
             }
         });

@@ -7,6 +7,7 @@ import com.beybladeburst.mod.registry.ModBlocks;
 import com.beybladeburst.mod.registry.ModEntities;
 import com.beybladeburst.mod.registry.ModItems;
 import com.beybladeburst.mod.registry.ModMenus;
+import com.beybladeburst.mod.registry.ModRecipes;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -22,6 +23,7 @@ public final class BeybladeBurstMod {
         ModItems.ITEMS.register(modEventBus);
         ModItems.CREATIVE_TABS.register(modEventBus);
         ModMenus.MENUS.register(modEventBus);
+        ModRecipes.RECIPE_SERIALIZERS.register(modEventBus);
         modEventBus.addListener(this::onRegisterPayloads);
     }
 

@@ -154,7 +154,7 @@ public class BeybladeWorkbenchBlock extends Block {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("1x2 Workshop Bench — Craft Head, Body & Driver parts!").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("Right-click either side to open the Beyblade Assembly GUI.").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("1x2 Workshop Bench — Craft & Upgrade Head, Body & Driver parts!").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.literal("Assemble parts shapelessly in ANY Crafting Table!").withStyle(ChatFormatting.GRAY));
     }
 }

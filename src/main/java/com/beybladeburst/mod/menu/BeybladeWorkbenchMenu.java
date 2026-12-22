@@ -2,8 +2,8 @@ package com.beybladeburst.mod.menu;
 
 import com.beybladeburst.mod.block.BeybladeWorkbenchBlock;
 import com.beybladeburst.mod.item.BeybladePartItem;
+import com.beybladeburst.mod.recipe.BeybladePartRecipes;
 import com.beybladeburst.mod.registry.BeybladeCatalog;
-import com.beybladeburst.mod.registry.ModItems;
 import com.beybladeburst.mod.registry.ModMenus;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -20,22 +19,15 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-
-import java.util.List;
 
 /**
  * Container menu for the 1x2 Beyblade Workbench:
- * - Crafts modular HEAD (Energy Layer), BODY (Forge Disc), and DRIVER (Performance Tip) parts for all 31 Beyblades.
- * - Holds 3 permanent Assembly Slots (Head + Body + Driver) to forge complete playable 3D Beyblades.
+ * Crafts & upgrades modular HEAD (Energy Layer), BODY (Forge Disc), and DRIVER (Performance Tip) parts
+ * across the Burst (raw mats) -> Evolution (previous Burst part + mats) -> Turbo (previous Evo part + mats) progression.
+ * Assembling Head + Body + Driver into a complete Beyblade happens shapelessly in ANY slots of a Crafting Table!
  */
 public class BeybladeWorkbenchMenu extends AbstractContainerMenu {
-    public static final int SLOT_HEAD = 0;
-    public static final int SLOT_BODY = 1;
-    public static final int SLOT_DRIVER = 2;
-
     private final ContainerLevelAccess access;
-    private final SimpleContainer assemblySlots = new SimpleContainer(3);
 
     public BeybladeWorkbenchMenu(int containerId, Inventory playerInv, RegistryFriendlyByteBuf buf) {
         this(containerId, playerInv, buf.readBlockPos());
@@ -45,62 +37,19 @@ public class BeybladeWorkbenchMenu extends AbstractContainerMenu {
         super(ModMenus.BEYBLADE_WORKBENCH.get(), containerId);
         this.access = ContainerLevelAccess.create(playerInv.player.level(), benchPos);
 
-        // 3 Assembly Slots on the bottom-right station (Head, Body, Driver)
-        this.addSlot(new PartSlot(assemblySlots, SLOT_HEAD, 180, 124, BeybladePartItem.PartKind.HEAD));
-        this.addSlot(new PartSlot(assemblySlots, SLOT_BODY, 180, 144, BeybladePartItem.PartKind.BODY));
-        this.addSlot(new PartSlot(assemblySlots, SLOT_DRIVER, 180, 164, BeybladePartItem.PartKind.DRIVER));
-
-        // Player Inventory (3x9) on bottom-left
+        // Centered standard Player Inventory (3x9) + Hotbar (1x9)
+        int invX = 37;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 124 + row * 18));
+                this.addSlot(new Slot(playerInv, col + row * 9 + 9, invX + col * 18, 124 + row * 18));
             }
         }
-        // Player Hotbar (1x9)
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 182));
+            this.addSlot(new Slot(playerInv, col, invX + col * 18, 182));
         }
     }
 
-    public ItemStack getAssemblyPart(int slotIndex) {
-        return assemblySlots.getItem(slotIndex);
-    }
-
-    /**
-     * Authoritative Survival material recipe for crafting a Head, Body, or Driver part.
-     */
-    public static List<ItemStack> getPartRecipe(BeybladePartItem.PartKind kind, BeybladeCatalog.BeybladeSpec spec) {
-        boolean isGod = spec.systemLabel().equals("God Layer");
-        boolean isChoZ = spec.systemLabel().equals("Cho-Z Layer");
-
-        return switch (kind) {
-            case HEAD -> {
-                if (isChoZ) {
-                    yield List.of(new ItemStack(Items.IRON_INGOT, 3), new ItemStack(Items.DIAMOND, 1));
-                } else if (isGod) {
-                    yield List.of(new ItemStack(Items.IRON_INGOT, 3), new ItemStack(Items.GOLD_INGOT, 1), new ItemStack(Items.REDSTONE, 1));
-                } else {
-                    yield List.of(new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.GOLD_INGOT, 1));
-                }
-            }
-            case BODY -> {
-                if (isGod || isChoZ) {
-                    yield List.of(new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.GOLD_INGOT, 1));
-                } else {
-                    yield List.of(new ItemStack(Items.IRON_INGOT, 2));
-                }
-            }
-            case DRIVER -> {
-                if (isGod || isChoZ) {
-                    yield List.of(new ItemStack(Items.IRON_INGOT, 1), new ItemStack(Items.REDSTONE, 1), new ItemStack(Items.GOLD_INGOT, 1));
-                } else {
-                    yield List.of(new ItemStack(Items.IRON_INGOT, 1), new ItemStack(Items.REDSTONE, 1));
-                }
-            }
-        };
-    }
-
-    public static int countItem(Inventory inv, Item item) {
+    public static int countRawItem(Inventory inv, Item item) {
         int total = 0;
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack st = inv.getItem(i);
@@ -111,24 +60,55 @@ public class BeybladeWorkbenchMenu extends AbstractContainerMenu {
         return total;
     }
 
-    private static boolean hasAllIngredients(Player player, List<ItemStack> recipe) {
+    public static int countPart(Inventory inv, BeybladePartItem.PartKind kind, String beyId) {
+        int total = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            if (st.getItem() instanceof BeybladePartItem part
+                    && part.getKind() == kind
+                    && beyId.equals(BeybladePartItem.getPartBeyId(st))) {
+                total += st.getCount();
+            }
+        }
+        return total;
+    }
+
+    public static boolean canCraft(Player player, BeybladePartItem.PartKind kind, BeybladeCatalog.BeybladeSpec spec) {
         if (player.getAbilities().instabuild) {
             return true;
         }
-        for (ItemStack req : recipe) {
-            if (countItem(player.getInventory(), req.getItem()) < req.getCount()) {
+        BeybladePartRecipes.PartRecipe recipe = BeybladePartRecipes.getRecipe(kind, spec);
+        Inventory inv = player.getInventory();
+        for (String prevId : recipe.requiredPrevBeyIds()) {
+            if (countPart(inv, kind, prevId) < 1) {
+                return false;
+            }
+        }
+        for (ItemStack req : recipe.rawMaterials()) {
+            if (countRawItem(inv, req.getItem()) < req.getCount()) {
                 return false;
             }
         }
         return true;
     }
 
-    private static void consumeIngredients(Player player, List<ItemStack> recipe) {
+    private static void consumeRecipe(Player player, BeybladePartItem.PartKind kind, BeybladePartRecipes.PartRecipe recipe) {
         if (player.getAbilities().instabuild) {
             return;
         }
         Inventory inv = player.getInventory();
-        for (ItemStack req : recipe) {
+        for (String prevId : recipe.requiredPrevBeyIds()) {
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack st = inv.getItem(i);
+                if (st.getItem() instanceof BeybladePartItem part
+                        && part.getKind() == kind
+                        && prevId.equals(BeybladePartItem.getPartBeyId(st))) {
+                    st.shrink(1);
+                    break;
+                }
+            }
+        }
+        for (ItemStack req : recipe.rawMaterials()) {
             int remaining = req.getCount();
             for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
                 ItemStack st = inv.getItem(i);
@@ -142,83 +122,41 @@ public class BeybladeWorkbenchMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Server-side handler: craft a Head, Body, or Driver part for the chosen Beyblade.
+     * Server-side handler: crafts or upgrades the selected Head, Body, or Driver part!
      */
     public void craftPart(ServerPlayer player, BeybladePartItem.PartKind kind, int beyIndex) {
         if (beyIndex < 0 || beyIndex >= BeybladeCatalog.ALL.size()) {
             return;
         }
         BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(beyIndex);
-        List<ItemStack> recipe = getPartRecipe(kind, spec);
-        if (!hasAllIngredients(player, recipe)) {
-            player.displayClientMessage(Component.literal("Missing materials to craft " + kind.shortLabel() + "!").withStyle(ChatFormatting.RED), true);
-            return;
-        }
-        consumeIngredients(player, recipe);
-        ItemStack crafted = BeybladePartItem.createPart(kind, spec);
+        BeybladePartRecipes.PartRecipe recipe = BeybladePartRecipes.getRecipe(kind, spec);
 
-        // Place directly into matching empty Assembly Slot if open; otherwise add to player inventory!
-        int targetSlot = switch (kind) {
-            case HEAD -> SLOT_HEAD;
-            case BODY -> SLOT_BODY;
-            case DRIVER -> SLOT_DRIVER;
-        };
-        if (assemblySlots.getItem(targetSlot).isEmpty()) {
-            assemblySlots.setItem(targetSlot, crafted);
-        } else if (!player.addItem(crafted)) {
-            player.drop(crafted, false);
-        }
-
-        player.level().playSound(null, player.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.8f, 1.25f);
-        broadcastChanges();
-    }
-
-    /**
-     * Server-side handler: assemble Head + Body + Driver into a complete playable 3D Beyblade!
-     */
-    public void assembleBeyblade(ServerPlayer player) {
-        ItemStack head = assemblySlots.getItem(SLOT_HEAD);
-        ItemStack body = assemblySlots.getItem(SLOT_BODY);
-        ItemStack driver = assemblySlots.getItem(SLOT_DRIVER);
-
-        if (head.isEmpty() || body.isEmpty() || driver.isEmpty()) {
+        if (!canCraft(player, kind, spec)) {
             player.displayClientMessage(
-                    Component.literal("Place a Head, Body, and Driver in the 3 Assembly Slots first!").withStyle(ChatFormatting.RED),
+                    Component.literal("Missing required part or materials to craft " + kind.shortLabel() + "!")
+                            .withStyle(ChatFormatting.RED),
                     true
             );
             return;
         }
-        String beyId = BeybladePartItem.getPartBeyId(head);
-        if (beyId == null) {
-            beyId = BeybladeCatalog.ALL.getFirst().id();
-        }
-        var beyHolder = ModItems.BEYBLADES.get(beyId);
-        if (beyHolder == null) {
-            return;
+
+        consumeRecipe(player, kind, recipe);
+        ItemStack crafted = BeybladePartItem.createPart(kind, spec);
+        if (!player.addItem(crafted)) {
+            player.drop(crafted, false);
         }
 
-        head.shrink(1);
-        body.shrink(1);
-        driver.shrink(1);
-
-        ItemStack result = beyHolder.get().getDefaultInstance();
-        if (!player.addItem(result)) {
-            player.drop(result, false);
-        }
-
-        player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.75f, 1.45f);
+        boolean isUpgrade = !recipe.requiredPrevBeyIds().isEmpty();
+        player.level().playSound(null, player.blockPosition(),
+                isUpgrade ? SoundEvents.ANVIL_USE : SoundEvents.SMITHING_TABLE_USE,
+                SoundSource.BLOCKS, 0.8f, isUpgrade ? 1.4f : 1.2f);
         player.displayClientMessage(
-                Component.literal("Assembled " + BeybladeCatalog.getOrDefault(beyId).displayName() + "!")
-                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                Component.literal((isUpgrade ? "Upgraded -> " : "Crafted ")
+                        + BeybladePartItem.extractPartDisplayName(kind, spec)
+                        + " (Assemble in Crafting Table!)").withStyle(ChatFormatting.GOLD),
                 true
         );
         broadcastChanges();
-    }
-
-    @Override
-    public void removed(Player player) {
-        super.removed(player);
-        this.access.execute((level, pos) -> this.clearContainer(player, this.assemblySlots));
     }
 
     @Override
@@ -232,56 +170,6 @@ public class BeybladeWorkbenchMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        Slot slot = this.slots.get(index);
-        if (!slot.hasItem()) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack stack = slot.getItem();
-        ItemStack copy = stack.copy();
-
-        if (index < 3) {
-            if (!this.moveItemStackTo(stack, 3, this.slots.size(), true)) {
-                return ItemStack.EMPTY;
-            }
-        } else {
-            if (stack.getItem() instanceof BeybladePartItem partItem) {
-                int target = switch (partItem.getKind()) {
-                    case HEAD -> SLOT_HEAD;
-                    case BODY -> SLOT_BODY;
-                    case DRIVER -> SLOT_DRIVER;
-                };
-                if (!this.moveItemStackTo(stack, target, target + 1, false)) {
-                    return ItemStack.EMPTY;
-                }
-            } else {
-                return ItemStack.EMPTY;
-            }
-        }
-
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
-        return copy;
-    }
-
-    private static final class PartSlot extends Slot {
-        private final BeybladePartItem.PartKind accepted;
-
-        PartSlot(SimpleContainer container, int index, int x, int y, BeybladePartItem.PartKind accepted) {
-            super(container, index, x, y);
-            this.accepted = accepted;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.getItem() instanceof BeybladePartItem part && part.getKind() == accepted;
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
+        return ItemStack.EMPTY;
     }
 }
