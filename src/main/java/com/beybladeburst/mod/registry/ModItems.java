@@ -47,22 +47,59 @@ public final class ModItems {
 
     public static final Map<String, DeferredItem<BeybladeItem>> BEYBLADES = registerAllBeyblades();
 
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ATTACK_TAB =
-            CREATIVE_TABS.register("attack_types", () -> CreativeModeTab.builder()
-                    .title(Component.translatable("itemGroup.beybladeburst.attack_types"))
-                    .icon(() -> BEYBLADES.get("cho_z_valkyrie_zenith_evolution").get().getDefaultInstance())
+    // ================= CATEGORIZED CREATIVE MODE TABS =================
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> LAUNCHERS_TAB =
+            CREATIVE_TABS.register("launchers", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.beybladeburst.launchers"))
+                    .icon(() -> DARK_LOGGER_LAUNCHER.get().getDefaultInstance())
                     .displayItems((params, output) -> {
-                        output.accept(WBBA_BEYSTADIUM.get());
                         output.accept(DARK_LOGGER_LAUNCHER.get());
                         output.accept(GOLD_LOGGER_LAUNCHER.get());
                         output.accept(BLUE_LOGGER_LAUNCHER.get());
                         output.accept(PURPLE_LOGGER_LAUNCHER.get());
                         output.accept(SWORD_LAUNCHER.get());
-                        for (DeferredItem<BeybladeItem> item : BEYBLADES.values()) {
-                            output.accept(item.get());
-                        }
                     })
                     .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> STADIUMS_TAB =
+            CREATIVE_TABS.register("stadiums", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.beybladeburst.stadiums"))
+                    .icon(() -> WBBA_BEYSTADIUM.get().getDefaultInstance())
+                    .displayItems((params, output) -> output.accept(WBBA_BEYSTADIUM.get()))
+                    .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> BURST_TAB =
+            CREATIVE_TABS.register("burst", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.beybladeburst.burst"))
+                    .icon(() -> BEYBLADES.get("victory_valkyrie_boost_variable").get().getDefaultInstance())
+                    .displayItems((params, output) -> acceptSeries(output, "Beyblade Burst"))
+                    .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EVOLUTION_TAB =
+            CREATIVE_TABS.register("evolution", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.beybladeburst.evolution"))
+                    .icon(() -> BEYBLADES.get("strike_god_valkyrie_6vortex_ultimate_reboot").get().getDefaultInstance())
+                    .displayItems((params, output) -> acceptSeries(output, "Beyblade Burst Evolution"))
+                    .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TURBO_TAB =
+            CREATIVE_TABS.register("turbo", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.beybladeburst.turbo"))
+                    .icon(() -> BEYBLADES.get("cho_z_valkyrie_zenith_evolution").get().getDefaultInstance())
+                    .displayItems((params, output) -> acceptSeries(output, "Beyblade Burst Turbo"))
+                    .build());
+
+    private static void acceptSeries(CreativeModeTab.Output output, String seriesName) {
+        for (BeybladeCatalog.BeybladeSpec spec : BeybladeCatalog.ALL) {
+            if (spec.series().equals(seriesName)) {
+                DeferredItem<BeybladeItem> item = BEYBLADES.get(spec.id());
+                if (item != null) {
+                    output.accept(item.get());
+                }
+            }
+        }
+    }
 
     private static Map<String, DeferredItem<BeybladeItem>> registerAllBeyblades() {
         Map<String, DeferredItem<BeybladeItem>> map = new LinkedHashMap<>();

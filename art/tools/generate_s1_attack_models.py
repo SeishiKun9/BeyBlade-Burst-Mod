@@ -1765,7 +1765,11 @@ def main() -> None:
 
     catalog: list[dict[str, Any]] = []
     lang: dict[str, str] = {
-        "itemGroup.beybladeburst.attack_types": "Beyblade Burst — Attack Types",
+        "itemGroup.beybladeburst.launchers": "Beyblade: Launchers",
+        "itemGroup.beybladeburst.stadiums": "Beyblade: Stadiums",
+        "itemGroup.beybladeburst.burst": "Beyblade Burst",
+        "itemGroup.beybladeburst.evolution": "Beyblade Burst Evolution",
+        "itemGroup.beybladeburst.turbo": "Beyblade Burst Turbo",
         "entity.beybladeburst.beyblade": "Beyblade",
         "block.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
         "item.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
