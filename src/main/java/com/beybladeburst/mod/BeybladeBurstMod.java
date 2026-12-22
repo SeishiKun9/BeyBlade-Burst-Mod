@@ -1,11 +1,13 @@
 package com.beybladeburst.mod;
 
+import com.beybladeburst.mod.network.BeybladeCommandPayload;
 import com.beybladeburst.mod.registry.ModBlockEntities;
 import com.beybladeburst.mod.registry.ModBlocks;
 import com.beybladeburst.mod.registry.ModEntities;
 import com.beybladeburst.mod.registry.ModItems;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @Mod(BeybladeBurstMod.MOD_ID)
 public final class BeybladeBurstMod {
@@ -17,5 +19,14 @@ public final class BeybladeBurstMod {
         ModEntities.ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModItems.CREATIVE_TABS.register(modEventBus);
+        modEventBus.addListener(this::onRegisterPayloads);
+    }
+
+    private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(
+                BeybladeCommandPayload.TYPE,
+                BeybladeCommandPayload.STREAM_CODEC,
+                BeybladeCommandPayload::handleOnServer
+        );
     }
 }
