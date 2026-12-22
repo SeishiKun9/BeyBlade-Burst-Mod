@@ -1564,8 +1564,10 @@ def main() -> None:
         "item.beybladeburst.blue_logger_launcher": "Blue BeyLogger String Launcher",
         "item.beybladeburst.purple_logger_launcher": "Purple BeyLogger String Launcher",
         "item.beybladeburst.sword_launcher": "Xcalibur Sword Launcher",
-        "tooltip.beybladeburst.launcher": "Hold with a Beyblade in your offhand for a Power Launch!",
-        "tooltip.beybladeburst.stadium": "3x3 Concave Octagonal Arena with Tornado Ridge & 3 Ring-Out Pockets!",
+        "tooltip.beybladeburst.launcher": "Requires a Beyblade in your other hand to launch!",
+        "tooltip.beybladeburst.requires_launcher": "Requires a Launcher in your other hand to launch.",
+        "tooltip.beybladeburst.stadium": "Anime WBBA Tournament Arena (Training or PvP Mode).",
+        "tooltip.beybladeburst.stadium_modes": "Right-click empty hand (or Shift+Right-click) to toggle Training / PvP.",
     }
 
     for spec in ALL_ATTACK_ROSTER:

@@ -407,7 +407,15 @@ def export_wbba_stadium() -> None:
     (MOD_ASSETS / "blockstates").mkdir(parents=True, exist_ok=True)
     (MOD_ASSETS / "models" / "block" / "wbba_beystadium.json").write_text(json.dumps(mc_block_model, indent=2), encoding="utf-8")
     (MOD_ASSETS / "blockstates" / "wbba_beystadium.json").write_text(
-        json.dumps({"variants": {"": {"model": f"{MOD_ID}:block/wbba_beystadium"}}}, indent=2),
+        json.dumps(
+            {
+                "variants": {
+                    "mode=training": {"model": f"{MOD_ID}:block/wbba_beystadium"},
+                    "mode=pvp": {"model": f"{MOD_ID}:block/wbba_beystadium"},
+                }
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
     (MOD_ASSETS / "models" / "item" / "wbba_beystadium.json").write_text(

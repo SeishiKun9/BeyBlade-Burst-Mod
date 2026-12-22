@@ -35,11 +35,12 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Server-authoritative spinning-top entity supporting all 26 Attack-type Beyblades,
- * WBBA Beystadium concave bowl gravity, Tornado Ridge wall containment,
- * 3 Ring-Out Pockets, head-to-head clashes, and Burst / Ring-Out / Survivor Finishes.
+ * Training vs PvP WBBA Beystadium rules, concave bowl slope physics,
+ * 3 Ring-Out Pockets, head-to-head clashes, and Burst (+2) / Ring-Out (+1) / Survivor (+1) Finishes.
  */
 public class BeybladeEntity extends Entity implements GeoEntity {
     public static final int STATE_IDLE = 0;
@@ -70,6 +71,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
+    private UUID ownerUuid = null;
+    private String ownerName = "Blader";
+    private String lastAttackerLabel = null;
     private int launchTicks = 0;
     private int recoilTicks = 0;
     private int burstClicks = 0;
@@ -81,15 +85,26 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.blocksBuilding = true;
     }
 
-    public void initializeLaunch(BeybladeCatalog.BeybladeSpec spec, Vec3 initialVel, float powerMultiplier) {
+    public void initializeLaunch(BeybladeCatalog.BeybladeSpec spec, Vec3 initialVel, float powerMultiplier, Player owner) {
         this.entityData.set(DATA_BEYBLADE_ID, spec.id());
         this.entityData.set(DATA_LEFT_SPIN, spec.leftSpin());
         this.entityData.set(DATA_STAMINA, spec.maxStaminaTicks() * powerMultiplier);
         this.entityData.set(DATA_SPIN_STATE, STATE_LAUNCH);
+        this.ownerUuid = owner != null ? owner.getUUID() : null;
+        this.ownerName = owner != null ? owner.getName().getString() : "Blader";
+        this.lastAttackerLabel = null;
         this.launchTicks = 7;
         this.burstClicks = 0;
         this.stoppedTicks = 0;
         this.setDeltaMovement(initialVel);
+    }
+
+    public UUID getOwnerUuid() {
+        return ownerUuid;
+    }
+
+    public String getOwnerName() {
+        return ownerName;
     }
 
     public String getBeybladeId() {
@@ -155,7 +170,15 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         return null;
     }
 
-    private void announceNearby(Component message) {
+    private BeystadiumBlock.StadiumMode getStadiumMode(BlockPos stadiumPos) {
+        if (stadiumPos == null) {
+            return null;
+        }
+        var state = this.level().getBlockState(stadiumPos);
+        return state.getBlock() instanceof BeystadiumBlock ? state.getValue(BeystadiumBlock.MODE) : null;
+    }
+
+    public void announceNearby(Component message) {
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -163,6 +186,22 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         for (Player player : serverLevel.getEntitiesOfClass(Player.class, box)) {
             player.displayClientMessage(message, false);
         }
+    }
+
+    private BeybladeEntity findActiveOpponentInStadium(BlockPos stadiumPos) {
+        if (stadiumPos == null) {
+            return null;
+        }
+        AABB arenaBox = new AABB(
+                stadiumPos.getX() - 1.5, stadiumPos.getY() - 0.5, stadiumPos.getZ() - 1.5,
+                stadiumPos.getX() + 2.5, stadiumPos.getY() + 2.0, stadiumPos.getZ() + 2.5
+        );
+        List<BeybladeEntity> others = this.level().getEntitiesOfClass(
+                BeybladeEntity.class,
+                arenaBox,
+                b -> b != this && b.isAlive() && b.getSpinState() != STATE_BURST && b.getSpinState() != STATE_STOP
+        );
+        return others.isEmpty() ? null : others.getFirst();
     }
 
     @Override
@@ -175,6 +214,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         int state = getSpinState();
         BeybladeCatalog.BeybladeSpec spec = getSpec();
         BlockPos stadiumPos = findNearbyStadium();
+        BeystadiumBlock.StadiumMode mode = getStadiumMode(stadiumPos);
 
         Vec3 vel = this.getDeltaMovement().add(0.0, -0.055, 0.0);
         if (this.onGround()) {
@@ -212,14 +252,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             double dist = Math.hypot(dx, dz);
             double floorY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist);
 
-            // Follow the true sunken concave bowl surface seamlessly from center pit up to the Tornado Ridge
             if (this.getY() <= floorY + 0.08 && vel.y <= 0.04) {
                 this.setPos(this.getX(), floorY, this.getZ());
                 vel = new Vec3(vel.x, 0.0, vel.z);
                 this.setOnGround(true);
             }
 
-            // Concave slope centripetal pull + Flower Pattern tangential Attack drive!
             if (dist > 0.08 && stamina > 35.0f) {
                 double inv = 1.0 / dist;
                 double rx = dx * inv;
@@ -234,7 +272,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 );
             }
 
-            // Stadium outer rim check: either knocked into a Ring-Out Pocket OR deflected off Tornado Ridge wall!
             if (dist >= BeystadiumBlock.INNER_DISH_RADIUS) {
                 if (dist >= BeystadiumBlock.POCKET_RINGOUT_RADIUS && BeystadiumBlock.isInRingOutPocket(dx, dz)) {
                     this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
@@ -244,10 +281,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                         sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.2, this.getZ(), 10, 0.12, 0.1, 0.12, 0.04);
                         sl.playSound(null, this.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.8f, 0.65f);
                     }
-                    announceNearby(Component.literal("RING-OUT FINISH! " + spec.displayName() + " was knocked into a pocket!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                    announceFinish(mode, stadiumPos, "RING-OUT FINISH", 1, ChatFormatting.RED);
                     return;
                 } else {
-                    // Reflect cleanly inward off the Tornado Ridge outer wall
                     double nx = dx / dist;
                     double nz = dz / dist;
                     double outward = vel.x * nx + vel.z * nz;
@@ -259,7 +295,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 }
             }
         } else if (this.onGround() && stamina > 40.0f && (state == STATE_SPIN || state == STATE_LAUNCH)) {
-            // Free-floor curved Attack motion when launched outside a stadium
             double speed = Math.hypot(vel.x, vel.z);
             double targetSpeed = 0.09 + spec.agility() * 0.015;
             if (speed > 0.01) {
@@ -281,7 +316,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
 
         if (clashCooldown == 0 && stamina > 0.0f) {
-            resolveBeybladeClashes(spec);
+            resolveBeybladeClashes(spec, stadiumPos, mode);
         }
 
         if (launchTicks > 0) {
@@ -297,14 +332,38 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         } else if (stamina <= 0.0f) {
             this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
             if (stadiumPos != null) {
-                announceNearby(Component.literal("SURVIVOR FINISH! " + spec.displayName() + " ran out of stamina!").withStyle(ChatFormatting.YELLOW));
+                announceFinish(mode, stadiumPos, "SURVIVOR FINISH", 1, ChatFormatting.YELLOW);
             }
         } else if (stamina < 80.0f && getSpinState() == STATE_SPIN) {
             this.entityData.set(DATA_SPIN_STATE, STATE_WOBBLE);
         }
     }
 
-    private void resolveBeybladeClashes(BeybladeCatalog.BeybladeSpec selfSpec) {
+    private void announceFinish(
+            BeystadiumBlock.StadiumMode mode,
+            BlockPos stadiumPos,
+            String finishTitle,
+            int points,
+            ChatFormatting color
+    ) {
+        String selfLabel = ownerName + "'s " + getSpec().displayName();
+        if (mode == BeystadiumBlock.StadiumMode.PVP) {
+            BeybladeEntity winner = findActiveOpponentInStadium(stadiumPos);
+            String winnerLabel = winner != null
+                    ? winner.getOwnerName() + "'s " + winner.getSpec().displayName()
+                    : (lastAttackerLabel != null ? lastAttackerLabel : "Opponent");
+            announceNearby(Component.literal(
+                    "[PVP] " + finishTitle + " (+" + points + " pt" + (points > 1 ? "s" : "") + ")! "
+                            + winnerLabel + " defeats " + selfLabel + "!"
+            ).withStyle(color, ChatFormatting.BOLD));
+        } else {
+            announceNearby(Component.literal(
+                    "[Training] " + finishTitle + ": " + getSpec().displayName() + " stopped."
+            ).withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    private void resolveBeybladeClashes(BeybladeCatalog.BeybladeSpec selfSpec, BlockPos stadiumPos, BeystadiumBlock.StadiumMode mode) {
         List<BeybladeEntity> others = this.level().getEntitiesOfClass(
                 BeybladeEntity.class,
                 this.getBoundingBox().inflate(0.2),
@@ -325,8 +384,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.setDeltaMovement(dir.scale(knockSelf).add(0.0, 0.06, 0.0));
         foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, 0.06, 0.0));
 
-        this.applyClashImpact(foeSpec);
-        foe.applyClashImpact(selfSpec);
+        this.lastAttackerLabel = foe.getOwnerName() + "'s " + foeSpec.displayName();
+        foe.lastAttackerLabel = this.getOwnerName() + "'s " + selfSpec.displayName();
+
+        this.applyClashImpact(foeSpec, stadiumPos, mode);
+        foe.applyClashImpact(selfSpec, stadiumPos, mode);
 
         this.clashCooldown = 8;
         foe.clashCooldown = 8;
@@ -338,7 +400,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
     }
 
-    private void applyClashImpact(BeybladeCatalog.BeybladeSpec attacker) {
+    private void applyClashImpact(BeybladeCatalog.BeybladeSpec attacker, BlockPos stadiumPos, BeystadiumBlock.StadiumMode mode) {
         BeybladeCatalog.BeybladeSpec self = getSpec();
         float dmg = 18.0f + attacker.attack() * 3.5f;
         float nextStamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - dmg);
@@ -353,7 +415,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 serverLevel.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 0.25, this.getZ(), 1, 0, 0, 0, 0);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.NEUTRAL, 0.9f, 0.9f);
             }
-            announceNearby(Component.literal("BURST FINISH! " + attacker.displayName() + " burst " + self.displayName() + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            announceFinish(mode, stadiumPos, "BURST FINISH", 2, ChatFormatting.GOLD);
         } else {
             this.recoilTicks = 5;
             this.entityData.set(DATA_SPIN_STATE, STATE_RECOIL);
@@ -369,6 +431,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_STAMINA, tag.getFloat("Stamina"));
         this.entityData.set(DATA_LEFT_SPIN, tag.getBoolean("LeftSpin"));
         this.burstClicks = tag.getInt("BurstClicks");
+        if (tag.hasUUID("OwnerUuid")) {
+            this.ownerUuid = tag.getUUID("OwnerUuid");
+        }
+        if (tag.contains("OwnerName")) {
+            this.ownerName = tag.getString("OwnerName");
+        }
     }
 
     @Override
@@ -378,6 +446,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         tag.putFloat("Stamina", this.entityData.get(DATA_STAMINA));
         tag.putBoolean("LeftSpin", isLeftSpin());
         tag.putInt("BurstClicks", this.burstClicks);
+        if (this.ownerUuid != null) {
+            tag.putUUID("OwnerUuid", this.ownerUuid);
+        }
+        tag.putString("OwnerName", this.ownerName);
     }
 
     @Override
