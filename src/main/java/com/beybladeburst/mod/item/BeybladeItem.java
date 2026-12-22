@@ -205,11 +205,7 @@ public class BeybladeItem extends Item {
                 ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             }
         } else if (stadiumPos != null && mode == BeystadiumBlock.StadiumMode.TRAINING) {
-            player.displayClientMessage(
-                    Component.literal("Training Test [" + grade.label() + "]: " + spec.displayName() + " — Right-Click stadium to stop!")
-                            .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
-                    false
-            );
+            entity.showMoveCallout("TRAINING TEST [" + grade.label() + "] — [SHIFT] TO STOP", 0xFF66EE66, 40);
         }
         return true;
     }

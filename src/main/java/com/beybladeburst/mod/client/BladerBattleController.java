@@ -255,7 +255,8 @@ public final class BladerBattleController {
         if (name.equals(VanillaGuiLayers.HOTBAR)
                 || name.equals(VanillaGuiLayers.EXPERIENCE_BAR)
                 || name.equals(VanillaGuiLayers.EXPERIENCE_LEVEL)
-                || name.equals(VanillaGuiLayers.SELECTED_ITEM_NAME)) {
+                || name.equals(VanillaGuiLayers.SELECTED_ITEM_NAME)
+                || name.equals(VanillaGuiLayers.OVERLAY_MESSAGE)) {
             event.setCanceled(true);
         }
     }
@@ -309,6 +310,7 @@ public final class BladerBattleController {
         // Top-Center Minecraft BossBar for PvP Opponent Beyblade + Real-Time Skill Telegraph (shows N/6 LEFT in Brawl!)
         List<BeybladeEntity> allFoes = findActiveOpponents(mc, bey);
         BeybladeEntity foe = findActiveOpponentBey(mc, bey);
+        int topCursorY = 8;
         if (foe != null) {
             BeybladeCatalog.BeybladeSpec foeSpec = foe.getSpec();
             float foeHpRatio = Math.max(0.0f, Math.min(1.0f, foe.getBeyHealth() / foe.getBeyMaxHealth()));
@@ -344,6 +346,21 @@ public final class BladerBattleController {
             if (telegraph != null) {
                 gg.drawString(font, telegraph, (sw - font.width(telegraph)) / 2, by + 24, teleColor, true);
             }
+            topCursorY = by + boxH + 4;
+        }
+
+        // Sleek Top-Center Move & Combat Callout Banner (NEVER touches chat or covers bottom stats!)
+        String callout = bey.getCalloutText();
+        int calloutColor = bey.getCalloutColor();
+        if (callout.isEmpty() && foe != null && !foe.getCalloutText().isEmpty()) {
+            callout = foe.getSpec().displayName() + ": " + foe.getCalloutText();
+            calloutColor = foe.getCalloutColor();
+        }
+        if (!callout.isEmpty()) {
+            int cw = font.width(callout) + 14;
+            int cx = (sw - cw) / 2;
+            McUiHelper.drawHudFrame(gg, cx, topCursorY, cw, 15, calloutColor);
+            gg.drawString(font, callout, cx + 7, topCursorY + 4, calloutColor, true);
         }
 
         // Bottom Minecraft Hotbar-Styled Battle Dock + Dedicated HEALTH / DEFENSE / STAMINA / RESONANCE Status Panel!
@@ -363,10 +380,13 @@ public final class BladerBattleController {
         // Outer Minecraft-style stone/obsidian hotbar & status frame (glows gold when Resonance 100% Awakened!)
         McUiHelper.drawHudFrame(gg, startX - 5, statusY - 4, totalW + 10, statusH + cardH + 20, awakenedReady ? 0xFFFFCC33 : 0xFF7A7A7A);
 
-        // Header line: Mode + King-of-Center Stage badge + Beyblade Name
+        // Header line: Mode + King-of-Center Stage badge + Training live timer + Beyblade Name
         String modeLabel;
         int modeColor;
-        if (bey.isCenterKing()) {
+        if (mode == BeystadiumBlock.StadiumMode.TRAINING) {
+            modeLabel = String.format("TRAINING %.1fs • %s", bey.tickCount / 20.0, spec.type().label().toUpperCase());
+            modeColor = 0xFF66EE66;
+        } else if (bey.isCenterKing()) {
             modeLabel = "👑 CENTER KING (DEFEND!)";
             modeColor = 0xFFFFD844;
         } else if (bey.isCenterContender()) {

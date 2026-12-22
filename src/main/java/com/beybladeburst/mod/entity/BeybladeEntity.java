@@ -94,6 +94,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_CENTER_ROLE =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> DATA_CALLOUT_TEXT =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> DATA_CALLOUT_COLOR =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().then("animation.beyblade.idle", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_LAUNCH = RawAnimation.begin().then("animation.beyblade.launch", Animation.LoopType.PLAY_ONCE);
@@ -144,6 +148,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private int stoppedTicks = 0;
     private int hitStopTicks = 0;
     private int botAiTicks = 18;
+    private int calloutTicks = 0;
     private boolean awakenedStrikeActive = false;
     private boolean resonanceAnnounced = false;
 
@@ -173,6 +178,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_RESONANCE, startRes);
         this.entityData.set(DATA_IS_BOT, false);
         this.entityData.set(DATA_CENTER_ROLE, CENTER_ROLE_NONE);
+        this.entityData.set(DATA_CALLOUT_TEXT, "");
+        this.entityData.set(DATA_CALLOUT_COLOR, 0xFFFFE066);
         this.entityData.set(DATA_SPIN_STATE, STATE_LAUNCH);
         this.ownerUuid = owner != null ? owner.getUUID() : null;
         this.entityData.set(DATA_OWNER_UUID, Optional.ofNullable(this.ownerUuid));
@@ -194,6 +201,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_BURST_CLICKS, 0);
         this.stoppedTicks = 0;
         this.hitStopTicks = 0;
+        this.calloutTicks = 0;
         this.awakenedStrikeActive = false;
         this.resonanceAnnounced = false;
         this.setDeltaMovement(initialVel);
@@ -234,9 +242,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_RESONANCE, next);
         if (next >= 100.0f && !this.resonanceAnnounced) {
             this.resonanceAnnounced = true;
-            announceNearby(Component.literal(
-                    "✦ RESONANCE 100%! " + ownerName + "'s " + getSpec().displayName() + " AWAKENED! Next Skill OVERDRIVEN!"
-            ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            showMoveCallout("✦ RESONANCE 100% — NEXT SKILL AWAKENED!", 0xFFFFD844, 44);
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 0.25, this.getZ(), 18, 0.30, 0.16, 0.30, 0.12);
                 sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.9f, 1.65f);
@@ -386,13 +392,28 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         return getCenterRole() == CENTER_ROLE_CONTENDER;
     }
 
+    public String getCalloutText() {
+        return this.entityData.get(DATA_CALLOUT_TEXT);
+    }
+
+    public int getCalloutColor() {
+        return this.entityData.get(DATA_CALLOUT_COLOR);
+    }
+
+    /**
+     * Displays a sleek top-of-screen Battle HUD callout banner instead of spamming Minecraft chat over stats.
+     */
+    public void showMoveCallout(String text, int rgb, int durationTicks) {
+        this.entityData.set(DATA_CALLOUT_TEXT, text);
+        this.entityData.set(DATA_CALLOUT_COLOR, 0xFF000000 | (rgb & 0x00FFFFFF));
+        this.calloutTicks = Math.max(15, durationTicks);
+    }
+
     public void onClaimedCenterStage() {
         if (this.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.22, 0.06, 0.22, 0.03);
         }
-        announceNearby(Component.literal(
-                "👑 CENTER STAGE: " + ownerName + "'s " + getSpec().displayName() + " claimed the Center Spot!"
-        ).withStyle(ChatFormatting.GOLD));
+        showMoveCallout("👑 CENTER STAGE CLAIMED — " + getSpec().displayName(), 0xFFFFD844, 34);
     }
 
     public void onStoleCenterStage(String previousKingLabel) {
@@ -402,9 +423,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 0.25, this.getZ(), 16, 0.28, 0.12, 0.28, 0.08);
             sl.playSound(null, this.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85f, 1.45f);
         }
-        announceNearby(Component.literal(
-                "👑 CENTER STOLEN!! " + ownerName + "'s " + getSpec().displayName() + " took Center Stage from " + previousKingLabel + "! (+Resonance)"
-        ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        showMoveCallout("👑 CENTER STOLEN!! " + ownerName + " took Center Stage! (+Resonance)", 0xFFFFD844, 42);
     }
 
     private static Vector3f rgbToVec(int rgb) {
@@ -500,9 +519,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             // Defense contender pressing [1] launches a dedicated Center-Steal Shove straight at the Center King!
             if (skill == null && isCenterContender()) {
                 speed *= 1.18f;
-                announceNearby(Component.literal(
-                        "⚔ CENTER STEAL CHARGE! " + ownerName + "'s " + spec.displayName() + " lunged for Center Stage!"
-                ).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+                showMoveCallout("⚔ CENTER STEAL CHARGE!", 0xFFFFAA44, 30);
             }
 
             // Initial kickoff impulse tailored to the move's anime opening phase
@@ -519,9 +536,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
             if (skill != null) {
                 String prefix = awakened ? "✦ AWAKENED " : "★ ";
-                announceNearby(Component.literal(
-                        prefix + ownerName + "'s " + spec.displayName() + ": " + skill.name().toUpperCase() + "!!"
-                ).withStyle(awakened || skillIndex == 2 ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD));
+                showMoveCallout(prefix + skill.name().toUpperCase() + "!!", awakened || skillIndex == 2 ? 0xFFFFD844 : spec.primaryTrailRgb(), 34);
             }
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(auraPrimary, this.getX(), this.getY() + 0.18, this.getZ(), awakened ? 28 : 18, 0.24, 0.10, 0.24, 0.05);
@@ -579,9 +594,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.setDeltaMovement(new Vec3(-rx * 0.14 + tx * 0.05, 0.0, -rz * 0.14 + tz * 0.05));
             if (skill != null) {
                 String prefix = awakenedDef ? "✦ AWAKENED " : "★ ";
-                announceNearby(Component.literal(
-                        prefix + ownerName + "'s " + spec.displayName() + ": " + skill.name().toUpperCase() + "!!"
-                ).withStyle(awakenedDef || skillIndex == 2 ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD));
+                showMoveCallout(prefix + skill.name().toUpperCase() + "!!", awakenedDef || skillIndex == 2 ? 0xFFFFD844 : 0xFF66EEFF, 34);
             }
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(auraPrimary, this.getX(), this.getY() + 0.18, this.getZ(), 16, 0.28, 0.08, 0.28, 0.03);
@@ -655,6 +668,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         builder.define(DATA_RESONANCE, 0.0f);
         builder.define(DATA_IS_BOT, false);
         builder.define(DATA_CENTER_ROLE, CENTER_ROLE_NONE);
+        builder.define(DATA_CALLOUT_TEXT, "");
+        builder.define(DATA_CALLOUT_COLOR, 0xFFFFE066);
     }
 
     @Override
@@ -835,18 +850,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, curShield + shieldRegen));
         }
 
-        // Live Training Stamina Test HUD every 0.5s on the actionbar
-        if (mode == BeystadiumBlock.StadiumMode.TRAINING && this.spinTicks % 10 == 0 && this.ownerUuid != null && this.level() instanceof ServerLevel sl) {
-            Player ownerPlayer = sl.getPlayerByUUID(this.ownerUuid);
-            if (ownerPlayer != null) {
-                int pct = maxStamina > 0.0f ? Math.round((stamina / maxStamina) * 100.0f) : 0;
-                ownerPlayer.displayClientMessage(
-                        Component.literal(String.format(
-                                "Training: %s | Time: %.1fs | Stamina: %d%% ([SHIFT] to stop)",
-                                spec.displayName(), spinTicks / 20.0, pct
-                        )).withStyle(ChatFormatting.GREEN),
-                        true
-                );
+        if (this.calloutTicks > 0) {
+            this.calloutTicks--;
+            if (this.calloutTicks == 0) {
+                this.entityData.set(DATA_CALLOUT_TEXT, "");
             }
         }
 
@@ -1264,9 +1271,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 whiffer.commandTicks = 0;
                 evader.entityData.set(DATA_CMD_COOLDOWN, Math.min(evader.entityData.get(DATA_CMD_COOLDOWN), 4));
                 evader.addResonance(24.0f);
-                evader.announceNearby(Component.literal(
-                        "★ PERFECT EVADE! " + evader.getOwnerName() + " dodged " + whiffer.getOwnerName() + "'s Attack! (+Resonance)"
-                ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                evader.showMoveCallout("★ PERFECT EVADE! (+Resonance)", 0xFF78FF88, 34);
             }
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.CLOUD, evader.getX(), evader.getY() + 0.2, evader.getZ(), 10, 0.2, 0.06, 0.2, 0.05);
@@ -1328,16 +1333,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             selfDefense = 1.25;
             this.entityData.set(DATA_DEFENSE_SHIELD, 0.0f);
             foe.addResonance(18.0f);
-            this.announceNearby(Component.literal(
-                    "💥 GUARD CRUSH!! " + foe.ownerName + " shattered " + this.ownerName + "'s depleted Guard!"
-            ).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            this.showMoveCallout("💥 GUARD CRUSHED!!", 0xFFFF5555, 36);
+            foe.showMoveCallout("💥 GUARD CRUSH!! Shattered " + this.ownerName + "'s Guard!", 0xFFFF5555, 36);
         } else if (foeGuardCrushed) {
             foeDefense = 1.25;
             foe.entityData.set(DATA_DEFENSE_SHIELD, 0.0f);
             this.addResonance(18.0f);
-            foe.announceNearby(Component.literal(
-                    "💥 GUARD CRUSH!! " + this.ownerName + " shattered " + foe.ownerName + "'s depleted Guard!"
-            ).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            foe.showMoveCallout("💥 GUARD CRUSHED!!", 0xFFFF5555, 36);
+            this.showMoveCallout("💥 GUARD CRUSH!! Shattered " + foe.ownerName + "'s Guard!", 0xFFFF5555, 36);
         }
 
         // ANIME CLASH LOCK: Attack Skill vs Attack Skill head-on spark barrage!
@@ -1345,9 +1348,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (clashLock) {
             this.addResonance(16.0f);
             foe.addResonance(16.0f);
-            this.announceNearby(Component.literal(
-                    "⚔ CLASH LOCK!! " + this.ownerName + " vs " + foe.ownerName + " — FULL-POWER COLLISION!"
-            ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            this.showMoveCallout("⚔ CLASH LOCK!! FULL-POWER COLLISION!", 0xFFFFD844, 34);
+            foe.showMoveCallout("⚔ CLASH LOCK!! FULL-POWER COLLISION!", 0xFFFFD844, 34);
         }
 
         boolean selfCounterGuard = !selfGuardCrushed && selfCmd == BeybladeCommandPayload.CMD_DEFEND && foeCmd == BeybladeCommandPayload.CMD_ATTACK;
@@ -1362,9 +1364,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
             this.addResonance(20.0f);
             applyDefenseParryBonus(this, foe);
-            this.announceNearby(Component.literal(
-                    "★ COUNTER GUARD! " + this.ownerName + " parried " + foe.ownerName + "'s Attack!"
-            ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            this.showMoveCallout("★ COUNTER GUARD! Parried " + foe.ownerName + "!", 0xFF66EEFF, 34);
         } else if (foeCounterGuard) {
             foeOffense = foe.activeSkill != null ? Math.max(1.85, foe.activeSkill.knockMult()) : 1.85;
             if (foe.awakenedStrikeActive) {
@@ -1375,9 +1375,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
             foe.addResonance(20.0f);
             applyDefenseParryBonus(foe, this);
-            foe.announceNearby(Component.literal(
-                    "★ COUNTER GUARD! " + foe.ownerName + " parried " + this.ownerName + "'s Attack!"
-            ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            foe.showMoveCallout("★ COUNTER GUARD! Parried " + this.ownerName + "!", 0xFF66EEFF, 34);
         }
 
         // ATTACK FIRST-STRIKE MOMENTUM: Early high-RPM Attack hits pack +12% burst/knockback threat against Stamina!
@@ -1894,9 +1892,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     sl.playSound(null, thief.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65f, 1.55f);
                 }
                 if (stolen >= 10.0f) {
-                    thief.announceNearby(Component.literal(
-                            "✦ SPIN STEAL! " + thief.ownerName + "'s " + thief.getSpec().displayName() + " absorbed spin from " + target.ownerName + "!"
-                    ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                    thief.showMoveCallout("✦ SPIN STEAL! Absorbed Stamina!", 0xFF78FF88, 30);
                 }
             }
         }
