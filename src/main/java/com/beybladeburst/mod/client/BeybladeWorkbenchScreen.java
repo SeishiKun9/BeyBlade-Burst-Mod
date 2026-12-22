@@ -29,7 +29,7 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
     private record DisplayIngredient(ItemStack stack, int have, int need, int x, int y) {}
 
     private BeybladePartItem.PartKind activeTab = BeybladePartItem.PartKind.HEAD;
-    private int typeFilter = 0; // 0 = ALL, 1 = ATTACK, 2 = DEFENSE
+    private int typeFilter = 0; // 0 = ALL, 1 = ATTACK, 2 = DEFENSE, 3 = STAMINA
     private final List<Integer> filteredIndices = new ArrayList<>();
     private int selectedFiltered = 0;
     private int scrollOffset = 0;
@@ -51,7 +51,8 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.ALL.get(i);
             if (typeFilter == 0
                     || (typeFilter == 1 && spec.type() == BeybladeCatalog.BeybladeType.ATTACK)
-                    || (typeFilter == 2 && spec.type() == BeybladeCatalog.BeybladeType.DEFENSE)) {
+                    || (typeFilter == 2 && spec.type() == BeybladeCatalog.BeybladeType.DEFENSE)
+                    || (typeFilter == 3 && spec.type() == BeybladeCatalog.BeybladeType.STAMINA)) {
                 filteredIndices.add(i);
             }
         }
@@ -99,12 +100,13 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
         return switch (typeFilter) {
             case 1 -> "ATK";
             case 2 -> "DEF";
+            case 3 -> "STA";
             default -> "ALL";
         };
     }
 
     private void cycleFilter() {
-        typeFilter = (typeFilter + 1) % 3;
+        typeFilter = (typeFilter + 1) % 4;
         selectedFiltered = 0;
         scrollOffset = 0;
         rebuildFilter();

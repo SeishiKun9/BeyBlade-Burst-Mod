@@ -152,6 +152,11 @@ public final class BeybladeCatalog {
                                         steal);
                 }
 
+                public static BeybladeSkill spinStealGuard(String name, float knock, float steal, int cd) {
+                        return new BeybladeSkill(name, SkillStyle.SPIN_STEAL, 0.14f, knock, 0, 5.0f, 4.0f, 18, cd,
+                                        steal);
+                }
+
                 public static BeybladeSkill fortress(String name, float knock, float cost, int cd) {
                         return new BeybladeSkill(name, SkillStyle.FORTRESS, 0.10f, knock, 0, cost, 0.0f, 14, cd, 0.0f);
                 }
@@ -279,18 +284,18 @@ public final class BeybladeCatalog {
          * High Health & Stamina | Average Speed | Average-to-Low Attack Power &
          * Defense.
          */
-        @SuppressWarnings("unused")
         private static BeybladeSpec sta(
                         String id, String name, String series, String sys, boolean left,
                         int hp, int atk, int def, int sta, int spd, int bst, int wgt,
                         int c1, int c2,
-                        List<BeybladeSkill> atkSkills, List<BeybladeSkill> defSkills) {
+                        BeybladeSkill a1, BeybladeSkill a2, BeybladeSkill a3,
+                        BeybladeSkill d1, BeybladeSkill d2, BeybladeSkill d3) {
                 return validated(new BeybladeSpec(
                                 id, name, series, sys, BeybladeType.STAMINA, left,
                                 hp, atk, def, sta, spd, bst, wgt,
                                 c1, c2,
-                                atkSkills,
-                                defSkills));
+                                List.of(a1, a2, a3),
+                                List.of(d1, d2, d3)));
         }
 
         /**
@@ -771,7 +776,235 @@ public final class BeybladeCatalog {
                                         10, 5, 11, 7, 5, 4, 11, 0x9828D8, 0xE62048,
                                         BeybladeSkill.rollerParry("Raven Feathers Guard", 2.08f, 22f, 7f, 22),
                                         BeybladeSkill.chainFortress("Dark Shield Wall", 2.32f, 11f, 27),
-                                        BeybladeSkill.cycloneWall("Shadow Wing Counter", 2.56f, 2, 15f, 32)));
+                                        BeybladeSkill.cycloneWall("Shadow Wing Counter", 2.56f, 2, 15f, 32)),
+
+                        // =====================================================================
+                        // STAMINA: Burst Season 1 — Single Layer (5) [HP 7-9 | ATK 3-4 | DEF 3-4 | STA 8-9 | SPD 5-6]
+                        // =====================================================================
+                        sta("ragnaruk_heavy_survive", "Ragnaruk Heavy Survive", "Beyblade Burst", "Single Layer", false,
+                                        8, 4, 3, 9, 5, 3, 5, 0xFF7A18, 0xFFE038,
+                                        BeybladeSkill.spinSteal("Ragnaruk Draft", 0.30f, 1.12f, 11f, 22),
+                                        BeybladeSkill.spinSteal("Cyclone Siphon", 0.33f, 1.22f, 15f, 26),
+                                        BeybladeSkill.spinSteal("Ragnaruk Zone", 0.36f, 1.32f, 19f, 30),
+                                        BeybladeSkill.spinStealGuard("Survive Glide", 1.45f, 12f, 22),
+                                        BeybladeSkill.spinStealGuard("Stamina Slip", 1.58f, 16f, 26),
+                                        BeybladeSkill.spinStealGuard("Headwind Absorb", 1.72f, 20f, 30)),
+
+                        sta("trident_heavy_claw", "Trident Heavy Claw", "Beyblade Burst", "Single Layer", false,
+                                        8, 3, 4, 8, 6, 3, 5, 0x18B8CC, 0xF6D23C,
+                                        BeybladeSkill.spinSteal("Tide Graze", 0.30f, 1.10f, 10f, 22),
+                                        BeybladeSkill.spinSteal("Claw Catch", 0.33f, 1.20f, 14f, 26),
+                                        BeybladeSkill.spinSteal("Trident Undertow", 0.35f, 1.30f, 18f, 30),
+                                        BeybladeSkill.spinStealGuard("Claw Anchor", 1.45f, 12f, 22),
+                                        BeybladeSkill.spinStealGuard("Sea Current", 1.58f, 16f, 26),
+                                        BeybladeSkill.spinStealGuard("Tidal Drain", 1.70f, 20f, 30)),
+
+                        sta("horusood_spread_edge", "Horusood Spread Edge", "Beyblade Burst", "Single Layer", false,
+                                        8, 4, 3, 8, 6, 3, 4, 0x24C8B4, 0xFFD83C,
+                                        BeybladeSkill.spinSteal("Falcon Skim", 0.31f, 1.12f, 10f, 22),
+                                        BeybladeSkill.spinSteal("Sand Draft", 0.34f, 1.20f, 14f, 26),
+                                        BeybladeSkill.spinSteal("Horus Gale", 0.36f, 1.28f, 18f, 30),
+                                        BeybladeSkill.spinStealGuard("Edge Balance", 1.44f, 12f, 22),
+                                        BeybladeSkill.spinStealGuard("Solar Updraft", 1.56f, 16f, 26),
+                                        BeybladeSkill.spinStealGuard("Wing Siphon", 1.68f, 20f, 30)),
+
+                        sta("yggdrasil_ring_gyro", "Yggdrasil Ring Gyro", "Beyblade Burst", "Single Layer", false,
+                                        8, 3, 4, 8, 5, 3, 5, 0x24A848, 0xF4D442,
+                                        BeybladeSkill.spinSteal("Root Brush", 0.30f, 1.10f, 11f, 22),
+                                        BeybladeSkill.spinSteal("Gyro Slip", 0.33f, 1.18f, 15f, 26),
+                                        BeybladeSkill.spinSteal("World Tree Drift", 0.35f, 1.28f, 19f, 30),
+                                        BeybladeSkill.spinStealGuard("Gyro Free-Spin", 1.46f, 13f, 22),
+                                        BeybladeSkill.spinStealGuard("Canopy Flow", 1.58f, 17f, 26),
+                                        BeybladeSkill.spinStealGuard("Sap Siphon", 1.70f, 21f, 30)),
+
+                        sta("chaos_oval_gyro", "Chaos Oval Gyro", "Beyblade Burst", "Single Layer", false,
+                                        8, 3, 4, 9, 5, 3, 4, 0xF0C228, 0xD42442,
+                                        BeybladeSkill.spinSteal("Chaos Pulse", 0.30f, 1.12f, 11f, 22),
+                                        BeybladeSkill.spinSteal("Gyro Drift", 0.33f, 1.20f, 15f, 26),
+                                        BeybladeSkill.spinSteal("Entropy Drain", 0.36f, 1.30f, 19f, 30),
+                                        BeybladeSkill.spinStealGuard("Chaos Cushion", 1.45f, 13f, 22),
+                                        BeybladeSkill.spinStealGuard("Vortex Buffer", 1.58f, 17f, 26),
+                                        BeybladeSkill.spinStealGuard("Gyro Siphon", 1.72f, 21f, 30)),
+
+                        // =====================================================================
+                        // STAMINA: Burst Season 1 — Dual Layer (6) [HP 8-10 | ATK 3-5 | DEF 3-5 | STA 9-10 | SPD 6-7]
+                        // =====================================================================
+                        sta("rising_ragnaruk_gravity_revolve", "Rising Ragnaruk Gravity Revolve", "Beyblade Burst", "Dual Layer", false,
+                                        9, 4, 4, 10, 6, 3, 7, 0xFF6814, 0xFFE63C,
+                                        BeybladeSkill.spinSteal("Rising Draft", 0.31f, 1.15f, 12f, 22),
+                                        BeybladeSkill.spinSteal("Ragnaruk Zone", 0.34f, 1.24f, 16f, 26),
+                                        BeybladeSkill.spinSteal("Rising Cyclone", 0.37f, 1.34f, 21f, 30),
+                                        BeybladeSkill.spinStealGuard("Revolve Saucer", 1.50f, 14f, 22),
+                                        BeybladeSkill.spinStealGuard("Stamina Cyclone", 1.64f, 18f, 26),
+                                        BeybladeSkill.spinStealGuard("Blazing Updraft", 1.78f, 23f, 30)),
+
+                        sta("holy_horusood_upper_claw", "Holy Horusood Upper Claw", "Beyblade Burst", "Dual Layer", false,
+                                        9, 4, 4, 9, 6, 3, 6, 0x1ED0BE, 0xFFE240,
+                                        BeybladeSkill.spinSteal("Holy Draft", 0.32f, 1.14f, 12f, 22),
+                                        BeybladeSkill.spinSteal("Upper Wing", 0.35f, 1.24f, 16f, 26),
+                                        BeybladeSkill.spinSteal("Sun Falcon Dive", 0.38f, 1.32f, 20f, 30),
+                                        BeybladeSkill.spinStealGuard("Claw Parry", 1.48f, 13f, 22),
+                                        BeybladeSkill.spinStealGuard("Sacred Gale", 1.62f, 17f, 26),
+                                        BeybladeSkill.spinStealGuard("Mirage Siphon", 1.75f, 22f, 30)),
+
+                        sta("yaeger_yggdrasil_gravity_yielding", "Yaeger Yggdrasil Gravity Yielding", "Beyblade Burst", "Dual Layer", false,
+                                        9, 4, 4, 9, 6, 3, 7, 0x1CA842, 0xF8D844,
+                                        BeybladeSkill.spinSteal("Timber Skim", 0.31f, 1.14f, 12f, 22),
+                                        BeybladeSkill.spinSteal("Yielding Glide", 0.34f, 1.22f, 16f, 26),
+                                        BeybladeSkill.spinSteal("Samurai Draft", 0.37f, 1.32f, 20f, 30),
+                                        BeybladeSkill.spinStealGuard("Yielding Flow", 1.50f, 14f, 22),
+                                        BeybladeSkill.spinStealGuard("Forest Calm", 1.62f, 18f, 26),
+                                        BeybladeSkill.spinStealGuard("Yggdrasil Drain", 1.76f, 22f, 30)),
+
+                        sta("zillion_zeus_infinity_weight", "Zillion Zeus Infinity Weight", "Beyblade Burst", "Dual Layer", false,
+                                        10, 4, 4, 10, 6, 4, 8, 0x8C38F8, 0xFFE244,
+                                        BeybladeSkill.spinSteal("Sunshine Spark", 0.32f, 1.18f, 13f, 22),
+                                        BeybladeSkill.spinSteal("Centrifugal Surge", 0.35f, 1.26f, 17f, 26),
+                                        BeybladeSkill.spinSteal("Infinite Orbit", 0.38f, 1.35f, 22f, 30),
+                                        BeybladeSkill.spinStealGuard("Metal Ball Shift", 1.52f, 15f, 22),
+                                        BeybladeSkill.spinStealGuard("Weight Guard", 1.66f, 19f, 26),
+                                        BeybladeSkill.spinStealGuard("Zillion Halo", 1.80f, 24f, 30)),
+
+                        sta("jail_jormungandr_infinity_cycle", "Jail Jormungandr Infinity Cycle", "Beyblade Burst", "Dual Layer", false,
+                                        9, 4, 4, 9, 6, 3, 7, 0x52E634, 0x7A2CE0,
+                                        BeybladeSkill.spinSteal("Venom Brush", 0.31f, 1.14f, 12f, 22),
+                                        BeybladeSkill.spinSteal("Cycle Coil", 0.34f, 1.22f, 16f, 26),
+                                        BeybladeSkill.spinSteal("Serpent Bind", 0.37f, 1.32f, 21f, 30),
+                                        BeybladeSkill.spinStealGuard("Cycle Wheel", 1.48f, 14f, 22),
+                                        BeybladeSkill.spinStealGuard("Shadow Coil", 1.62f, 18f, 26),
+                                        BeybladeSkill.spinStealGuard("Abyssal Siphon", 1.76f, 22f, 30)),
+
+                        sta("psychic_phantom_polish_defense", "Psychic Phantom Polish Defense", "Beyblade Burst", "Dual Layer", false,
+                                        9, 4, 5, 9, 6, 3, 6, 0x9E3CF8, 0x38E2FF,
+                                        BeybladeSkill.spinSteal("Phantom Touch", 0.31f, 1.12f, 12f, 22),
+                                        BeybladeSkill.spinSteal("Spectral Drift", 0.34f, 1.22f, 16f, 26),
+                                        BeybladeSkill.spinSteal("Poltergeist Drain", 0.37f, 1.30f, 20f, 30),
+                                        BeybladeSkill.spinStealGuard("Polish Deflect", 1.50f, 14f, 22),
+                                        BeybladeSkill.spinStealGuard("Astral Slip", 1.64f, 18f, 26),
+                                        BeybladeSkill.spinStealGuard("Phantom Absorb", 1.76f, 22f, 30)),
+
+                        // =====================================================================
+                        // STAMINA: Beyblade Burst Evolution — God Layer (6) [HP 9-11 | ATK 4-5 | DEF 4-5 | STA 10-11 | SPD 6-7]
+                        // =====================================================================
+                        sta("blaze_ragnaruk_4cross_flugel", "Blaze Ragnaruk 4Cross Flugel", "Beyblade Burst Evolution", "God Layer", false,
+                                        10, 4, 4, 11, 7, 4, 8, 0xFF6010, 0xFFEA38,
+                                        BeybladeSkill.spinSteal("Flugel Draft", 0.33f, 1.18f, 14f, 22),
+                                        BeybladeSkill.spinSteal("Blaze Cyclone", 0.36f, 1.28f, 18f, 26),
+                                        BeybladeSkill.spinSteal("Tornado Ragnaruk", 0.39f, 1.36f, 23f, 30),
+                                        BeybladeSkill.spinStealGuard("Stamina Wing Open", 1.54f, 16f, 22),
+                                        BeybladeSkill.spinStealGuard("Flugel Updraft", 1.68f, 20f, 26),
+                                        BeybladeSkill.spinStealGuard("Solar Cyclone", 1.82f, 25f, 30)),
+
+                        sta("drain_fafnir_8_nothing", "Drain Fafnir 8 Nothing", "Beyblade Burst Evolution", "God Layer", true,
+                                        11, 4, 5, 11, 7, 4, 9, 0x1E68FF, 0xFFE228,
+                                        BeybladeSkill.spinSteal("Drain Spin", 0.33f, 1.15f, 17f, 21),
+                                        BeybladeSkill.spinSteal("Nothing Break", 0.36f, 1.26f, 22f, 25),
+                                        BeybladeSkill.spinSteal("Drain Spiral", 0.39f, 1.36f, 28f, 29),
+                                        BeybladeSkill.spinStealGuard("Rubber Absorb", 1.56f, 19f, 21),
+                                        BeybladeSkill.spinStealGuard("Nothing Bounce", 1.72f, 24f, 25),
+                                        BeybladeSkill.spinStealGuard("Ultimate Drain", 1.86f, 30f, 29)),
+
+                        sta("maximum_garuda_8flow_flugel", "Maximum Garuda 8Flow Flugel", "Beyblade Burst Evolution", "God Layer", false,
+                                        11, 4, 5, 11, 6, 3, 9, 0xE62834, 0xFFD838,
+                                        BeybladeSkill.spinSteal("Garuda Wing", 0.32f, 1.16f, 15f, 22),
+                                        BeybladeSkill.spinSteal("Maximum Draft", 0.35f, 1.25f, 19f, 26),
+                                        BeybladeSkill.spinSteal("Sky Emperor Drain", 0.38f, 1.34f, 24f, 30),
+                                        BeybladeSkill.spinStealGuard("Giant Disc Wall", 1.56f, 17f, 22),
+                                        BeybladeSkill.spinStealGuard("Flow Glide", 1.70f, 21f, 26),
+                                        BeybladeSkill.spinStealGuard("Maximum Orbit", 1.84f, 26f, 30)),
+
+                        sta("galaxy_zeus_4meteor_planet", "Galaxy Zeus 4Meteor Planet", "Beyblade Burst Evolution", "God Layer", false,
+                                        10, 5, 4, 11, 7, 4, 9, 0x7A2CF8, 0xFFD838,
+                                        BeybladeSkill.spinSteal("Meteor Skim", 0.33f, 1.18f, 14f, 22),
+                                        BeybladeSkill.spinSteal("Galaxy Orbit", 0.36f, 1.28f, 19f, 26),
+                                        BeybladeSkill.spinSteal("Supernova Drain", 0.39f, 1.36f, 24f, 30),
+                                        BeybladeSkill.spinStealGuard("Planet Rollers", 1.54f, 16f, 22),
+                                        BeybladeSkill.spinStealGuard("Quad Ball Shift", 1.68f, 21f, 26),
+                                        BeybladeSkill.spinStealGuard("Cosmic Equalize", 1.82f, 26f, 30)),
+
+                        sta("deep_chaos_4flow_bearing", "Deep Chaos 4Flow Bearing", "Beyblade Burst Evolution", "God Layer", false,
+                                        10, 4, 5, 11, 7, 3, 8, 0x8E2CE0, 0xFFD438,
+                                        BeybladeSkill.spinSteal("Deep Siphon", 0.32f, 1.15f, 15f, 22),
+                                        BeybladeSkill.spinSteal("Bearing Glide", 0.35f, 1.24f, 19f, 26),
+                                        BeybladeSkill.spinSteal("Chaos Eclipse", 0.38f, 1.34f, 25f, 30),
+                                        BeybladeSkill.spinStealGuard("Spring Cushion", 1.55f, 17f, 22),
+                                        BeybladeSkill.spinStealGuard("Bearing Free-Spin", 1.70f, 22f, 26),
+                                        BeybladeSkill.spinStealGuard("Deep Zero Drain", 1.84f, 27f, 30)),
+
+                        sta("screw_trident_8bump_wedge", "Screw Trident 8Bump Wedge", "Beyblade Burst Evolution", "God Layer", false,
+                                        10, 4, 5, 10, 7, 4, 8, 0x16B8E0, 0xFFE038,
+                                        BeybladeSkill.spinSteal("Screw Spiral", 0.33f, 1.18f, 14f, 22),
+                                        BeybladeSkill.spinSteal("Bound Siphon", 0.36f, 1.26f, 18f, 26),
+                                        BeybladeSkill.spinSteal("Poseidon Draft", 0.39f, 1.35f, 23f, 30),
+                                        BeybladeSkill.spinStealGuard("Rubber Bound", 1.54f, 16f, 22),
+                                        BeybladeSkill.spinStealGuard("Wedge Pivot", 1.68f, 20f, 26),
+                                        BeybladeSkill.spinStealGuard("Abyssal Whirl", 1.82f, 25f, 30)),
+
+                        // =====================================================================
+                        // STAMINA: Beyblade Burst Turbo — Cho-Z Layer (7) [HP 10-12 | ATK 4-5 | DEF 4-5 | STA 11-12 | SPD 7-8]
+                        // =====================================================================
+                        sta("crash_ragnaruk_11reach_wedge", "Crash Ragnaruk 11Reach Wedge", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        11, 5, 4, 11, 7, 4, 10, 0xFF5A14, 0xFFE838,
+                                        BeybladeSkill.spinSteal("Crash Draft", 0.34f, 1.20f, 16f, 22),
+                                        BeybladeSkill.spinSteal("Wing Cyclone", 0.37f, 1.28f, 21f, 26),
+                                        BeybladeSkill.spinSteal("Crash Tornado", 0.40f, 1.38f, 26f, 30),
+                                        BeybladeSkill.spinStealGuard("Metal Wing Glide", 1.58f, 18f, 22),
+                                        BeybladeSkill.spinStealGuard("Reach Stabilize", 1.72f, 23f, 26),
+                                        BeybladeSkill.spinStealGuard("Ragnaruk Tempest", 1.86f, 28f, 30)),
+
+                        sta("archer_hercules_13_eternal", "Archer Hercules 13 Eternal", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        12, 4, 5, 12, 7, 4, 11, 0x2084F8, 0xFFD832,
+                                        BeybladeSkill.spinSteal("Archer Draw", 0.34f, 1.18f, 16f, 22),
+                                        BeybladeSkill.spinSteal("Bow Wing Sweep", 0.37f, 1.28f, 21f, 26),
+                                        BeybladeSkill.spinSteal("Hercules Shot", 0.40f, 1.38f, 27f, 30),
+                                        BeybladeSkill.spinStealGuard("Eternal Glide", 1.60f, 19f, 22),
+                                        BeybladeSkill.spinStealGuard("Expanding Wings", 1.74f, 24f, 26),
+                                        BeybladeSkill.spinStealGuard("Olympian Endurance", 1.90f, 29f, 30)),
+
+                        sta("geist_fafnir_8dash_absorb", "Geist Fafnir 8' Absorb", "Beyblade Burst Turbo", "Cho-Z Layer", true,
+                                        12, 5, 5, 12, 8, 5, 12, 0x1874FF, 0xFFE828,
+                                        BeybladeSkill.spinSteal("Geist Claw", 0.35f, 1.18f, 19f, 21),
+                                        BeybladeSkill.spinSteal("Absorb Break", 0.38f, 1.28f, 25f, 25),
+                                        BeybladeSkill.spinSteal("Geist Drain", 0.41f, 1.38f, 32f, 29),
+                                        BeybladeSkill.spinStealGuard("Absorb Siphon", 1.62f, 22f, 21),
+                                        BeybladeSkill.spinStealGuard("Rubber Fang Guard", 1.76f, 27f, 25),
+                                        BeybladeSkill.spinStealGuard("Ultimate Geist Drain", 1.92f, 34f, 29)),
+
+                        sta("air_knight_12expand_eternal", "Air Knight 12Expand Eternal", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        11, 4, 5, 12, 8, 4, 11, 0x24D87C, 0xF0FAFF,
+                                        BeybladeSkill.spinSteal("Wind Slash", 0.35f, 1.18f, 16f, 22),
+                                        BeybladeSkill.spinSteal("Sky Glider", 0.38f, 1.26f, 21f, 26),
+                                        BeybladeSkill.spinSteal("Air Cyclone", 0.41f, 1.36f, 27f, 30),
+                                        BeybladeSkill.spinStealGuard("Air Frame Cushion", 1.60f, 19f, 22),
+                                        BeybladeSkill.spinStealGuard("Expand Balance", 1.74f, 24f, 26),
+                                        BeybladeSkill.spinStealGuard("Infinite Tailwind", 1.88f, 29f, 30)),
+
+                        sta("wolborg_8_bearing", "Wolborg 8 Bearing", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        11, 4, 5, 12, 7, 4, 10, 0x5CC8FF, 0xE8F6FF,
+                                        BeybladeSkill.spinSteal("Frost Fang", 0.34f, 1.18f, 16f, 22),
+                                        BeybladeSkill.spinSteal("Novae Rog", 0.37f, 1.26f, 21f, 26),
+                                        BeybladeSkill.spinSteal("Blizzard Bearing", 0.40f, 1.36f, 27f, 30),
+                                        BeybladeSkill.spinStealGuard("Zero Friction", 1.58f, 19f, 22),
+                                        BeybladeSkill.spinStealGuard("Arctic Drift", 1.74f, 24f, 26),
+                                        BeybladeSkill.spinStealGuard("Eternal Winter", 1.88f, 29f, 30)),
+
+                        sta("cyclops_5_flugel", "Cyclops 5 Flugel", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        11, 5, 4, 11, 7, 4, 10, 0xCC3428, 0xF0A838,
+                                        BeybladeSkill.spinSteal("Titan Draft", 0.34f, 1.18f, 15f, 22),
+                                        BeybladeSkill.spinSteal("Gaze Siphon", 0.37f, 1.28f, 20f, 26),
+                                        BeybladeSkill.spinSteal("Cyclops Vortex", 0.40f, 1.36f, 25f, 30),
+                                        BeybladeSkill.spinStealGuard("Flugel Glide", 1.56f, 18f, 22),
+                                        BeybladeSkill.spinStealGuard("Bronze Orbit", 1.70f, 22f, 26),
+                                        BeybladeSkill.spinStealGuard("Monolith Spin", 1.84f, 27f, 30)),
+
+                        sta("hyrus_6_survive", "Hyrus 6 Survive", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        11, 4, 5, 11, 7, 4, 10, 0x38E264, 0x9C34E8,
+                                        BeybladeSkill.spinSteal("Hydra Brush", 0.34f, 1.18f, 15f, 22),
+                                        BeybladeSkill.spinSteal("Venom Draft", 0.37f, 1.26f, 20f, 26),
+                                        BeybladeSkill.spinSteal("Multi-Head Siphon", 0.40f, 1.36f, 25f, 30),
+                                        BeybladeSkill.spinStealGuard("Survive Coil", 1.56f, 18f, 22),
+                                        BeybladeSkill.spinStealGuard("Regenerate Spin", 1.70f, 22f, 26),
+                                        BeybladeSkill.spinStealGuard("Hydra Endurance", 1.84f, 27f, 30)));
 
         public static final Map<String, BeybladeSpec> BY_ID = buildMap();
 

@@ -1499,6 +1499,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             } else {
                 this.botAiTicks = 8;
             }
+        } else if (spec.type() == BeybladeCatalog.BeybladeType.STAMINA) {
+            byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
+            byte cmd = (foeDist < 1.6 || this.random.nextBoolean())
+                    ? BeybladeCommandPayload.CMD_DEFEND
+                    : BeybladeCommandPayload.CMD_ATTACK;
+            executeBladerCommand(null, cmd, slot);
+            this.botAiTicks = 18 + this.random.nextInt(12);
         } else {
             byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
             executeBladerCommand(null, BeybladeCommandPayload.CMD_ATTACK, slot);
@@ -1588,6 +1595,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     yield new Vec3(rx * rad + tx * 0.18, vel.y, rz * rad + tz * 0.18);
                 }
             }
+            case SPIN_STEAL -> {
+                // Smooth aerodynamic spin-absorption orbit brushing close to siphon stamina!
+                double rad = (0.48 - dist) * 0.14;
+                yield new Vec3(rx * rad + tx * 0.16, vel.y, rz * rad + tz * 0.16);
+            }
             case ROLLER_PARRY -> {
                 // Kreis Satan / Tornado Wyvern tight smooth roller deflection orbit around center stage!
                 double rad = (0.36 - dist) * 0.14;
@@ -1608,11 +1620,25 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     private static void applySpinStealIfActive(BeybladeEntity thief, BeybladeEntity target) {
         if (thief.activeSkill != null && thief.activeSkill.spinStealAmount() > 0.0f) {
-            float steal = thief.activeSkill.spinStealAmount();
+            float mult = thief.awakenedStrikeActive ? 1.45f : 1.0f;
+            float steal = thief.activeSkill.spinStealAmount() * mult;
             float targetSta = target.entityData.get(DATA_STAMINA);
             float stolen = Math.min(steal, Math.max(0.0f, targetSta - 5.0f));
-            target.entityData.set(DATA_STAMINA, targetSta - stolen);
-            thief.entityData.set(DATA_STAMINA, Math.min(thief.maxStamina, thief.entityData.get(DATA_STAMINA) + stolen));
+            if (stolen > 0.5f) {
+                target.entityData.set(DATA_STAMINA, targetSta - stolen);
+                thief.entityData.set(DATA_STAMINA, Math.min(thief.maxStamina, thief.entityData.get(DATA_STAMINA) + stolen));
+                thief.addResonance(8.0f);
+                if (thief.level() instanceof ServerLevel sl) {
+                    Vec3 mid = thief.position().lerp(target.position(), 0.5).add(0.0, 0.22, 0.0);
+                    sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, mid.x, mid.y, mid.z, 8, 0.22, 0.10, 0.22, 0.06);
+                    sl.playSound(null, thief.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65f, 1.55f);
+                }
+                if (stolen >= 10.0f) {
+                    thief.announceNearby(Component.literal(
+                            "✦ SPIN STEAL! " + thief.ownerName + "'s " + thief.getSpec().displayName() + " absorbed spin from " + target.ownerName + "!"
+                    ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                }
+            }
         }
     }
 

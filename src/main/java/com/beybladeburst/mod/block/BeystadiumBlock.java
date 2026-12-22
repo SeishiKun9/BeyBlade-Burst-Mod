@@ -80,13 +80,17 @@ public class BeystadiumBlock extends Block implements EntityBlock {
             "victory_valkyrie_boost_variable",
             "lost_longinus_nine_spiral",
             "draciel_shield_central_press",
+            "zillion_zeus_infinity_weight",
             "kreis_satan_2glaive_loop",
+            "drain_fafnir_8_nothing",
             "strike_god_valkyrie_6vortex_ultimate_reboot",
             "nightmare_longinus_destroy",
             "emperor_forneus_0_yard",
+            "archer_hercules_13_eternal",
+            "geist_fafnir_8dash_absorb",
             "cho_z_valkyrie_zenith_evolution",
-            "revive_phoenix_10_friction",
             "perfect_phoenix_0_atomic",
+            "air_knight_12expand_eternal",
             "buster_xcalibur_1dash_sword"
     );
 

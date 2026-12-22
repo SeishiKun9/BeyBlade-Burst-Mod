@@ -201,6 +201,69 @@ def build_anime_driver_cubes(driver: str, cube: Callable[..., dict[str, Any]]) -
         cubes.append(cube("tip_kp_b2", (-0.96, 0.08, -0.96), (0.96, 0.78, 0.96), "driver_tip", rot=(0, 45, 0), origin=(0, 0.43, 0)))
         cubes.append(cube("tip_kp_band", (-1.16, 0.34, -1.16), (1.16, 0.68, 1.16), "layer_accent", rot=(0, 45, 0), origin=(0, 0.51, 0)))
         _add_ring_segments(cubes, cube, "tip_kp_cup", 8, 1.12, 1.62, 0.56, 1.02, "driver_body", origin_y=0.79)
+
+    # === STAMINA DRIVERS ===
+    elif driver in ("survive", "edge", "yielding"):
+        # Clean low-friction pointed stamina cone!
+        cone_h = 0.92 if driver == "edge" else 0.78
+        cubes.append(cube("tip_sv_cone", (-0.96, 0.30, -0.96), (0.96, cone_h, 0.96), "driver_tip", rot=(0, 45, 0), origin=(0, 0.55, 0)))
+        cubes.append(cube("tip_sv_mid", (-0.58, 0.12, -0.58), (0.58, 0.42, 0.58), "driver_tip", origin=(0, 0.27, 0)))
+        pt_w = 0.42 if driver == "yielding" else 0.28
+        cubes.append(cube("tip_sv_pt", (-pt_w, 0.0, -pt_w), (pt_w, 0.22, pt_w), "driver_tip", rot=(0, 45, 0), origin=(0, 0.11, 0)))
+        if driver == "yielding":
+            _add_ring_segments(cubes, cube, "tip_yd_r", 8, 1.15, 1.62, 0.46, 0.86, "driver_body", origin_y=0.66)
+    elif driver == "claw":
+        # 4-prong free-spinning stabilizer Claw ring around central sharp stamina cone!
+        cubes.append(cube("tip_cl_pt", (-0.42, 0.0, -0.42), (0.42, 0.68, 0.42), "driver_tip", rot=(0, 45, 0), origin=(0, 0.34, 0)))
+        for i in range(4):
+            cubes.append(cube(f"tip_cl_pr_{i}", (-0.34, 0.18, 0.85), (0.34, 0.82, 1.88), "driver_body", rot=(10, i * 90, 0), origin=(0, 0.5, 0)))
+    elif driver in ("gyro", "cycle"):
+        # Free-spinning pointed Gyro / Cycle wheel collar!
+        cubes.append(cube("tip_gc_pt", (-0.36, 0.0, -0.36), (0.36, 0.68, 0.36), "driver_tip", rot=(0, 45, 0), origin=(0, 0.34, 0)))
+        r_out = 1.96 if driver == "cycle" else 1.72
+        _add_ring_segments(cubes, cube, "tip_gc_ring", 8, 1.18, r_out, 0.24, 0.76, "driver_tip", origin_y=0.5)
+    elif driver == "weight":
+        # Heavy wide stamina dome-cone on Zillion Zeus!
+        cubes.append(cube("tip_wg_bell", (-1.52, 0.28, -1.52), (1.52, 0.92, 1.52), "driver_body", rot=(0, 45, 0), origin=(0, 0.6, 0)))
+        cubes.append(cube("tip_wg_pt", (-0.56, 0.0, -0.56), (0.56, 0.44, 0.56), "driver_tip", rot=(0, 45, 0), origin=(0, 0.22, 0)))
+    elif driver == "flugel":
+        # Iconic 4-wing turbine-fan Flugel stamina tip!
+        cubes.append(cube("tip_fl_pt", (-0.44, 0.0, -0.44), (0.44, 0.68, 0.44), "driver_tip", rot=(0, 45, 0), origin=(0, 0.34, 0)))
+        for i in range(4):
+            cubes.append(cube(f"tip_fl_fn_{i}", (-0.38, 0.34, 0.72), (0.52, 0.84, 1.98), "driver_tip", rot=(0, i * 90 + 18, 18), origin=(0, 0.58, 0)))
+    elif driver == "nothing":
+        # Drain Fafnir's spring-loaded white/yellow bouncing Nothing stamina tip!
+        cubes.append(cube("tip_nt_cyl", (-1.18, 0.42, -1.18), (1.18, 1.12, 1.18), "driver_body", rot=(0, 45, 0), origin=(0, 0.77, 0)))
+        cubes.append(cube("tip_nt_spr", (-0.86, 0.22, -0.86), (0.86, 0.62, 0.86), "layer_accent", origin=(0, 0.42, 0)))
+        cubes.append(cube("tip_nt_pt", (-0.56, 0.0, -0.56), (0.56, 0.36, 0.56), "driver_tip", rot=(0, 45, 0), origin=(0, 0.18, 0)))
+    elif driver == "planet":
+        # Galaxy Zeus's iconic 4-steel-ball Planet ring tip!
+        cubes.append(cube("tip_pl_pt", (-0.48, 0.0, -0.48), (0.48, 0.66, 0.48), "driver_tip", rot=(0, 45, 0), origin=(0, 0.33, 0)))
+        _add_ring_segments(cubes, cube, "tip_pl_ring", 8, 1.18, 1.84, 0.34, 0.82, "driver_body", origin_y=0.58)
+        for i in range(4):
+            cubes.append(cube(f"tip_pl_bl_{i}", (-0.42, 0.14, 1.18), (0.42, 0.78, 1.98), "layer_metal", rot=(0, i * 90 + 45, 0), origin=(0, 0.46, 0)))
+    elif driver == "bearing":
+        # Legendary ultra-low-friction free-spinning POM Bearing cone + steel bearing race collar!
+        cubes.append(cube("tip_br_race", (-1.18, 0.58, -1.18), (1.18, 1.04, 1.18), "layer_metal", rot=(0, 45, 0), origin=(0, 0.81, 0)))
+        cubes.append(cube("tip_br_cone", (-0.88, 0.22, -0.88), (0.88, 0.68, 0.88), "driver_tip", rot=(0, 45, 0), origin=(0, 0.45, 0)))
+        cubes.append(cube("tip_br_pt", (-0.30, 0.0, -0.30), (0.30, 0.28, 0.30), "driver_tip", rot=(0, 45, 0), origin=(0, 0.14, 0)))
+        _add_ring_segments(cubes, cube, "tip_br_sk", 8, 1.38, 1.98, 0.38, 0.76, "driver_body", origin_y=0.57)
+    elif driver == "wedge":
+        # Sharp forged stainless-steel Wedge metal needle cone!
+        cubes.append(cube("tip_wd_col", (-1.15, 0.54, -1.15), (1.15, 1.02, 1.15), "driver_body", rot=(0, 45, 0), origin=(0, 0.78, 0)))
+        cubes.append(cube("tip_wd_met", (-0.72, 0.18, -0.72), (0.72, 0.64, 0.72), "layer_metal", rot=(0, 45, 0), origin=(0, 0.41, 0)))
+        cubes.append(cube("tip_wd_pt", (-0.28, 0.0, -0.28), (0.28, 0.24, 0.28), "layer_metal", rot=(0, 45, 0), origin=(0, 0.12, 0)))
+    elif driver == "eternal":
+        # Archer Hercules / Air Knight wide smooth free-spinning white POM saucer + needle tip!
+        cubes.append(cube("tip_et_pt", (-0.38, 0.0, -0.38), (0.38, 0.62, 0.38), "driver_tip", rot=(0, 45, 0), origin=(0, 0.31, 0)))
+        _add_ring_segments(cubes, cube, "tip_et_pom", 10, 1.15, 2.22, 0.18, 0.56, "driver_tip", origin_y=0.37)
+        for ang in (0, 90):
+            cubes.append(cube(f"tip_et_sp_{ang}", (-1.28, 0.32, -0.22), (1.28, 0.52, 0.22), "driver_body", rot=(0, ang, 0), origin=(0, 0.42, 0)))
+    elif driver == "absorb":
+        # Geist Fafnir's spring-loaded free-spinning yellow rubber-rimmed Absorb stamina tip!
+        cubes.append(cube("tip_ab_cyl", (-1.16, 0.46, -1.16), (1.16, 1.10, 1.16), "driver_body", rot=(0, 45, 0), origin=(0, 0.78, 0)))
+        cubes.append(cube("tip_ab_pt", (-0.42, 0.0, -0.42), (0.42, 0.54, 0.42), "driver_tip", rot=(0, 45, 0), origin=(0, 0.27, 0)))
+        _add_ring_segments(cubes, cube, "tip_ab_rub", 8, 1.18, 1.98, 0.18, 0.62, "layer_accent", origin_y=0.40)
     else:
         raise ValueError(f"Unknown driver: {driver}")
 
@@ -219,15 +282,15 @@ def build_anime_disc_cubes(disc: str, frame: str | None, cube: Callable[..., dic
         # Nightmare Longinus integrated 4-dragon lower metal fangs!
         for i, ang in enumerate((0, 90, 180, 270)):
             cubes.append(cube(f"disc_nl_f_{i}", (-1.35, 1.96, 1.75), (1.65, 3.16, 4.65), "layer_metal", rot=(0, ang + 22, 0), origin=(0, 2.55, 0)))
-    elif disc in ("0", "heavy", "central", "armed", "ring", "limited", "outer"):
+    elif disc in ("0", "heavy", "central", "armed", "ring", "limited", "outer", "spread", "infinity", "polish"):
         # Hollow heavy circular metal weight ring connected by 2 or 4 forged spokes!
-        r_in = 3.25 if disc == "outer" else (2.65 if disc in ("0", "heavy") else 2.55)
-        r_out = 4.55 if disc == "outer" else (4.25 if disc == "0" else 3.95)
+        r_in = 3.25 if disc in ("outer", "spread") else (2.65 if disc in ("0", "heavy", "infinity") else 2.55)
+        r_out = 4.55 if disc in ("outer", "spread") else (4.25 if disc in ("0", "infinity") else 3.95)
         _add_ring_segments(cubes, cube, "disc_ring", 8, r_in, r_out, 2.02, 3.10, "disc_metal")
-        spokes = (0, 90) if disc in ("outer", "heavy", "central", "ring") else (0, 180)
+        spokes = (0, 90) if disc in ("outer", "heavy", "central", "ring", "spread", "polish") else (0, 180)
         for ang in spokes:
             cubes.append(cube(f"disc_spk_{ang}", (-0.68, 2.12, -r_in - 0.15), (0.68, 2.98, r_in + 0.15), "disc_metal", rot=(0, ang, 0), origin=(0, 2.55, 0)))
-        if disc == "0":
+        if disc in ("0", "infinity"):
             for ang in (0, 180):
                 cubes.append(cube(f"disc_0_w_{ang}", (-1.75, 1.94, 3.25), (1.75, 3.18, 4.62), "disc_metal", rot=(0, ang, 0), origin=(0, 2.55, 0)))
     elif disc in ("1", "1dash", "magnum"):
@@ -237,7 +300,7 @@ def build_anime_disc_cubes(disc: str, frame: str | None, cube: Callable[..., dic
         cubes.append(cube("disc_1_tail", (-1.35, 2.12, -3.55), (1.35, 2.98, -1.65), "disc_metal", origin=(0, 2.55, 0)))
         for sx in (-1, 1):
             cubes.append(cube(f"disc_1_side_{sx}", (sx * 1.65 if sx > 0 else -3.25, 2.14, -1.25), (3.25 if sx > 0 else -1.65, 2.96, 1.85), "disc_metal", origin=(0, 2.55, 0)))
-    elif disc in ("2", "oval", "wing", "aero", "vertical", "down"):
+    elif disc in ("2", "oval", "wing", "aero", "vertical", "down", "upper"):
         # Streamlined twin-wing / twin-bar balanced disc!
         for ang in (0, 180):
             cubes.append(cube(f"disc_2_arm_{ang}", (-1.65, 2.04, 1.65), (1.75, 3.08, 4.45), "disc_metal", rot=(0, ang + (14 if disc in ("wing", "aero") else 0), 0), origin=(0, 2.55, 0)))
@@ -261,8 +324,8 @@ def build_anime_disc_cubes(disc: str, frame: str | None, cube: Callable[..., dic
             cubes.append(cube(f"disc_5_arm_{i}", (-0.88, 2.04, 1.65), (1.08, 3.08, 4.42), "disc_metal", rot=(0, ang + 10, 0), origin=(0, 2.55, 0)))
             if disc == "10":
                 cubes.append(cube(f"disc_10_rim_{i}", (-1.45, 2.08, 3.25), (1.45, 3.04, 4.28), "disc_metal", rot=(0, ang, 0), origin=(0, 2.55, 0)))
-    elif disc in ("6", "7", "8", "nine", "11"):
-        n_b = {"6": 6, "7": 7, "8": 8, "nine": 9, "11": 11}[disc]
+    elif disc in ("6", "7", "8", "8dash", "nine", "11"):
+        n_b = {"6": 6, "7": 7, "8": 8, "8dash": 8, "nine": 9, "11": 11}[disc]
         for i in range(n_b):
             cubes.append(cube(f"disc_n_b_{i}", (-0.62, 2.04, 1.75), (0.68, 3.08, 4.35), "disc_metal", rot=(0, i * (360.0 / n_b), 0), origin=(0, 2.55, 0)))
     elif disc in ("12", "13"):
@@ -292,9 +355,12 @@ def build_anime_disc_cubes(disc: str, frame: str | None, cube: Callable[..., dic
     elif frame == "star":
         for i in range(5):
             cubes.append(cube(f"frm_st_{i}", (-0.95, 2.16, 3.35), (0.95, 2.94, 5.05), "disc_frame", rot=(0, i * 72 + 12, 0), origin=(0, 2.55, 0)))
-    elif frame in ("hit", "under", "lift"):
+    elif frame in ("hit", "under", "lift", "cross"):
         for i in range(4):
-            cubes.append(cube(f"frm_qd_{i}", (-1.45, 2.16, 3.55), (1.45, 2.94, 4.92), "disc_frame", rot=(0, i * 90 + 20, 0), origin=(0, 2.55, 0)))
+            cubes.append(cube(f"frm_qd_{i}", (-1.45, 2.16, 3.55), (1.45, 2.94, 4.92), "disc_frame", rot=(0, i * 90 + (0 if frame == "cross" else 20), 0), origin=(0, 2.55, 0)))
+    elif frame in ("flow", "reach", "expand"):
+        r_out = 5.18 if frame == "expand" else 4.92
+        _add_ring_segments(cubes, cube, "frm_sta_r", 10, 3.68, r_out, 2.18, 2.92, "disc_frame")
     elif frame == "meteor":
         for i in range(5):
             cubes.append(cube(f"frm_mt_{i}", (-1.05, 2.16, 3.45), (1.35, 2.94, 4.98), "disc_frame", rot=(0, i * 72 + 15, 0), origin=(0, 2.55, 0)))

@@ -21,8 +21,13 @@ from defense_roster import (
     ALL_DEFENSE_ROSTER,
     DEFENSE_EMBLEM_GLYPHS,
 )
+from stamina_roster import (
+    ALL_STAMINA_ROSTER,
+    STAMINA_EMBLEM_GLYPHS,
+)
 from remodel_attack_layers import build_anime_attack_layer_cubes
 from remodel_defense_layers import build_anime_defense_layer_cubes
+from remodel_stamina_layers import build_anime_stamina_layer_cubes
 from remodel_parts import build_anime_disc_cubes, build_anime_driver_cubes
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -507,6 +512,7 @@ EMBLEM_GLYPHS: dict[str, list[str]] = {
     ],
 }
 EMBLEM_GLYPHS.update(DEFENSE_EMBLEM_GLYPHS)
+EMBLEM_GLYPHS.update(STAMINA_EMBLEM_GLYPHS)
 
 
 def build_texture(spec: dict[str, Any]) -> bytes:
@@ -1868,7 +1874,7 @@ ALL_ATTACK_ROSTER: list[dict[str, Any]] = [
     {"id": "shadow_amaterios_0_xtreme", "display_name": "Shadow Amaterios 0 Xtreme'", "hasbro_name": "Shadow Amaterios A4 0 Xtreme'", "blader": "Rare Cho-Z Layer", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Shadow Amaterios", "disc": "0", "frame": None, "driver": "xtreme", "emblem": "amaterios", "metal_edge": True, "stats": {"attack": 12, "burst": 11, "defense": 3, "weight": 11, "agility": 10, "stamina": 3}, "palette": {"primary": "#181620", "accent": "#D81834", "edge": "#F4C22C", "eye": "#FF1E3C", "layer_metal": "#C8D0DC", "metal": "#AEB6C4", "driver_body": "#1C1824", "driver_tip": "#E61E38", "core": "#100E16", "highlight": "#FFE88A"}},
 ]
 
-ALL_ROSTER = ALL_ATTACK_ROSTER + ALL_DEFENSE_ROSTER
+ALL_ROSTER = ALL_ATTACK_ROSTER + ALL_DEFENSE_ROSTER + ALL_STAMINA_ROSTER
 S1_ATTACK_ROSTER = ALL_ROSTER
 
 
@@ -1959,6 +1965,8 @@ def main() -> None:
         icon_bytes = build_item_icon(spec)
         if spec.get("type") == "defense":
             layer_cubes, emblem_cubes = build_anime_defense_layer_cubes(spec, cube)
+        elif spec.get("type") == "stamina":
+            layer_cubes, emblem_cubes = build_anime_stamina_layer_cubes(spec, cube)
         else:
             layer_cubes, emblem_cubes = build_anime_attack_layer_cubes(spec, cube)
         bones = {

@@ -33,6 +33,10 @@ public final class BeybladePartRecipes {
             Map.entry("tornado_wyvern_4glaive_atomic", List.of("wild_wyvern_vertical_orbit")),
             Map.entry("guardian_kerbeus_heavy_revolve", List.of("kaiser_kerbeus_limited_press")),
             Map.entry("shadow_orichalcum_aero_bite", List.of("orichalcum_outer_octa")),
+            Map.entry("blaze_ragnaruk_4cross_flugel", List.of("rising_ragnaruk_gravity_revolve")),
+            Map.entry("galaxy_zeus_4meteor_planet", List.of("zillion_zeus_infinity_weight")),
+            Map.entry("deep_chaos_4flow_bearing", List.of("chaos_oval_gyro")),
+            Map.entry("screw_trident_8bump_wedge", List.of("trident_heavy_claw")),
 
             // === Turbo (Cho-Z) upgrading from Evolution (God) ===
             Map.entry("winning_valkyrie_12_volcanic", List.of("strike_god_valkyrie_6vortex_ultimate_reboot")),
@@ -43,7 +47,9 @@ public final class BeybladePartRecipes {
             Map.entry("duo_eclipse_12meteor_sword", List.of("left_apollos_12meteor_sword", "right_artemis_12meteor_sword")),
             Map.entry("hazard_kerbeus_7_atomic", List.of("guardian_kerbeus_heavy_revolve")),
             Map.entry("dead_phoenix_0_atomic", List.of("revive_phoenix_10_friction")),
-            Map.entry("perfect_phoenix_0_atomic", List.of("revive_phoenix_10_friction", "dead_phoenix_0_atomic"))
+            Map.entry("perfect_phoenix_0_atomic", List.of("revive_phoenix_10_friction", "dead_phoenix_0_atomic")),
+            Map.entry("crash_ragnaruk_11reach_wedge", List.of("blaze_ragnaruk_4cross_flugel")),
+            Map.entry("geist_fafnir_8dash_absorb", List.of("drain_fafnir_8_nothing"))
     );
 
     /**
@@ -74,6 +80,13 @@ public final class BeybladePartRecipes {
         if (beyId.contains("anubis") || beyId.contains("baldur") || beyId.contains("regulus") || beyId.contains("sphinx")) return Items.GOLD_INGOT;
         if (beyId.contains("gargoyle")) return Items.OBSIDIAN;
         if (beyId.contains("orichalcum")) return beyId.contains("shadow") ? Items.OBSIDIAN : Items.DIAMOND;
+        // Stamina lineages
+        if (beyId.contains("ragnaruk") || beyId.contains("garuda") || beyId.contains("cyclops")) return Items.BLAZE_POWDER;
+        if (beyId.contains("fafnir") || beyId.contains("hercules")) return Items.LAPIS_LAZULI;
+        if (beyId.contains("zeus") || beyId.contains("chaos") || beyId.contains("phantom")) return Items.AMETHYST_SHARD;
+        if (beyId.contains("yggdrasil") || beyId.contains("jormungandr") || beyId.contains("air_knight") || beyId.contains("hyrus")) return Items.EMERALD;
+        if (beyId.contains("trident") || beyId.contains("horusood")) return Items.PRISMARINE_SHARD;
+        if (beyId.contains("wolborg")) return Items.PACKED_ICE;
         return Items.GOLD_INGOT;
     }
 

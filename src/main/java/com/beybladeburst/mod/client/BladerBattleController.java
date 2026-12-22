@@ -431,9 +431,14 @@ public final class BladerBattleController {
             drawCommandCard(gg, font, startX + (cardW + gap) * 2, cardY, cardW, cardH, "EVADE", "[3 / SPACE]",
                     0xFF3EA84E, 0xFF88FF98, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown, maxCd);
 
-            String skillsPrompt = spec.type().hasDefendSkills() && !spec.type().hasAttackSkills()
-                    ? "1=Bump | 2=Defense Skills | 3=Evade"
-                    : "1=Attack Skills | 2=Defend | 3=Evade";
+            String skillsPrompt;
+            if (spec.type().hasAttackSkills() && spec.type().hasDefendSkills()) {
+                skillsPrompt = "1=Steal Attack | 2=Steal Defend | 3=Evade";
+            } else if (spec.type().hasDefendSkills()) {
+                skillsPrompt = "1=Bump | 2=Defense Skills | 3=Evade";
+            } else {
+                skillsPrompt = "1=Attack Skills | 2=Defend | 3=Evade";
+            }
             String footer = mode == BeystadiumBlock.StadiumMode.TRAINING
                     ? skillsPrompt + " | [SHIFT] Stop"
                     : skillsPrompt;
