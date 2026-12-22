@@ -20,6 +20,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -36,6 +37,7 @@ public final class ClientSetup {
                 ModItems.GOLD_LOGGER_LAUNCHER,
                 ModItems.BLUE_LOGGER_LAUNCHER,
                 ModItems.PURPLE_LOGGER_LAUNCHER,
+                ModItems.CUSTOM_LOGGER_LAUNCHER,
                 ModItems.SWORD_LAUNCHER
         );
     }
@@ -49,6 +51,19 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.BEYBLADE_WORKBENCH.get(), BeybladeWorkbenchScreen::new);
+        event.register(ModMenus.BEY_LAUNCHER_WORKBENCH.get(), LauncherWorkbenchScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register(
+                (stack, tintIndex) -> tintIndex == 0 ? LauncherItem.getTintColor(stack, 0x1652C8) : 0xFFFFFFFF,
+                ModItems.CUSTOM_LOGGER_LAUNCHER.get()
+        );
+        event.register(
+                (stack, tintIndex) -> tintIndex == 0 ? LauncherItem.getTintColor(stack, 0xC81E2E) : 0xFFFFFFFF,
+                ModItems.SWORD_LAUNCHER.get()
+        );
     }
 
     @SubscribeEvent

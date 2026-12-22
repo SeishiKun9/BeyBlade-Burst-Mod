@@ -1,6 +1,7 @@
 package com.beybladeburst.mod.registry;
 
 import com.beybladeburst.mod.BeybladeBurstMod;
+import com.beybladeburst.mod.block.BeyLauncherWorkbenchBlock;
 import com.beybladeburst.mod.block.BeybladeWorkbenchBlock;
 import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.block.BeystadiumPartBlock;
@@ -41,6 +42,15 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .lightLevel(state -> 4)
                     .pushReaction(PushReaction.BLOCK)
+                    .noOcclusion())
+    );
+
+    public static final DeferredBlock<BeyLauncherWorkbenchBlock> BEY_LAUNCHER_WORKBENCH = BLOCKS.register(
+            "bey_launcher_workbench",
+            () -> new BeyLauncherWorkbenchBlock(BlockBehaviour.Properties.of()
+                    .strength(2.0f, 6.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> 4)
                     .noOcclusion())
     );
 

@@ -13,11 +13,13 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
@@ -76,6 +78,7 @@ public class LauncherItem extends Item {
     }
 
     private static final String TAG_LOADED_BEY = "LoadedBeyblade";
+    private static final String TAG_DYE_NAME = "LauncherDyeName";
     private static final int MAX_USE_TICKS = 72000;
 
     private final float powerMultiplier;
@@ -127,16 +130,47 @@ public class LauncherItem extends Item {
         });
     }
 
+    public static void applyDyeColor(ItemStack launcherStack, DyeColor color) {
+        int rgb = color.getTextureDiffuseColor() & 0xFFFFFF;
+        launcherStack.set(DataComponents.DYED_COLOR, new DyedItemColor(rgb, false));
+        CustomData.update(DataComponents.CUSTOM_DATA, launcherStack, tag -> tag.putString(TAG_DYE_NAME, color.getName()));
+    }
+
+    public static int getTintColor(ItemStack launcherStack, int defaultRgb) {
+        DyedItemColor dyed = launcherStack.get(DataComponents.DYED_COLOR);
+        int rgb = dyed != null ? (dyed.rgb() & 0xFFFFFF) : (defaultRgb & 0xFFFFFF);
+        return 0xFF000000 | rgb;
+    }
+
+    private static String formatColorPrefix(String dyeName) {
+        String[] parts = dyeName.split("_");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (!p.isEmpty()) {
+                sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1)).append(' ');
+            }
+        }
+        return sb.toString();
+    }
+
     @Override
     public Component getName(ItemStack stack) {
+        Component base = super.getName(stack);
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data != null) {
+            String dyeName = data.copyTag().getString(TAG_DYE_NAME);
+            if (!dyeName.isEmpty()) {
+                base = Component.literal(formatColorPrefix(dyeName)).append(base);
+            }
+        }
         String loadedId = getLoadedBeybladeId(stack);
         if (loadedId != null) {
             BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.getOrDefault(loadedId);
-            return super.getName(stack).copy().append(
+            return base.copy().append(
                     Component.literal(" [" + spec.displayName() + "]").withStyle(ChatFormatting.GOLD)
             );
         }
-        return super.getName(stack);
+        return base;
     }
 
     @Override

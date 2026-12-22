@@ -27,6 +27,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> BEYBLADE_WORKBENCH =
             ITEMS.registerSimpleBlockItem("beyblade_workbench", ModBlocks.BEYBLADE_WORKBENCH);
 
+    public static final DeferredItem<BlockItem> BEY_LAUNCHER_WORKBENCH =
+            ITEMS.registerSimpleBlockItem("bey_launcher_workbench", ModBlocks.BEY_LAUNCHER_WORKBENCH);
+
     public static final DeferredItem<BeybladePartItem> BEYBLADE_HEAD = ITEMS.register(
             "beyblade_head",
             () -> new BeybladePartItem(BeybladePartItem.PartKind.HEAD, new Item.Properties().stacksTo(16))
@@ -57,9 +60,13 @@ public final class ModItems {
             "purple_logger_launcher",
             () -> new LauncherItem(1.70f, 9, true, "Beyblade Burst / Evolution • BeyLogger Grip String", false, new Item.Properties().stacksTo(1))
     );
+    public static final DeferredItem<LauncherItem> CUSTOM_LOGGER_LAUNCHER = ITEMS.register(
+            "custom_logger_launcher",
+            () -> new LauncherItem(1.70f, 9, true, "Beyblade Burst / Evolution • Dyeable BeyLogger Grip (16 Colors)", false, new Item.Properties().stacksTo(1))
+    );
     public static final DeferredItem<LauncherItem> SWORD_LAUNCHER = ITEMS.register(
             "sword_launcher",
-            () -> new LauncherItem(1.85f, 12, true, "Burst / Evolution / Turbo • Xcalibur Sword Launcher", true, new Item.Properties().stacksTo(1))
+            () -> new LauncherItem(1.85f, 12, true, "Burst / Evolution / Turbo • Xcalibur Sword Launcher (16 Colors)", true, new Item.Properties().stacksTo(1))
     );
 
     public static final Map<String, DeferredItem<BeybladeItem>> BEYBLADES = registerAllBeyblades();
@@ -71,6 +78,7 @@ public final class ModItems {
                     .title(Component.translatable("itemGroup.beybladeburst.launchers"))
                     .icon(() -> DARK_LOGGER_LAUNCHER.get().getDefaultInstance())
                     .displayItems((params, output) -> {
+                        output.accept(CUSTOM_LOGGER_LAUNCHER.get());
                         output.accept(DARK_LOGGER_LAUNCHER.get());
                         output.accept(GOLD_LOGGER_LAUNCHER.get());
                         output.accept(BLUE_LOGGER_LAUNCHER.get());
@@ -92,6 +100,7 @@ public final class ModItems {
                     .icon(() -> BEYBLADE_WORKBENCH.get().getDefaultInstance())
                     .displayItems((params, output) -> {
                         output.accept(BEYBLADE_WORKBENCH.get());
+                        output.accept(BEY_LAUNCHER_WORKBENCH.get());
                         output.accept(BEYBLADE_HEAD.get());
                         output.accept(BEYBLADE_BODY.get());
                         output.accept(BEYBLADE_DRIVER.get());

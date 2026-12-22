@@ -526,12 +526,22 @@ LAUNCHERS: list[dict[str, Any]] = [
         "palette": {"primary": "#3A2664", "secondary": "#322068", "accent": "#9CC8DE", "metal": "#C8D0DC", "grip_dark": "#1E2028", "cord": "#EDF2F8", "led_blue": "#2A68E8"},
     },
     {
+        "id": "custom_logger_launcher",
+        "display_name": "BeyLogger String Launcher",
+        "series": "Beyblade Burst / Evolution",
+        "power": 1.70,
+        "style": "beylogger_grip",
+        "dyeable_tiles": ("primary", "secondary"),
+        "palette": {"primary": "#F2F4F8", "secondary": "#E8ECF4", "accent": "#9CC8DE", "metal": "#C8D0DC", "grip_dark": "#1E2028", "cord": "#EDF2F8", "led_blue": "#2A68E8"},
+    },
+    {
         "id": "sword_launcher",
         "display_name": "Xcalibur Sword Launcher",
         "series": "Beyblade Burst / Evolution / Turbo",
         "power": 1.85,
         "style": "sword",
-        "palette": {"primary": "#C81E2E", "secondary": "#1E4FC4", "accent": "#F6C832", "metal": "#DCE4F0", "grip_dark": "#2A1822", "cord": "#F6C832", "led_blue": "#F6C832"},
+        "dyeable_tiles": ("primary",),
+        "palette": {"primary": "#F2F4F8", "secondary": "#1E4FC4", "accent": "#F6C832", "metal": "#DCE4F0", "grip_dark": "#2A1822", "cord": "#F6C832", "led_blue": "#F6C832"},
     },
 ]
 
@@ -633,6 +643,7 @@ def export_launchers() -> None:
         bb_elements: list[dict[str, Any]] = []
         bb_uuids: list[str] = []
 
+        dyeable_tiles = set(spec.get("dyeable_tiles", ()))
         for idx, e in enumerate(els):
             fr, to = e["from"], e["to"]
             dx, dy, dz = to[0] - fr[0], to[1] - fr[1], to[2] - fr[2]
@@ -644,11 +655,19 @@ def export_launchers() -> None:
                 "up":    atlas_rect(LAUNCHER_ATLAS, e["tile"], dx, dz),
                 "down":  atlas_rect(LAUNCHER_ATLAS, e["tile"], dx, dz),
             }
+            tinted = e["tile"] in dyeable_tiles
             mc_el: dict[str, Any] = {
                 "name": e["name"],
                 "from": fr,
                 "to": to,
-                "faces": {fn: {"uv": [r[0] * 0.25, r[1] * 0.25, r[2] * 0.25, r[3] * 0.25], "texture": "#launcher"} for fn, r in f_rects.items()},
+                "faces": {
+                    fn: (
+                        {"uv": [r[0] * 0.25, r[1] * 0.25, r[2] * 0.25, r[3] * 0.25], "texture": "#launcher", "tintindex": 0}
+                        if tinted else
+                        {"uv": [r[0] * 0.25, r[1] * 0.25, r[2] * 0.25, r[3] * 0.25], "texture": "#launcher"}
+                    )
+                    for fn, r in f_rects.items()
+                },
             }
             if e["rot"] is not None:
                 mc_el["rotation"] = e["rot"]
@@ -1026,6 +1045,98 @@ def export_workbench_and_parts() -> None:
     wb_dir = ART_BB / "workbench"
     wb_dir.mkdir(parents=True, exist_ok=True)
     (wb_dir / "beyblade_workbench.bbmodel").write_text(json.dumps(bb_wb, indent=2), encoding="utf-8")
+
+    # === 1x1 BEY LAUNCHER WORKBENCH (for crafting 16-color dyeable Launchers!) ===
+    lwb_els: list[dict[str, Any]] = []
+
+    def lwbox(name: str, fr: tuple[float, float, float], to: tuple[float, float, float], tile: str, top_tile: str | None = None) -> None:
+        lwb_els.append({"name": name, "from": [round(v, 3) for v in fr], "to": [round(v, 3) for v in to], "tile": tile, "top_tile": top_tile or tile})
+
+    lwbox("leg_fl", (0.6, 0.0, 12.8), (2.8, 11.0, 15.2), "steel_dark")
+    lwbox("leg_fr", (13.2, 0.0, 12.8), (15.4, 11.0, 15.2), "steel_dark")
+    lwbox("leg_bl", (0.6, 0.0, 0.8), (2.8, 11.0, 3.2), "steel_dark")
+    lwbox("leg_br", (13.2, 0.0, 0.8), (15.4, 11.0, 3.2), "steel_dark")
+    lwbox("lower_shelf", (1.2, 2.2, 1.5), (14.8, 3.5, 14.5), "steel_dark")
+    lwbox("drawer_body", (2.0, 4.2, 2.0), (14.0, 11.0, 14.0), "drawer_front")
+    lwbox("drawer_pull", (5.2, 7.2, 14.0), (10.8, 8.4, 14.7), "gold_trim")
+    lwbox("tabletop", (0.0, 11.0, 0.0), (16.0, 13.5, 16.0), "steel_dark", top_tile="bench_top")
+    lwbox("front_gold_trim", (0.0, 11.6, 15.8), (16.0, 12.8, 16.2), "gold_trim")
+    # Center Launcher Cradle Stand + Calibration Ring
+    lwbox("cradle_base", (4.8, 13.5, 5.2), (11.2, 14.5, 12.2), "metal_silver")
+    lwbox("cradle_post_l", (5.0, 14.5, 7.5), (6.2, 16.8, 9.8), "steel_dark")
+    lwbox("cradle_post_r", (9.8, 14.5, 7.5), (11.0, 16.8, 9.8), "steel_dark")
+    lwbox("cradle_bar", (5.0, 16.2, 7.8), (11.0, 17.2, 9.5), "gold_trim")
+    # Left Dye-Mixer Tray + Right String Spool Reel
+    lwbox("dye_tray", (1.0, 13.5, 5.5), (4.0, 14.4, 12.5), "steel_dark")
+    lwbox("dye_pot_1", (1.5, 14.4, 6.2), (3.5, 15.4, 8.2), "cyan_led")
+    lwbox("dye_pot_2", (1.5, 14.4, 9.6), (3.5, 15.4, 11.6), "gold_trim")
+    lwbox("string_spool_base", (12.0, 13.5, 6.0), (15.0, 14.6, 11.5), "steel_dark")
+    lwbox("string_spool_drum", (12.6, 14.6, 7.2), (14.4, 16.6, 10.2), "metal_silver")
+    # Back console bar
+    lwbox("back_console", (0.4, 13.5, 0.5), (15.6, 19.2, 2.2), "steel_dark")
+    lwbox("back_led", (2.0, 16.8, 2.0), (14.0, 17.9, 2.5), "cyan_led")
+    lwbox("back_cap", (0.2, 19.2, 0.3), (15.8, 20.0, 2.5), "gold_trim")
+
+    lwb_mc_els: list[dict[str, Any]] = []
+    for e in lwb_els:
+        fr, to = e["from"], e["to"]
+        dx, dy, dz = to[0] - fr[0], to[1] - fr[1], to[2] - fr[2]
+        f_rects = {
+            "north": atlas_rect(WORKBENCH_ATLAS, e["tile"], dx, dy),
+            "south": atlas_rect(WORKBENCH_ATLAS, e["tile"], dx, dy),
+            "east":  atlas_rect(WORKBENCH_ATLAS, e["tile"], dz, dy),
+            "west":  atlas_rect(WORKBENCH_ATLAS, e["tile"], dz, dy),
+            "up":    atlas_rect(WORKBENCH_ATLAS, e["top_tile"], dx, dz),
+            "down":  atlas_rect(WORKBENCH_ATLAS, e["tile"], dx, dz),
+        }
+        lwb_mc_els.append({
+            "name": e["name"], "from": fr, "to": to,
+            "faces": {fn: {"uv": [round(r[0] * 0.25, 3), round(r[1] * 0.25, 3), round(r[2] * 0.25, 3), round(r[3] * 0.25, 3)], "texture": "#bench"} for fn, r in f_rects.items()},
+        })
+
+    (MOD_ASSETS / "models" / "block" / "bey_launcher_workbench.json").write_text(
+        json.dumps({
+            "credit": "Bey Launcher Workbench — Beyblade Burst Mod",
+            "ambientocclusion": True,
+            "textures": {"bench": f"{MOD_ID}:block/beyblade_workbench", "particle": f"{MOD_ID}:block/beyblade_workbench"},
+            "elements": lwb_mc_els,
+        }, indent=2),
+        encoding="utf-8",
+    )
+    lwb_variants: dict[str, dict[str, Any]] = {}
+    for facing, y_rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+        v: dict[str, Any] = {"model": f"{MOD_ID}:block/bey_launcher_workbench"}
+        if y_rot:
+            v["y"] = y_rot
+        lwb_variants[f"facing={facing}"] = v
+    (MOD_ASSETS / "blockstates" / "bey_launcher_workbench.json").write_text(json.dumps({"variants": lwb_variants}, indent=2), encoding="utf-8")
+
+    lwb_icon = paint_pixel_icon([
+        "................",
+        "..GGGGGGGGGGGG..",
+        "..SDCCCCCCCCDS..",
+        "..SDDDDDDDDDDS..",
+        "..SS..GGGG..SS..",
+        "..CC..SMMS..MM..",
+        ".BBBBBBBBBBBBBB.",
+        ".BCCCBBBBSSMMBB.",
+        ".GGGGGGGGGGGGGG.",
+        "..S.DDDDDDDD.S..",
+        "..S.DDGGGGDD.S..",
+        "..S.DDDDDDDD.S..",
+        "..S.SSSSSSSS.S..",
+        "..S..........S..",
+        "..S..........S..",
+        "................",
+    ], {
+        "S": hex_rgba("#222634"), "D": hex_rgba("#2F3648"), "B": hex_rgba("#445068"),
+        "C": hex_rgba("#38DCFF"), "G": hex_rgba("#F4C028"), "M": hex_rgba("#D0D8E4"),
+    })
+    (MOD_ASSETS / "textures" / "item" / "bey_launcher_workbench.png").write_bytes(lwb_icon)
+    (MOD_ASSETS / "models" / "item" / "bey_launcher_workbench.json").write_text(
+        json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/bey_launcher_workbench"}}, indent=2),
+        encoding="utf-8",
+    )
 
 
 def main() -> None:

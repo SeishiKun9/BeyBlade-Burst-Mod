@@ -1,6 +1,7 @@
 package com.beybladeburst.mod;
 
 import com.beybladeburst.mod.network.BeybladeCommandPayload;
+import com.beybladeburst.mod.network.LauncherWorkbenchPayload;
 import com.beybladeburst.mod.network.WorkbenchCraftPayload;
 import com.beybladeburst.mod.registry.ModBlockEntities;
 import com.beybladeburst.mod.registry.ModBlocks;
@@ -38,6 +39,11 @@ public final class BeybladeBurstMod {
                 WorkbenchCraftPayload.TYPE,
                 WorkbenchCraftPayload.STREAM_CODEC,
                 WorkbenchCraftPayload::handleOnServer
+        );
+        registrar.playToServer(
+                LauncherWorkbenchPayload.TYPE,
+                LauncherWorkbenchPayload.STREAM_CODEC,
+                LauncherWorkbenchPayload::handleOnServer
         );
     }
 }
