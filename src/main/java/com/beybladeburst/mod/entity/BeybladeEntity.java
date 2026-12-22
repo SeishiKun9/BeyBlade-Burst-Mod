@@ -207,13 +207,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (stadiumPos != null) {
             double cx = stadiumPos.getX() + 0.5;
             double cz = stadiumPos.getZ() + 0.5;
-            double floorY = stadiumPos.getY() + BeystadiumBlock.BOWL_FLOOR_Y;
             double dx = this.getX() - cx;
             double dz = this.getZ() - cz;
             double dist = Math.hypot(dx, dz);
+            double floorY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist);
 
-            // Keep riding smoothly on the stadium dish across its full 3x3 footprint
-            if (this.getY() <= floorY + 0.04 && vel.y < 0.0) {
+            // Follow the true sunken concave bowl surface seamlessly from center pit up to the Tornado Ridge
+            if (this.getY() <= floorY + 0.08 && vel.y <= 0.04) {
                 this.setPos(this.getX(), floorY, this.getZ());
                 vel = new Vec3(vel.x, 0.0, vel.z);
                 this.setOnGround(true);

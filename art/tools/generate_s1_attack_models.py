@@ -698,21 +698,21 @@ def add_stepped_valkyrie_wing(
     main_tile: str,
     tip_tile: str,
     stripe_tile: str,
-    outer_reach: float = 5.9,
+    outer_reach: float = 6.0,
     awakening_tile: str | None = None,
 ) -> None:
-    """Sculpt a sleek multi-stepped anime Valkyrie wing (shoulder -> swept blade -> tapered sharp tip)."""
-    # Inner wing shoulder connecting to core
-    layer.append(cube(f"{prefix}_sh_{ang}", (-1.45, y0, 1.95), (1.55, y1, 4.25), main_tile, rot=(0, ang, 0), origin=(0, 4.0, 0)))
-    # Mid swept aerodynamic blade
-    layer.append(cube(f"{prefix}_mid_{ang}", (-0.55, y0 + 0.08, 3.25), (1.95, y1 - 0.04, outer_reach - 0.65), main_tile, rot=(0, ang - 14, 0), origin=(0, 4.0, 0)))
-    # Tapered razor wingtip
-    layer.append(cube(f"{prefix}_tip_{ang}", (0.75, y0 + 0.14, outer_reach - 1.5), (2.25, y1 - 0.08, outer_reach), tip_tile, rot=(0, ang - 26, 0), origin=(0, 4.0, 0)))
-    # Sharp leading V-stripe ridge on top
-    layer.append(cube(f"{prefix}_rib_{ang}", (-0.42, y1 - 0.18, 2.05), (0.48, y1 + 0.22, outer_reach - 1.35), stripe_tile, rot=(0, ang - 6, 0), origin=(0, 4.0, 0)))
-    # Optional Cho-Z Awakening deployed golden burst-stopper wing!
+    """Sculpt a true 3D pitched anime Valkyrie wing with sloped upper-attack ramp, negative space & razor tip."""
+    # Inner wing root bridge connecting cleanly to compact core (leaves open air gap between the 3 wings!)
+    layer.append(cube(f"{prefix}_root_{ang}", (-1.05, y0, 1.85), (1.15, y1 - 0.12, 3.65), main_tile, rot=(0, ang, 0), origin=(0, 4.0, 0)))
+    # Upward-sloped 3D aerodynamic main wing blade (pitched -12 deg for authentic upper-attack depth!)
+    layer.append(cube(f"{prefix}_blade_{ang}", (-0.35, y0 + 0.05, 3.05), (1.85, y1 + 0.06, outer_reach - 0.75), main_tile, rot=(-12, ang - 16, 4), origin=(0, 4.1, 0)))
+    # Sharp outer swept smash tip jutting cleanly past the rim
+    layer.append(cube(f"{prefix}_tip_{ang}", (0.95, y0 + 0.18, outer_reach - 1.55), (2.35, y1 + 0.12, outer_reach + 0.15), tip_tile, rot=(-8, ang - 28, 6), origin=(0, 4.2, 0)))
+    # Raised 3D leading V-crest rib catching top light!
+    layer.append(cube(f"{prefix}_rib_{ang}", (-0.36, y1 - 0.10, 2.05), (0.42, y1 + 0.32, outer_reach - 1.45), stripe_tile, rot=(-10, ang - 8, 0), origin=(0, 4.3, 0)))
+    # Optional Cho-Z Awakening deployed golden burst-stopper wing flaring out with 3D lift!
     if awakening_tile:
-        layer.append(cube(f"{prefix}_awake_{ang}", (1.55, y0 + 0.16, 4.15), (3.15, y1 + 0.08, outer_reach + 0.55), awakening_tile, rot=(0, ang - 34, 0), origin=(0, 4.2, 0)))
+        layer.append(cube(f"{prefix}_awake_{ang}", (1.65, y0 + 0.24, 4.05), (3.35, y1 + 0.20, outer_reach + 0.75), awakening_tile, rot=(-14, ang - 36, 8), origin=(0, 4.3, 0)))
 
 
 def add_stepped_sword(
@@ -726,21 +726,24 @@ def add_stepped_sword(
     reach: float,
     width: float,
 ) -> None:
-    """Sculpt a multi-stepped anime Xcalibur greatsword with fuller groove, stepped point & ornate guard."""
+    """Sculpt a true 3D beveled diamond-cross-section anime Xcalibur greatsword with fuller & winged guard."""
     hw = width / 2.0
-    # Main straight blade emerging cleanly past the center emblem bezel
-    layer.append(cube(f"{prefix}_blade_body", (-hw, y0, 2.05), (hw, y1, reach - 1.45), blade_tile, origin=(0, 4.2, 0)))
-    # Stepped bevel shoulder toward point
-    layer.append(cube(f"{prefix}_blade_step", (-hw * 0.68, y0 + 0.08, reach - 1.65), (hw * 0.68, y1 - 0.08, reach - 0.65), blade_tile, origin=(0, 4.2, 0)))
-    # Needle sword tip!
-    layer.append(cube(f"{prefix}_blade_point", (-hw * 0.36, y0 + 0.14, reach - 0.8), (hw * 0.36, y1 - 0.14, reach), blade_tile, origin=(0, 4.2, 0)))
-    # Recessed center fuller ridge
-    layer.append(cube(f"{prefix}_fuller", (-0.34, y1 - 0.12, 2.15), (0.34, y1 + 0.14, reach - 1.75), fuller_tile, origin=(0, 4.2, 0)))
-    # Rear pommel counterweight
-    layer.append(cube(f"{prefix}_pommel", (-hw * 0.82, y0 + 0.06, -4.65), (hw * 0.82, y1 - 0.06, -2.05), blade_tile, origin=(0, 4.2, 0)))
-    # Stepped ornate crossguard wings
-    layer.append(cube(f"{prefix}_guard_l", (-4.45, y0 + 0.12, -0.78), (-2.05, y1 + 0.04, 0.78), guard_tile, origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_guard_r", (2.05, y0 + 0.12, -0.78), (4.45, y1 + 0.04, 0.78), guard_tile, origin=(0, 4.2, 0)))
+    ym = 0.5 * (y0 + y1)
+    # Lower wide beveled blade edges (thinner outer edge for real diamond sword cross-section!)
+    layer.append(cube(f"{prefix}_edge_base", (-hw, y0 + 0.18, 2.05), (hw, y1 - 0.18, reach - 1.55), blade_tile, origin=(0, 4.2, 0)))
+    # Raised central forged spine ridge (gives unmistakable 3D sword depth!)
+    layer.append(cube(f"{prefix}_spine", (-hw * 0.55, y0, 2.05), (hw * 0.55, y1 + 0.18, reach - 1.75), blade_tile, origin=(0, 4.2, 0)))
+    # Stepped bevel mid-point
+    layer.append(cube(f"{prefix}_step", (-hw * 0.68, y0 + 0.14, reach - 1.75), (hw * 0.68, y1 - 0.04, reach - 0.7), blade_tile, origin=(0, 4.2, 0)))
+    # Sharp needle greatsword tip!
+    layer.append(cube(f"{prefix}_point", (-hw * 0.34, ym - 0.28, reach - 0.85), (hw * 0.34, ym + 0.32, reach), blade_tile, origin=(0, 4.2, 0)))
+    # Recessed crimson/gold center fuller stripe along the top spine
+    layer.append(cube(f"{prefix}_fuller", (-0.28, y1 + 0.06, 2.15), (0.28, y1 + 0.28, reach - 2.0), fuller_tile, origin=(0, 4.2, 0)))
+    # Heavy rear pommel counterweight
+    layer.append(cube(f"{prefix}_pommel", (-hw * 0.78, y0 + 0.08, -4.85), (hw * 0.78, y1 + 0.06, -2.05), blade_tile, origin=(0, 4.2, 0)))
+    # Angled 3D winged ornate crossguard!
+    layer.append(cube(f"{prefix}_guard_l", (-4.75, y0 + 0.14, -0.78), (-2.0, y1 + 0.18, 0.82), guard_tile, rot=(0, 10, -8), origin=(-2.0, 4.2, 0)))
+    layer.append(cube(f"{prefix}_guard_r", (2.0, y0 + 0.14, -0.78), (4.75, y1 + 0.18, 0.82), guard_tile, rot=(0, -10, 8), origin=(2.0, 4.2, 0)))
 
 
 def add_stepped_dragon_head(
@@ -753,17 +756,19 @@ def add_stepped_dragon_head(
     mane_tile: str,
     eye_tile: str = "eye_gem",
 ) -> None:
-    """Sculpt a sleek counter-clockwise Longinus metal dragon head with snout, jaw ridge & crimson eye."""
-    # Dragon neck / upper crest sweeping counter-clockwise (+angle offset for LEFT-SPIN!)
-    layer.append(cube(f"{prefix}_neck_{ang}", (-2.1, y0, 2.05), (0.95, y1, 4.65), head_tile, rot=(0, ang + 14, 0), origin=(0, 4.3, 0)))
-    # Tapered fierce dragon snout jutting counter-clockwise
-    layer.append(cube(f"{prefix}_snout_{ang}", (-3.15, y0 + 0.06, 3.65), (-0.75, y1 - 0.04, 5.95), head_tile, rot=(0, ang + 28, 0), origin=(0, 4.3, 0)))
-    # Sharp upper fang tip
-    layer.append(cube(f"{prefix}_fang_{ang}", (-3.65, y0 + 0.12, 4.95), (-1.95, y1 - 0.12, 6.4), head_tile, rot=(0, ang + 38, 0), origin=(0, 4.3, 0)))
-    # Glowing crimson dragon eye jewel inlaid on top of the head!
-    layer.append(cube(f"{prefix}_eye_{ang}", (-1.95, y1 - 0.12, 3.65), (-1.05, y1 + 0.16, 4.55), eye_tile, rot=(0, ang + 22, 0), origin=(0, 4.3, 0)))
-    # Swept icy-cyan / crimson dragon mane wing trailing behind
-    layer.append(cube(f"{prefix}_mane_{ang}", (0.85, y0 - 0.06, 2.65), (2.85, y1 - 0.14, 5.25), mane_tile, rot=(0, ang - 16, 0), origin=(0, 4.3, 0)))
+    """Sculpt a true 3D counter-clockwise Longinus metal dragon head with angled jaw, swept horns & crimson eye."""
+    # Armored dragon neck + lower jaw sweeping counter-clockwise (+angle offset for LEFT-SPIN!)
+    layer.append(cube(f"{prefix}_jaw_{ang}", (-1.95, y0, 2.05), (0.85, y1 - 0.18, 4.55), head_tile, rot=(0, ang + 14, 0), origin=(0, 4.3, 0)))
+    # Raised, upward-pitched 3D dragon snout & brow!
+    layer.append(cube(f"{prefix}_snout_{ang}", (-3.15, y0 + 0.16, 3.45), (-0.75, y1 + 0.16, 5.95), head_tile, rot=(-12, ang + 28, -5), origin=(0, 4.3, 0)))
+    # Sharp upturned dragon upper fang tip!
+    layer.append(cube(f"{prefix}_fang_{ang}", (-3.75, y0 + 0.24, 4.85), (-2.05, y1 + 0.04, 6.55), head_tile, rot=(-16, ang + 38, -6), origin=(0, 4.3, 0)))
+    # Twin swept 3D metallic dragon horns arching backward over the head!
+    layer.append(cube(f"{prefix}_horn_{ang}", (-1.45, y1 - 0.04, 2.35), (-0.45, y1 + 0.36, 4.25), head_tile, rot=(14, ang + 10, 0), origin=(0, 4.5, 0)))
+    # Glowing crimson dragon eye jewel inlaid on top of the brow!
+    layer.append(cube(f"{prefix}_eye_{ang}", (-2.15, y1 + 0.04, 3.65), (-1.25, y1 + 0.30, 4.55), eye_tile, rot=(-10, ang + 24, 0), origin=(0, 4.4, 0)))
+    # Swept translucent icy-cyan / blood-crimson dragon mane wing trailing behind
+    layer.append(cube(f"{prefix}_mane_{ang}", (0.75, y0 - 0.05, 2.55), (2.75, y1 - 0.06, 5.35), mane_tile, rot=(-8, ang - 18, 5), origin=(0, 4.3, 0)))
 
 
 def add_stepped_scythe(
@@ -776,35 +781,38 @@ def add_stepped_scythe(
     curve_tile: str,
     razor_tile: str,
 ) -> None:
-    """Sculpt a curved anime Deathscyther crescent reaper blade with tapered outer hook."""
-    layer.append(cube(f"{prefix}_base_{ang}", (-2.4, y0, 2.0), (1.75, y1, 4.55), body_tile, rot=(0, ang, 0), origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_arc_{ang}", (0.55, y0 + 0.06, 2.75), (2.95, y1 - 0.04, 5.45), curve_tile, rot=(0, ang - 20, 0), origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_hook_{ang}", (1.95, y0 + 0.12, 3.95), (3.85, y1 - 0.08, 6.05), razor_tile, rot=(0, ang - 34, 0), origin=(0, 4.2, 0)))
-    layer.append(cube(f"{prefix}_point_{ang}", (2.9, y0 + 0.16, 4.85), (4.1, y1 - 0.14, 5.95), razor_tile, rot=(0, ang - 46, 0), origin=(0, 4.2, 0)))
+    """Sculpt a hollow-crescent 3D anime Deathscyther reaper blade with pitched razor hook."""
+    # Narrow inner stalk leaving open crescent cutout space!
+    layer.append(cube(f"{prefix}_stalk_{ang}", (-1.95, y0, 1.95), (1.35, y1 - 0.10, 4.25), body_tile, rot=(0, ang, 0), origin=(0, 4.2, 0)))
+    # Pitched curved outer scythe blade arc
+    layer.append(cube(f"{prefix}_arc_{ang}", (0.65, y0 + 0.08, 2.95), (2.95, y1 + 0.06, 5.55), curve_tile, rot=(-10, ang - 22, 4), origin=(0, 4.2, 0)))
+    # Razor neon outer scythe cutting edge
+    layer.append(cube(f"{prefix}_hook_{ang}", (2.15, y0 + 0.16, 4.15), (3.95, y1 + 0.12, 6.25), razor_tile, rot=(-12, ang - 36, 6), origin=(0, 4.2, 0)))
+    layer.append(cube(f"{prefix}_point_{ang}", (3.15, y0 + 0.22, 5.05), (4.35, y1 + 0.02, 6.15), razor_tile, rot=(-8, ang - 48, 4), origin=(0, 4.2, 0)))
 
 
 def build_layer_cubes(spec: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Build sleeker, multi-stepped anime-accurate Energy Layers + flush Avatar Center Emblems."""
+    """Build sleeker, deeply sculpted 3D anime-accurate Energy Layers + flush Avatar Center Emblems."""
     key = spec["id"]
     sys_kind = spec["system"]
     thick = sys_kind in ("dual_layer", "god_layer", "cho_z")
-    y_bot = 3.12
-    y_mid = 4.02 if thick else 4.48
-    y_top = 4.86 if thick else 4.58
+    y_bot = 3.22
+    y_mid = 4.05 if thick else 4.48
+    y_top = 4.92 if thick else 4.62
 
-    # Compact octagonal core so outer anime wings stand out dramatically
+    # Compact recessed inner core (r=2.25) so outer 3D wings & negative-space cutouts pop dramatically!
     layer: list[dict[str, Any]] = [
-        cube("layer_core_a", (-2.65, y_bot, -2.65), (2.65, y_mid, 2.65), "inner_core", origin=(0, 3.8, 0)),
-        cube("layer_core_b", (-2.65, y_bot + 0.04, -2.65), (2.65, y_mid - 0.04, 2.65), "inner_core", rot=(0, 45, 0), origin=(0, 3.8, 0)),
+        cube("layer_core_a", (-2.25, y_bot, -2.25), (2.25, y_mid, 2.25), "inner_core", origin=(0, 3.8, 0)),
+        cube("layer_core_b", (-2.25, y_bot + 0.04, -2.25), (2.25, y_mid - 0.04, 2.25), "inner_core", rot=(0, 45, 0), origin=(0, 3.8, 0)),
     ]
 
-    # Sleek raised octagonal bezel + crisp 16x16 pixel-art avatar emblem
-    y_emb = y_top + (0.20 if "xcalibur" in key else 0.06)
+    # Raised 3D octagonal Avatar Crest bezel + crisp 16x16 pixel-art emblem plate
+    y_emb = y_top + (0.24 if "xcalibur" in key else 0.10)
     bezel_tile = "layer_metal" if sys_kind == "cho_z" else "layer_edge"
     emblem: list[dict[str, Any]] = [
-        cube("emblem_bezel_a", (-2.0, y_emb - 0.36, -2.0), (2.0, y_emb + 0.10, 2.0), bezel_tile, origin=(0, 4.8, 0)),
-        cube("emblem_bezel_b", (-2.0, y_emb - 0.33, -2.0), (2.0, y_emb + 0.07, 2.0), bezel_tile, rot=(0, 45, 0), origin=(0, 4.8, 0)),
-        cube("emblem_plate", (-1.72, y_emb - 0.10, -1.72), (1.72, y_emb + 0.22, 1.72), "inner_core", origin=(0, 4.8, 0), top_tile="emblem"),
+        cube("emblem_bezel_a", (-1.95, y_emb - 0.34, -1.95), (1.95, y_emb + 0.12, 1.95), bezel_tile, origin=(0, 4.9, 0)),
+        cube("emblem_bezel_b", (-1.95, y_emb - 0.31, -1.95), (1.95, y_emb + 0.09, 1.95), bezel_tile, rot=(0, 45, 0), origin=(0, 4.9, 0)),
+        cube("emblem_plate", (-1.68, y_emb - 0.08, -1.68), (1.68, y_emb + 0.24, 1.68), "inner_core", origin=(0, 4.9, 0), top_tile="emblem"),
     ]
 
     # === SEASON 1 SINGLE LAYER (5) ===
@@ -951,11 +959,11 @@ def build_layer_cubes(spec: dict[str, Any]) -> tuple[list[dict[str, Any]], list[
             layer.append(cube(f"vl_claw_{i}", (-1.6, 3.52, 2.8), (1.6, 4.72, 5.55), "layer_edge", rot=(0, ang, 0), origin=(0, 4.1, 0)))
 
     elif key == "buster_xcalibur_1dash_sword":
-        layer.append(cube("bx_shield_a", (-4.15, 3.16, -4.15), (4.15, 3.98, 4.15), "layer_primary", origin=(0, 3.8, 0)))
-        layer.append(cube("bx_shield_b", (-4.15, 3.20, -4.15), (4.15, 3.94, 4.15), "layer_primary", rot=(0, 45, 0), origin=(0, 3.8, 0)))
-        layer.append(cube("bx_blue_l", (-4.75, 3.92, -2.35), (-2.1, 4.80, 3.3), "layer_accent", rot=(0, 12, 0), origin=(0, 4.3, 0)))
-        layer.append(cube("bx_blue_r", (2.1, 3.92, -2.35), (4.75, 4.80, 3.3), "layer_accent", rot=(0, -12, 0), origin=(0, 4.3, 0)))
-        add_stepped_sword(layer, "bx", 3.42, 4.98, "layer_metal", "layer_edge", "eye_gem", reach=8.65, width=2.55)
+        layer.append(cube("bx_shield_a", (-3.95, 3.22, -3.95), (3.95, 4.02, 3.95), "layer_primary", origin=(0, 3.8, 0)))
+        layer.append(cube("bx_shield_b", (-3.95, 3.26, -3.95), (3.95, 3.98, 3.95), "layer_primary", rot=(0, 45, 0), origin=(0, 3.8, 0)))
+        layer.append(cube("bx_blue_l", (-4.75, 3.96, -2.35), (-2.1, 4.84, 3.3), "layer_accent", rot=(-8, 12, 0), origin=(0, 4.3, 0)))
+        layer.append(cube("bx_blue_r", (2.1, 3.96, -2.35), (4.75, 4.84, 3.3), "layer_accent", rot=(-8, -12, 0), origin=(0, 4.3, 0)))
+        add_stepped_sword(layer, "bx", 3.45, 5.05, "layer_metal", "layer_edge", "eye_gem", reach=9.15, width=2.6)
 
     elif key == "cho_z_valkyrie_zenith_evolution":
         for ang in (0, 120, 240):
@@ -1542,9 +1550,12 @@ def main() -> None:
         "entity.beybladeburst.beyblade": "Beyblade",
         "block.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
         "item.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
-        "item.beybladeburst.burst_launcher": "Burst Launcher",
-        "tooltip.beybladeburst.launcher": "Hold with a Beyblade in your offhand for a 1.5x Power Launch!",
-        "tooltip.beybladeburst.stadium": "3x3 Arena with Tornado Ridge & 3 Ring-Out Pockets. Launch Beyblades inside!",
+        "item.beybladeburst.proto_launcher": "Light Ripcord Launcher",
+        "item.beybladeburst.string_launcher": "BeyLauncher String Launcher",
+        "item.beybladeburst.lr_string_launcher": "Dual-Spin LR String Launcher",
+        "item.beybladeburst.sword_launcher": "Xcalibur Sword Launcher",
+        "tooltip.beybladeburst.launcher": "Hold with a Beyblade in your offhand for a Power Launch!",
+        "tooltip.beybladeburst.stadium": "3x3 Concave Octagonal Arena with Tornado Ridge & 3 Ring-Out Pockets!",
     }
 
     for spec in ALL_ATTACK_ROSTER:
@@ -1590,13 +1601,10 @@ def main() -> None:
             "cube_count": sum(len(v) for v in bones.values()),
         })
 
-    # Export Burst Launcher + WBBA Standard Beystadium
-    (MOD_ASSETS / "textures" / "item" / "burst_launcher.png").write_bytes(build_launcher_icon())
-    (MOD_ASSETS / "models" / "item" / "burst_launcher.json").write_text(
-        json.dumps({"parent": "minecraft:item/handheld", "textures": {"layer0": f"{MOD_ID}:item/burst_launcher"}}, indent=2),
-        encoding="utf-8",
-    )
-    export_wbba_stadium()
+    # Export Concave Octagonal WBBA Standard Beystadium + 4 3D Launchers
+    import generate_stadium_and_launchers as sl_gen
+    sl_gen.export_wbba_stadium()
+    sl_gen.export_launchers()
 
     anim_data = make_shared_animations()
     anim_json = json.dumps(anim_data, indent=2)

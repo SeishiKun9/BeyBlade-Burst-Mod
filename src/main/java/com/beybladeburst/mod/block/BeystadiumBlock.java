@@ -15,17 +15,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
 
 /**
- * Show-accurate WBBA Standard Beystadium (3x3 block visual arena centered on this block).
- * Provides concave bowl slope physics, Tornado Ridge containment, and 3 Ring-Out Pockets
- * consumed server-side by BeybladeEntity.
+ * Show-accurate Concave Octagonal WBBA Standard Beystadium (3x3 block arena centered on this block).
+ * Provides true concave bowl slope elevation, Tornado Ridge containment, and 3 120-degree Ring-Out Pockets.
  */
 public class BeystadiumBlock extends Block {
-    private static final VoxelShape BOWL_FLOOR_SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 2.75, 16.0);
+    private static final VoxelShape CENTER_PIT_SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 1.35, 16.0);
 
-    // Arena dimensions relative to stadium block center (cx = pos.getX() + 0.5, cz = pos.getZ() + 0.5)
-    public static final double BOWL_FLOOR_Y = 0.175;
-    public static final double INNER_DISH_RADIUS = 1.12;
-    public static final double POCKET_RINGOUT_RADIUS = 1.26;
+    public static final double INNER_DISH_RADIUS = 1.08;
+    public static final double POCKET_RINGOUT_RADIUS = 1.18;
     public static final double ARENA_SEARCH_RADIUS = 1.65;
 
     public BeystadiumBlock(Properties properties) {
@@ -34,7 +31,7 @@ public class BeystadiumBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return BOWL_FLOOR_SHAPE;
+        return CENTER_PIT_SHAPE;
     }
 
     @Override
@@ -43,13 +40,26 @@ public class BeystadiumBlock extends Block {
     }
 
     /**
+     * Smooth concave bowl height curve matching the 4-tier sunken octagonal WBBA stadium geometry
+     * (y = 1.25/16 center pit -> 1.85/16 inner slope -> 2.75/16 mid slope -> 3.85/16 Tornado Ridge).
+     */
+    public static double getBowlFloorY(double distFromCenter) {
+        double r = Math.min(1.15, Math.max(0.0, distFromCenter));
+        return 0.08 + 0.145 * (r * r);
+    }
+
+    /**
      * Checks whether a Beyblade offset (dx, dz) from the stadium center has entered one of the
-     * 3 iconic WBBA Standard Beystadium Corner Ring-Out Pockets (NW, NE, or South pocket).
+     * 3 octagonal Ring-Out Pockets: NE (side 1), South (side 4), or NW (side 7).
      */
     public static boolean isInRingOutPocket(double dx, double dz) {
-        boolean nwPocket = dx < -0.58 && dz < -0.58;
-        boolean nePocket = dx > 0.58 && dz < -0.58;
-        boolean southPocket = Math.abs(dx) < 0.42 && dz > 0.92;
-        return nwPocket || nePocket || southPocket;
+        double deg = (Math.toDegrees(Math.atan2(dx, -dz)) + 360.0) % 360.0;
+        return Math.abs(angleDiff(deg, 45.0)) < 22.0
+                || Math.abs(angleDiff(deg, 180.0)) < 22.0
+                || Math.abs(angleDiff(deg, 315.0)) < 22.0;
+    }
+
+    private static double angleDiff(double a, double b) {
+        return ((a - b + 540.0) % 360.0) - 180.0;
     }
 }

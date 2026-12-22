@@ -23,8 +23,23 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> WBBA_BEYSTADIUM =
             ITEMS.registerSimpleBlockItem("wbba_beystadium", ModBlocks.WBBA_BEYSTADIUM);
 
-    public static final DeferredItem<LauncherItem> BURST_LAUNCHER =
-            ITEMS.register("burst_launcher", () -> new LauncherItem(new Item.Properties().stacksTo(1)));
+    // 4 Show-Accurate 3D Launchers
+    public static final DeferredItem<LauncherItem> PROTO_LAUNCHER = ITEMS.register(
+            "proto_launcher",
+            () -> new LauncherItem(1.25f, 14, false, "Beyblade Burst • Ripcord Launcher", false, new Item.Properties().stacksTo(1))
+    );
+    public static final DeferredItem<LauncherItem> STRING_LAUNCHER = ITEMS.register(
+            "string_launcher",
+            () -> new LauncherItem(1.50f, 10, false, "Beyblade Burst / Evolution • BeyLauncher", false, new Item.Properties().stacksTo(1))
+    );
+    public static final DeferredItem<LauncherItem> LR_STRING_LAUNCHER = ITEMS.register(
+            "lr_string_launcher",
+            () -> new LauncherItem(1.70f, 9, true, "Evolution / Turbo • Dual-Spin LR Launcher", false, new Item.Properties().stacksTo(1))
+    );
+    public static final DeferredItem<LauncherItem> SWORD_LAUNCHER = ITEMS.register(
+            "sword_launcher",
+            () -> new LauncherItem(1.85f, 12, true, "Burst / Evolution / Turbo • Xcalibur Sword Launcher", true, new Item.Properties().stacksTo(1))
+    );
 
     public static final Map<String, DeferredItem<BeybladeItem>> BEYBLADES = registerAllBeyblades();
 
@@ -34,7 +49,10 @@ public final class ModItems {
                     .icon(() -> BEYBLADES.get("cho_z_valkyrie_zenith_evolution").get().getDefaultInstance())
                     .displayItems((params, output) -> {
                         output.accept(WBBA_BEYSTADIUM.get());
-                        output.accept(BURST_LAUNCHER.get());
+                        output.accept(PROTO_LAUNCHER.get());
+                        output.accept(STRING_LAUNCHER.get());
+                        output.accept(LR_STRING_LAUNCHER.get());
+                        output.accept(SWORD_LAUNCHER.get());
                         for (DeferredItem<BeybladeItem> item : BEYBLADES.values()) {
                             output.accept(item.get());
                         }

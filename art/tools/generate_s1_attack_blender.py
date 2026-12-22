@@ -300,7 +300,8 @@ def main() -> None:
         scene["beyblade_id"] = mid
         scene["beyblade_series"] = spec["series"]
         load_bbmodel_into_scene(mid)
-        setup_minecraft_stage(scene, floor_tex)
+        # Closer, lower 3/4 hero camera so 3D blade pitch, Forge Disc, Disc Frame & Driver depth show crisply!
+        setup_minecraft_stage(scene, floor_tex, cam_loc=(0.76, -0.94, 0.58), cam_target=(0.0, 0.0, 0.18), res=512)
 
         out_dir = ART_BLENDER / mid
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -317,12 +318,39 @@ def main() -> None:
     build_contact_sheet(evo_turbo_paths, ART_RENDERS / "evo_turbo_attack_showcase.png", cols=4, rows=4, tile=288)
     build_contact_sheet(render_paths, ART_RENDERS / "all_attack_showcase.png", cols=6, rows=5, tile=224)
 
-    # Render standalone WBBA Standard Beystadium + Live Battle Diorama!
+    # Big 4x2 Hero Close-Up Comparison Sheet (512x512 per tile = 2048x1024!) of signature Beyblades
+    hero_ids = [
+        "valkyrie_wing_accel", "victory_valkyrie_boost_variable", "xeno_xcalibur_magnum_impact", "lost_longinus_nine_spiral",
+        "god_valkyrie_6vortex_reboot", "nightmare_longinus_destroy", "buster_xcalibur_1dash_sword", "cho_z_valkyrie_zenith_evolution",
+    ]
+    hero_paths = [ART_RENDERS / f"{hid}_preview.png" for hid in hero_ids]
+    build_contact_sheet(hero_paths, ART_RENDERS / "hero_anime_comparison.png", cols=4, rows=2, tile=448)
+
+    # Render all 4 3D Show-Accurate Launchers + 2x2 Launcher Showcase!
+    launcher_ids = ["proto_launcher", "string_launcher", "lr_string_launcher", "sword_launcher"]
+    launcher_paths: list[Path] = []
+    for lid in launcher_ids:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        scene["asset_id"] = lid
+        load_bbmodel_into_scene(lid)
+        cam_loc = (1.55, -1.75, 1.15) if lid == "sword_launcher" else (1.22, -1.35, 0.95)
+        setup_minecraft_stage(scene, floor_tex, cam_loc=cam_loc, cam_target=(0.05, 0.0, 0.42), res=512)
+        ldir = ART_BLENDER / lid
+        ldir.mkdir(parents=True, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(ldir / f"{lid}.blend"))
+        rpath = ART_RENDERS / f"{lid}_preview.png"
+        scene.render.filepath = str(rpath)
+        bpy.ops.render.render(write_still=True)
+        launcher_paths.append(rpath)
+    build_contact_sheet(launcher_paths, ART_RENDERS / "launchers_showcase.png", cols=2, rows=2, tile=448)
+
+    # Render Concave Octagonal WBBA Standard Beystadium + Live Battle Diorama (down in the sunken pit!)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene["asset_id"] = "wbba_beystadium"
     load_bbmodel_into_scene("wbba_beystadium", use_alpha=True)
-    setup_minecraft_stage(scene, floor_tex, cam_loc=(3.4, -4.1, 3.1), cam_target=(0.0, 0.0, 0.35), res=800)
+    setup_minecraft_stage(scene, floor_tex, cam_loc=(3.2, -3.9, 3.25), cam_target=(0.0, 0.0, 0.32), res=800)
 
     st_dir = ART_BLENDER / "wbba_beystadium"
     st_dir.mkdir(parents=True, exist_ok=True)
@@ -330,13 +358,13 @@ def main() -> None:
     scene.render.filepath = str(ART_RENDERS / "wbba_beystadium_preview.png")
     bpy.ops.render.render(write_still=True)
 
-    # Live Battle Showcase: Cho-Z Valkyrie vs Bloody Longinus inside the WBBA Beystadium!
-    load_bbmodel_into_scene("cho_z_valkyrie_zenith_evolution", loc=(-0.48, 0.22, 0.175), rot_z_deg=25.0)
-    load_bbmodel_into_scene("bloody_longinus_13_jolt", loc=(0.48, -0.22, 0.175), rot_z_deg=-40.0)
+    # Live Battle Showcase: Cho-Z Valkyrie vs Bloody Longinus down inside the sunken concave pit (z=0.08)!
+    load_bbmodel_into_scene("cho_z_valkyrie_zenith_evolution", loc=(-0.38, 0.18, 0.085), rot_z_deg=25.0)
+    load_bbmodel_into_scene("bloody_longinus_13_jolt", loc=(0.38, -0.18, 0.085), rot_z_deg=-40.0)
     scene.render.filepath = str(ART_RENDERS / "wbba_stadium_battle.png")
     bpy.ops.render.render(write_still=True)
 
-    print("ALL 26 UPGRADED ANIME MODELS + WBBA BEYSTADIUM + BATTLE DIORAMA COMPLETE!")
+    print("ALL 26 3D-DEPTH ANIME MODELS + 4 3D LAUNCHERS + CONCAVE WBBA BEYSTADIUM COMPLETE!")
 
 
 if __name__ == "__main__":

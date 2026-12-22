@@ -1,0 +1,936 @@
+{
+  "credit": "Light Ripcord Launcher \u2014 Beyblade Burst Mod",
+  "textures": {
+    "launcher": "beybladeburst:item/proto_launcher",
+    "particle": "beybladeburst:item/proto_launcher"
+  },
+  "elements": [
+    {
+      "name": "body_main",
+      "from": [
+        4.5,
+        5.5,
+        4.5
+      ],
+      "to": [
+        11.5,
+        9.5,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.75,
+            1.25,
+            3.25,
+            2.75
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            0.75,
+            1.25,
+            3.25,
+            2.75
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            0.75,
+            1.25,
+            3.25,
+            2.75
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            0.75,
+            1.25,
+            3.25,
+            2.75
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            0.75,
+            0.75,
+            3.25,
+            3.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            0.75,
+            0.75,
+            3.25,
+            3.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "body_top_cap",
+      "from": [
+        5.5,
+        9.5,
+        5.5
+      ],
+      "to": [
+        10.5,
+        10.6,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            1.75,
+            7.0,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            1.75,
+            7.0,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            5.0,
+            1.75,
+            7.0,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            5.0,
+            1.75,
+            7.0,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            1.0,
+            7.0,
+            3.0
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            1.0,
+            7.0,
+            3.0
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "body_accent_stripe",
+      "from": [
+        4.3,
+        7.0,
+        5.5
+      ],
+      "to": [
+        11.7,
+        8.2,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.5,
+            1.75,
+            11.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            8.5,
+            1.75,
+            11.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            9.0,
+            1.75,
+            11.0,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            9.0,
+            1.75,
+            11.0,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            8.5,
+            1.0,
+            11.25,
+            3.0
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            8.5,
+            1.0,
+            11.25,
+            3.0
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "grip_mount",
+      "from": [
+        4.2,
+        2.5,
+        6.2
+      ],
+      "to": [
+        6.4,
+        5.8,
+        9.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.5,
+            5.25,
+            2.25,
+            6.5
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            1.5,
+            5.25,
+            2.25,
+            6.5
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            1.25,
+            5.25,
+            2.5,
+            6.5
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            1.25,
+            5.25,
+            2.5,
+            6.5
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            1.5,
+            5.25,
+            2.25,
+            6.5
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            1.5,
+            5.25,
+            2.25,
+            6.5
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "spin_gear",
+      "from": [
+        5.8,
+        4.4,
+        5.8
+      ],
+      "to": [
+        10.2,
+        5.6,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.0,
+            5.75,
+            2.75,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            1.0,
+            5.75,
+            2.75,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            1.0,
+            5.75,
+            2.75,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            1.0,
+            5.75,
+            2.75,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            1.0,
+            5.0,
+            2.75,
+            6.75
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            1.0,
+            5.0,
+            2.75,
+            6.75
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "prong_l",
+      "from": [
+        6.2,
+        3.0,
+        7.4
+      ],
+      "to": [
+        7.2,
+        4.6,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "prong_r",
+      "from": [
+        8.8,
+        3.0,
+        7.4
+      ],
+      "to": [
+        9.8,
+        4.6,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            13.75,
+            1.75,
+            14.25,
+            2.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "ripcord_strip",
+      "from": [
+        11.0,
+        6.8,
+        7.3
+      ],
+      "to": [
+        18.5,
+        8.1,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            5.75,
+            7.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            5.75,
+            7.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            5.75,
+            7.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            5.75,
+            7.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "ripcord_tip_l",
+      "from": [
+        1.2,
+        7.0,
+        7.4
+      ],
+      "to": [
+        4.6,
+        7.9,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.25,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            5.25,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            5.25,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            5.25,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "ring_top",
+      "from": [
+        18.2,
+        8.4,
+        7.2
+      ],
+      "to": [
+        21.2,
+        9.5,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "ring_bot",
+      "from": [
+        18.2,
+        5.4,
+        7.2
+      ],
+      "to": [
+        21.2,
+        6.5,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            5.75,
+            6.5,
+            6.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    },
+    {
+      "name": "ring_end",
+      "from": [
+        20.2,
+        6.4,
+        7.2
+      ],
+      "to": [
+        21.4,
+        8.5,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.75,
+            5.5,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "south": {
+          "uv": [
+            5.75,
+            5.5,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "east": {
+          "uv": [
+            5.75,
+            5.5,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "west": {
+          "uv": [
+            5.75,
+            5.5,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "up": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        },
+        "down": {
+          "uv": [
+            5.75,
+            5.75,
+            6.25,
+            6.25
+          ],
+          "texture": "#launcher"
+        }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        12,
+        -15,
+        0
+      ],
+      "translation": [
+        0,
+        1.5,
+        1.0
+      ],
+      "scale": [
+        0.65,
+        0.65,
+        0.65
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        12,
+        165,
+        0
+      ],
+      "translation": [
+        0,
+        1.5,
+        1.0
+      ],
+      "scale": [
+        0.65,
+        0.65,
+        0.65
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        8,
+        -25,
+        0
+      ],
+      "translation": [
+        1.5,
+        2.5,
+        0.5
+      ],
+      "scale": [
+        0.62,
+        0.62,
+        0.62
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        8,
+        155,
+        0
+      ],
+      "translation": [
+        1.5,
+        2.5,
+        0.5
+      ],
+      "scale": [
+        0.62,
+        0.62,
+        0.62
+      ]
+    },
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.78,
+        0.78,
+        0.78
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ]
+    }
+  }
+}
