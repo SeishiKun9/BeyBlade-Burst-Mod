@@ -290,52 +290,62 @@ def main() -> None:
     ART_BLENDER.mkdir(parents=True, exist_ok=True)
     ART_RENDERS.mkdir(parents=True, exist_ok=True)
     floor_tex = make_mc_stone_floor_texture(ART_TEX / "_mc_stadium_floor_ref.png")
+    launchers_only = "--launchers-only" in sys.argv
 
     render_paths: list[Path] = []
     evo_turbo_paths: list[Path] = []
-    for spec in ALL_ATTACK_ROSTER:
-        mid = spec["id"]
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        scene = bpy.context.scene
-        scene["beyblade_id"] = mid
-        scene["beyblade_series"] = spec["series"]
-        load_bbmodel_into_scene(mid)
-        # Closer, lower 3/4 hero camera so 3D blade pitch, Forge Disc, Disc Frame & Driver depth show crisply!
-        setup_minecraft_stage(scene, floor_tex, cam_loc=(0.76, -0.94, 0.58), cam_target=(0.0, 0.0, 0.18), res=512)
+    if not launchers_only:
+        for spec in ALL_ATTACK_ROSTER:
+            mid = spec["id"]
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            scene = bpy.context.scene
+            scene["beyblade_id"] = mid
+            scene["beyblade_series"] = spec["series"]
+            load_bbmodel_into_scene(mid)
+            # Closer, lower 3/4 hero camera so 3D blade pitch, Forge Disc, Disc Frame & Driver depth show crisply!
+            setup_minecraft_stage(scene, floor_tex, cam_loc=(0.76, -0.94, 0.58), cam_target=(0.0, 0.0, 0.18), res=512)
 
-        out_dir = ART_BLENDER / mid
-        out_dir.mkdir(parents=True, exist_ok=True)
-        bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / f"{mid}.blend"))
+            out_dir = ART_BLENDER / mid
+            out_dir.mkdir(parents=True, exist_ok=True)
+            bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / f"{mid}.blend"))
 
-        render_path = ART_RENDERS / f"{mid}_preview.png"
-        scene.render.filepath = str(render_path)
-        bpy.ops.render.render(write_still=True)
-        render_paths.append(render_path)
-        if spec["system"] in ("god_layer", "cho_z"):
-            evo_turbo_paths.append(render_path)
+            render_path = ART_RENDERS / f"{mid}_preview.png"
+            scene.render.filepath = str(render_path)
+            bpy.ops.render.render(write_still=True)
+            render_paths.append(render_path)
+            if spec["system"] in ("god_layer", "cho_z"):
+                evo_turbo_paths.append(render_path)
 
-    build_contact_sheet(render_paths[:12], ART_RENDERS / "s1_attack_showcase.png", cols=4, rows=3, tile=320)
-    build_contact_sheet(evo_turbo_paths, ART_RENDERS / "evo_turbo_attack_showcase.png", cols=4, rows=4, tile=288)
-    build_contact_sheet(render_paths, ART_RENDERS / "all_attack_showcase.png", cols=6, rows=5, tile=224)
+        build_contact_sheet(render_paths[:12], ART_RENDERS / "s1_attack_showcase.png", cols=4, rows=3, tile=320)
+        build_contact_sheet(evo_turbo_paths, ART_RENDERS / "evo_turbo_attack_showcase.png", cols=4, rows=4, tile=288)
+        build_contact_sheet(render_paths, ART_RENDERS / "all_attack_showcase.png", cols=6, rows=5, tile=224)
 
-    # Big 4x2 Hero Close-Up Comparison Sheet (512x512 per tile = 2048x1024!) of signature Beyblades
-    hero_ids = [
-        "valkyrie_wing_accel", "victory_valkyrie_boost_variable", "xeno_xcalibur_magnum_impact", "lost_longinus_nine_spiral",
-        "god_valkyrie_6vortex_reboot", "nightmare_longinus_destroy", "buster_xcalibur_1dash_sword", "cho_z_valkyrie_zenith_evolution",
+        hero_ids = [
+            "valkyrie_wing_accel", "victory_valkyrie_boost_variable", "xeno_xcalibur_magnum_impact", "lost_longinus_nine_spiral",
+            "god_valkyrie_6vortex_reboot", "nightmare_longinus_destroy", "buster_xcalibur_1dash_sword", "cho_z_valkyrie_zenith_evolution",
+        ]
+        hero_paths = [ART_RENDERS / f"{hid}_preview.png" for hid in hero_ids]
+        build_contact_sheet(hero_paths, ART_RENDERS / "hero_anime_comparison.png", cols=4, rows=2, tile=448)
+
+    # Render all 4 BeyLogger + Grip String Launchers + Xcalibur Sword Launcher!
+    launcher_ids = [
+        "dark_logger_launcher",
+        "gold_logger_launcher",
+        "blue_logger_launcher",
+        "purple_logger_launcher",
+        "sword_launcher",
     ]
-    hero_paths = [ART_RENDERS / f"{hid}_preview.png" for hid in hero_ids]
-    build_contact_sheet(hero_paths, ART_RENDERS / "hero_anime_comparison.png", cols=4, rows=2, tile=448)
-
-    # Render all 4 3D Show-Accurate Launchers + 2x2 Launcher Showcase!
-    launcher_ids = ["proto_launcher", "string_launcher", "lr_string_launcher", "sword_launcher"]
     launcher_paths: list[Path] = []
     for lid in launcher_ids:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         scene["asset_id"] = lid
         load_bbmodel_into_scene(lid)
-        cam_loc = (1.55, -1.75, 1.15) if lid == "sword_launcher" else (1.22, -1.35, 0.95)
-        setup_minecraft_stage(scene, floor_tex, cam_loc=cam_loc, cam_target=(0.05, 0.0, 0.42), res=512)
+        if lid == "sword_launcher":
+            cam_loc, cam_tgt = (1.55, -1.75, 1.15), (0.05, 0.0, 0.42)
+        else:
+            cam_loc, cam_tgt = (-0.95, -2.15, 1.45), (-0.20, -0.05, 0.40)
+        setup_minecraft_stage(scene, floor_tex, cam_loc=cam_loc, cam_target=cam_tgt, res=512)
         ldir = ART_BLENDER / lid
         ldir.mkdir(parents=True, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(ldir / f"{lid}.blend"))
@@ -343,7 +353,11 @@ def main() -> None:
         scene.render.filepath = str(rpath)
         bpy.ops.render.render(write_still=True)
         launcher_paths.append(rpath)
-    build_contact_sheet(launcher_paths, ART_RENDERS / "launchers_showcase.png", cols=2, rows=2, tile=448)
+    build_contact_sheet(launcher_paths[:4], ART_RENDERS / "launchers_showcase.png", cols=2, rows=2, tile=448)
+
+    if launchers_only:
+        print("ALL 5 LAUNCHERS RENDERED!")
+        return
 
     # Render Concave Octagonal WBBA Standard Beystadium + Live Battle Diorama (down in the sunken pit!)
     bpy.ops.wm.read_factory_settings(use_empty=True)

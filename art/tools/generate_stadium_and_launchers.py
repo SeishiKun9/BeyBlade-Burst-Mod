@@ -56,12 +56,13 @@ STADIUM_ATLAS = {
 }
 
 LAUNCHER_ATLAS = {
-    "primary": (0, 0, 16, 16),
-    "secondary": (16, 0, 16, 16),
-    "accent": (32, 0, 16, 16),
-    "metal": (48, 0, 16, 16),
-    "grip_dark": (0, 16, 16, 16),
-    "cord": (16, 16, 16, 16),
+    "primary": (0, 0, 16, 16),      # Lower string launcher body + twin-arc pull handle
+    "secondary": (16, 0, 16, 16),   # BeyLogger LCD screen color (or Sword secondary)
+    "accent": (32, 0, 16, 16),      # 3 pale-blue vent ribs / LED / Sword gold guard
+    "metal": (48, 0, 16, 16),       # Launcher prongs / Sword blade steel
+    "grip_dark": (0, 16, 16, 16),   # Black ergonomic rubberized Launcher Grip spine
+    "cord": (16, 16, 16, 16),       # White BeyLogger shell & white grip side panels
+    "led_blue": (32, 16, 16, 16),   # Small blue indicator LED on top of BeyLogger
 }
 
 
@@ -396,33 +397,73 @@ def export_wbba_stadium() -> None:
 
 
 # ==============================================================================
-# 2. FOUR SHOW-ACCURATE 3D LAUNCHERS (Playable 3D In-Hand Items + Blockbench + Blender)
+# 2. FIVE SHOW-ACCURATE 3D LAUNCHERS (4 BeyLogger + Grip String Launchers + Xcalibur Sword)
 # ==============================================================================
 
 LAUNCHERS: list[dict[str, Any]] = [
     {
-        "id": "proto_launcher",
-        "display_name": "Light Ripcord Launcher",
-        "series": "Beyblade Burst",
-        "power": 1.25,
-        "style": "ripcord",
-        "palette": {"primary": "#1E58D4", "secondary": "#132E6E", "accent": "#4AD2FF", "metal": "#C4CCD8", "grip_dark": "#222630", "cord": "#F6C832"},
-    },
-    {
-        "id": "string_launcher",
-        "display_name": "BeyLauncher String Launcher",
+        "id": "dark_logger_launcher",
+        "display_name": "Dark BeyLogger String Launcher",
         "series": "Beyblade Burst / Evolution",
-        "power": 1.50,
-        "style": "string",
-        "palette": {"primary": "#1A50C8", "secondary": "#D82A38", "accent": "#F5C834", "metal": "#C8D0DC", "grip_dark": "#1E222C", "cord": "#EEF4FA"},
+        "power": 1.65,
+        "style": "beylogger_grip",
+        "palette": {
+            "primary": "#383A42",    # Charcoal String Launcher & curved pull handle
+            "secondary": "#2E2A6E",  # Dark indigo BeyLogger LCD screen
+            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
+            "metal": "#C8D0DC",      # Underside launcher prongs
+            "grip_dark": "#1E2028",  # Black ergonomic grip spine
+            "cord": "#EDF2F8",       # Pearl-white BeyLogger housing & grip panels
+            "led_blue": "#2A68E8",   # Blue LED indicator dot
+        },
     },
     {
-        "id": "lr_string_launcher",
-        "display_name": "Dual-Spin LR String Launcher",
-        "series": "Beyblade Burst Evolution / Turbo",
+        "id": "gold_logger_launcher",
+        "display_name": "Gold BeyLogger String Launcher",
+        "series": "Beyblade Burst / Evolution",
+        "power": 1.65,
+        "style": "beylogger_grip",
+        "palette": {
+            "primary": "#F29812",    # Vibrant orange/amber String Launcher & curved pull handle
+            "secondary": "#F5BE18",  # Golden-yellow BeyLogger LCD screen
+            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
+            "metal": "#C8D0DC",
+            "grip_dark": "#1E2028",
+            "cord": "#EDF2F8",
+            "led_blue": "#2A68E8",
+        },
+    },
+    {
+        "id": "blue_logger_launcher",
+        "display_name": "Blue BeyLogger String Launcher",
+        "series": "Beyblade Burst / Evolution",
         "power": 1.70,
-        "style": "lr_string",
-        "palette": {"primary": "#EAF0F8", "secondary": "#D8243E", "accent": "#3CCCF2", "metal": "#BCC6D4", "grip_dark": "#222838", "cord": "#2C3240"},
+        "style": "beylogger_grip",
+        "palette": {
+            "primary": "#1652C8",    # Royal blue String Launcher & curved pull handle
+            "secondary": "#1A48B8",  # Cobalt blue BeyLogger LCD screen
+            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
+            "metal": "#C8D0DC",
+            "grip_dark": "#1E2028",
+            "cord": "#EDF2F8",
+            "led_blue": "#2A68E8",
+        },
+    },
+    {
+        "id": "purple_logger_launcher",
+        "display_name": "Purple BeyLogger String Launcher",
+        "series": "Beyblade Burst / Evolution",
+        "power": 1.70,
+        "style": "beylogger_grip",
+        "palette": {
+            "primary": "#3A2664",    # Deep violet/purple String Launcher & curved pull handle
+            "secondary": "#322068",  # Dark purple BeyLogger LCD screen
+            "accent": "#9CC8DE",     # Pale ice-blue BeyLogger rear vent ribs
+            "metal": "#C8D0DC",
+            "grip_dark": "#1E2028",
+            "cord": "#EDF2F8",
+            "led_blue": "#2A68E8",
+        },
     },
     {
         "id": "sword_launcher",
@@ -430,7 +471,15 @@ LAUNCHERS: list[dict[str, Any]] = [
         "series": "Beyblade Burst / Evolution / Turbo",
         "power": 1.85,
         "style": "sword",
-        "palette": {"primary": "#C81E2E", "secondary": "#1E4FC4", "accent": "#F6C832", "metal": "#DCE4F0", "grip_dark": "#2A1822", "cord": "#F6C832"},
+        "palette": {
+            "primary": "#C81E2E",
+            "secondary": "#1E4FC4",
+            "accent": "#F6C832",
+            "metal": "#DCE4F0",
+            "grip_dark": "#2A1822",
+            "cord": "#F6C832",
+            "led_blue": "#F6C832",
+        },
     },
 ]
 
@@ -439,66 +488,76 @@ def build_launcher_texture(spec: dict[str, Any]) -> bytes:
     pal = spec["palette"]
     seed = sum(ord(c) for c in spec["id"])
     grid = [[(0, 0, 0, 0) for _ in range(TEX_SIZE)] for _ in range(TEX_SIZE)]
-    fill_mc_tile(grid, 0, 0, hex_rgba(pal["primary"]), seed + 1, style="shell", accent=hex_rgba(pal["accent"]))
-    fill_mc_tile(grid, 16, 0, hex_rgba(pal["secondary"]), seed + 2, style="shell")
+    fill_mc_tile(grid, 0, 0, hex_rgba(pal["primary"]), seed + 1, style="shell")
+    fill_mc_tile(grid, 16, 0, hex_rgba(pal["secondary"]), seed + 2, style="edge")
     fill_mc_tile(grid, 32, 0, hex_rgba(pal["accent"]), seed + 3, style="edge")
     fill_mc_tile(grid, 48, 0, hex_rgba(pal["metal"]), seed + 4, style="metal")
     fill_mc_tile(grid, 0, 16, hex_rgba(pal["grip_dark"]), seed + 5, style="rubber")
-    fill_mc_tile(grid, 16, 16, hex_rgba(pal["cord"]), seed + 6, style="edge")
+    fill_mc_tile(grid, 16, 16, hex_rgba(pal["cord"]), seed + 6, style="shell")
+    fill_mc_tile(grid, 32, 16, hex_rgba(pal.get("led_blue", "#2A68E8")), seed + 7, style="gem")
     return encode_png(TEX_SIZE, TEX_SIZE, grid)
 
 
 def build_launcher_elements(spec: dict[str, Any]) -> list[dict[str, Any]]:
-    """Build crisp 3D voxel Launcher geometry in Minecraft 0..16 item space (y=0..16)."""
+    """Build crisp 3D voxel Launcher geometry matching the BeyLogger + Grip String Launcher & Xcalibur Sword."""
     style = spec["style"]
     els: list[dict[str, Any]] = []
 
     def lbox(name: str, fr: tuple[float, float, float], to: tuple[float, float, float], tile: str, rot: dict[str, Any] | None = None) -> None:
         els.append({"name": name, "from": [round(v, 3) for v in fr], "to": [round(v, 3) for v in to], "tile": tile, "rot": rot})
 
-    if style == "ripcord":
-        # Compact angular Burst Light Launcher body + yellow toothed ripcord + ring handle + underside prongs
-        lbox("body_main", (4.5, 5.5, 4.5), (11.5, 9.5, 11.5), "primary")
-        lbox("body_top_cap", (5.5, 9.5, 5.5), (10.5, 10.6, 10.5), "secondary")
-        lbox("body_accent_stripe", (4.3, 7.0, 5.5), (11.7, 8.2, 10.5), "accent")
-        # Side grip rail
-        lbox("grip_mount", (4.2, 2.5, 6.2), (6.4, 5.8, 9.8), "grip_dark")
-        # Underside rotating spin gear + 2 white/metal launcher prongs!
-        lbox("spin_gear", (5.8, 4.4, 5.8), (10.2, 5.6, 10.2), "grip_dark")
-        lbox("prong_l", (6.2, 3.0, 7.4), (7.2, 4.6, 8.6), "metal")
-        lbox("prong_r", (8.8, 3.0, 7.4), (9.8, 4.6, 8.6), "metal")
-        # Long yellow toothed ripcord threading cleanly through the launcher!
-        lbox("ripcord_strip", (11.0, 6.8, 7.3), (18.5, 8.1, 8.7), "cord")
-        lbox("ripcord_tip_l", (1.2, 7.0, 7.4), (4.6, 7.9, 8.6), "cord")
-        # Yellow finger pull ring at the end of the ripcord
-        lbox("ring_top", (18.2, 8.4, 7.2), (21.2, 9.5, 8.8), "cord")
-        lbox("ring_bot", (18.2, 5.4, 7.2), (21.2, 6.5, 8.8), "cord")
-        lbox("ring_end", (20.2, 6.4, 7.2), (21.4, 8.5, 8.8), "cord")
+    if style == "beylogger_grip":
+        # 1. Lower Color-Matched String Launcher Housing (sits cleanly beneath the white BeyLogger)
+        lbox("launcher_body_main", (5.2, 4.0, 2.2), (10.8, 6.7, 11.8), "primary")
+        lbox("launcher_side_fin_l", (4.6, 4.3, 4.2), (5.4, 6.2, 10.6), "primary")
+        lbox("launcher_side_fin_r", (10.6, 4.3, 4.2), (11.4, 6.2, 10.6), "primary")
+        lbox("launcher_front_bevel", (5.8, 4.3, 0.8), (10.2, 6.5, 2.4), "primary")
+        # Underside spin drum & dual metallic Beyblade prongs
+        lbox("spin_drum", (6.0, 3.0, 5.2), (10.0, 4.2, 9.2), "grip_dark")
+        lbox("prong_l", (6.3, 1.9, 6.7), (7.2, 3.2, 7.7), "metal")
+        lbox("prong_r", (8.8, 1.9, 6.7), (9.7, 3.2, 7.7), "metal")
 
-    elif style in ("string", "lr_string"):
-        # Iconic compact Burst String Launcher (Valt's Blue/Red or Lui/Shu's White/Crimson LR!)
-        lbox("housing_core", (3.8, 5.6, 3.8), (12.2, 10.2, 12.2), "primary")
-        lbox("housing_chamfer_l", (3.2, 6.2, 4.8), (4.2, 9.6, 11.2), "secondary")
-        lbox("housing_chamfer_r", (11.8, 6.2, 4.8), (12.8, 9.6, 11.2), "secondary")
-        lbox("housing_top", (4.8, 10.2, 4.8), (11.2, 11.2, 11.2), "secondary")
-        # Top gear emblem / LR switch slider
-        if style == "lr_string":
-            lbox("lr_switch_track", (5.5, 11.1, 6.8), (10.5, 11.8, 9.2), "grip_dark")
-            lbox("lr_switch_knob", (8.2, 11.6, 7.1), (10.2, 12.5, 8.9), "accent")
-        else:
-            lbox("top_crest", (6.2, 11.1, 6.2), (9.8, 11.9, 9.8), "accent")
-        # Ergonomic vertical Launcher Grip attached underneath-left!
-        lbox("grip_stem", (3.6, 1.2, 6.2), (6.4, 6.0, 9.8), "grip_dark")
-        lbox("grip_pommel", (3.2, 0.2, 5.8), (6.8, 1.6, 10.2), "secondary")
-        lbox("grip_guard", (3.2, 4.6, 5.6), (6.6, 5.8, 10.4), "accent")
-        # Underside spin drum + dual metal launcher prongs
-        lbox("spin_drum", (5.8, 4.4, 5.8), (10.2, 5.7, 10.2), "grip_dark")
-        lbox("prong_l", (6.2, 3.0, 7.4), (7.2, 4.6, 8.6), "metal")
-        lbox("prong_r", (8.8, 3.0, 7.4), (9.8, 4.6, 8.6), "metal")
-        # Pulled string + ergonomic T-handle pull grip sticking out the right side!
-        lbox("pull_string", (12.0, 7.4, 7.6), (16.5, 8.2, 8.4), "cord")
-        lbox("t_handle_bar", (16.2, 5.6, 6.6), (17.8, 10.0, 9.4), "secondary")
-        lbox("t_handle_cap", (17.4, 6.2, 7.0), (18.4, 9.4, 9.0), "accent")
+        # 2. Iconic Pearl-White BeyLogger Plus Module Mounted Along Top!
+        # Front beveled white BeyLogger chassis
+        lbox("logger_front_shell", (5.3, 6.6, -0.6), (10.7, 9.3, 6.8), "cord")
+        lbox("logger_nose_tip", (5.9, 6.9, -1.6), (10.1, 9.0, -0.4), "cord")
+        # Colored Rectangular LCD Screen Panel on top front of BeyLogger!
+        lbox("logger_lcd_screen", (6.1, 9.15, 0.2), (9.9, 9.7, 5.4), "secondary")
+        # Mid-section blue indicator LED + dark sensor slot
+        lbox("logger_mid_bridge", (5.5, 6.6, 6.6), (10.5, 9.2, 9.0), "cord")
+        lbox("logger_led_blue", (7.4, 9.1, 6.9), (8.6, 9.75, 7.9), "led_blue")
+        lbox("logger_sensor_dot", (7.55, 9.1, 8.15), (8.45, 9.6, 8.85), "grip_dark")
+        # Rear rounded/stepped white dome shell + 3 pale-blue parallel vent ribs!
+        lbox("logger_rear_dome", (5.5, 6.6, 8.8), (10.5, 9.1, 12.6), "cord")
+        lbox("logger_rear_cap", (6.0, 6.9, 12.4), (10.0, 8.7, 13.4), "cord")
+        for idx_r, rz in enumerate((9.2, 10.4, 11.6)):
+            lbox(f"logger_rib_{idx_r}", (5.35, 7.4, rz), (10.65, 9.35, rz + 0.6), "accent")
+
+        # 3. Iconic Twin-Arc Curved String Pull Handle extending out the rear (+Z)!
+        lbox("pull_string_shaft", (7.65, 5.05, 11.7), (8.35, 5.75, 16.5), "primary")
+        # Inner curved finger guard bar
+        lbox("handle_inner_mid", (5.6, 4.85, 14.3), (10.4, 5.95, 15.1), "primary")
+        lbox("handle_inner_l", (4.5, 4.85, 13.7), (5.8, 5.95, 14.7), "primary", rot={"origin": [5.6, 5.4, 14.6], "axis": "y", "angle": 22.5})
+        lbox("handle_inner_r", (10.2, 4.85, 13.7), (11.5, 5.95, 14.7), "primary", rot={"origin": [10.4, 5.4, 14.6], "axis": "y", "angle": -22.5})
+        # Outer wider twin-arc pull bar!
+        lbox("handle_outer_mid", (4.8, 4.85, 16.3), (11.2, 5.95, 17.2), "primary")
+        lbox("handle_outer_l", (3.3, 4.85, 15.6), (5.0, 5.95, 16.7), "primary", rot={"origin": [4.8, 5.4, 16.7], "axis": "y", "angle": 22.5})
+        lbox("handle_outer_r", (11.0, 4.85, 15.6), (12.7, 5.95, 16.7), "primary", rot={"origin": [11.2, 5.4, 16.7], "axis": "y", "angle": -22.5})
+
+        # 4. Perpendicular Ergonomic Black & White Launcher Grip extending along -X!
+        # Attachment collar + iconic white side thumb-tab lock right next to the launcher!
+        lbox("grip_collar_black", (2.6, 4.6, 7.6), (5.4, 7.4, 10.8), "grip_dark")
+        lbox("grip_thumb_tab", (2.8, 4.3, 10.6), (4.6, 6.2, 12.2), "cord")
+        # Swept black ergonomic handle spine (extends cleanly along -X to x = -10.8)
+        lbox("grip_spine_main", (-9.8, 5.0, 8.0), (2.8, 7.2, 10.4), "grip_dark")
+        lbox("grip_knuckle_arch", (-5.5, 4.6, 7.9), (1.8, 5.4, 10.5), "grip_dark")
+        # Sculpted white side inlay grip plates matching the exact two-tone reference!
+        lbox("grip_white_side_f", (-9.0, 5.25, 7.65), (1.8, 6.85, 8.2), "cord")
+        lbox("grip_white_side_b", (-9.0, 5.25, 10.2), (1.8, 6.85, 10.75), "cord")
+        lbox("grip_white_bot", (-8.8, 4.75, 8.2), (1.2, 5.25, 10.2), "cord")
+        # Tapered black end cap + small white pommel nub at far end (-X)
+        lbox("grip_end_cap", (-11.2, 5.2, 8.3), (-9.6, 7.0, 10.1), "grip_dark")
+        lbox("grip_pommel_nub", (-12.2, 5.6, 8.7), (-11.0, 6.6, 9.7), "cord")
 
     elif style == "sword":
         # Iconic Xcalibur Greatsword Launcher! Long crimson/gold scabbard + steel sword blade + prongs!
@@ -569,7 +628,13 @@ def export_launchers() -> None:
             bb_uuids.append(cid)
             b_fr = [round(fr[0] - 8.0, 3), fr[1], round(fr[2] - 8.0, 3)]
             b_to = [round(to[0] - 8.0, 3), to[1], round(to[2] - 8.0, 3)]
-            b_orig = [round((b_fr[0] + b_to[0]) / 2.0, 3), round((b_fr[1] + b_to[1]) / 2.0, 3), round((b_fr[2] + b_to[2]) / 2.0, 3)]
+            if e["rot"] is not None:
+                ro = e["rot"]["origin"]
+                b_orig = [round(ro[0] - 8.0, 3), ro[1], round(ro[2] - 8.0, 3)]
+                b_rot = [0.0, float(e["rot"]["angle"]), 0.0]
+            else:
+                b_orig = [round((b_fr[0] + b_to[0]) / 2.0, 3), round((b_fr[1] + b_to[1]) / 2.0, 3), round((b_fr[2] + b_to[2]) / 2.0, 3)]
+                b_rot = [0.0, 0.0, 0.0]
             bb_elements.append({
                 "name": e["name"],
                 "box_uv": False,
@@ -580,14 +645,14 @@ def export_launchers() -> None:
                 "autouv": 0,
                 "color": 0,
                 "origin": b_orig,
-                "rotation": [0.0, 0.0, 0.0],
+                "rotation": b_rot,
                 "faces": {fn: {"uv": r, "texture": 0} for fn, r in f_rects.items()},
                 "type": "cube",
                 "uuid": cid,
             })
 
         # 3D Minecraft in-hand Item Model with clean first/third-person & GUI display transforms!
-        scale_gui = 0.55 if spec["style"] == "sword" else 0.78
+        scale_gui = 0.52 if spec["style"] in ("sword", "beylogger_grip") else 0.78
         mc_item_model = {
             "credit": f"{spec['display_name']} — Beyblade Burst Mod",
             "textures": {"launcher": f"{MOD_ID}:item/{lid}", "particle": f"{MOD_ID}:item/{lid}"},

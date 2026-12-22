@@ -23,18 +23,22 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> WBBA_BEYSTADIUM =
             ITEMS.registerSimpleBlockItem("wbba_beystadium", ModBlocks.WBBA_BEYSTADIUM);
 
-    // 4 Show-Accurate 3D Launchers
-    public static final DeferredItem<LauncherItem> PROTO_LAUNCHER = ITEMS.register(
-            "proto_launcher",
-            () -> new LauncherItem(1.25f, 14, false, "Beyblade Burst • Ripcord Launcher", false, new Item.Properties().stacksTo(1))
+    // 4 BeyLogger + Ergonomic Grip String Launchers + Xcalibur Sword Launcher
+    public static final DeferredItem<LauncherItem> DARK_LOGGER_LAUNCHER = ITEMS.register(
+            "dark_logger_launcher",
+            () -> new LauncherItem(1.65f, 9, true, "Beyblade Burst / Evolution • BeyLogger Grip String", false, new Item.Properties().stacksTo(1))
     );
-    public static final DeferredItem<LauncherItem> STRING_LAUNCHER = ITEMS.register(
-            "string_launcher",
-            () -> new LauncherItem(1.50f, 10, false, "Beyblade Burst / Evolution • BeyLauncher", false, new Item.Properties().stacksTo(1))
+    public static final DeferredItem<LauncherItem> GOLD_LOGGER_LAUNCHER = ITEMS.register(
+            "gold_logger_launcher",
+            () -> new LauncherItem(1.65f, 9, true, "Beyblade Burst / Evolution • BeyLogger Grip String", false, new Item.Properties().stacksTo(1))
     );
-    public static final DeferredItem<LauncherItem> LR_STRING_LAUNCHER = ITEMS.register(
-            "lr_string_launcher",
-            () -> new LauncherItem(1.70f, 9, true, "Evolution / Turbo • Dual-Spin LR Launcher", false, new Item.Properties().stacksTo(1))
+    public static final DeferredItem<LauncherItem> BLUE_LOGGER_LAUNCHER = ITEMS.register(
+            "blue_logger_launcher",
+            () -> new LauncherItem(1.70f, 9, true, "Beyblade Burst / Evolution • BeyLogger Grip String", false, new Item.Properties().stacksTo(1))
+    );
+    public static final DeferredItem<LauncherItem> PURPLE_LOGGER_LAUNCHER = ITEMS.register(
+            "purple_logger_launcher",
+            () -> new LauncherItem(1.70f, 9, true, "Beyblade Burst / Evolution • BeyLogger Grip String", false, new Item.Properties().stacksTo(1))
     );
     public static final DeferredItem<LauncherItem> SWORD_LAUNCHER = ITEMS.register(
             "sword_launcher",
@@ -49,9 +53,10 @@ public final class ModItems {
                     .icon(() -> BEYBLADES.get("cho_z_valkyrie_zenith_evolution").get().getDefaultInstance())
                     .displayItems((params, output) -> {
                         output.accept(WBBA_BEYSTADIUM.get());
-                        output.accept(PROTO_LAUNCHER.get());
-                        output.accept(STRING_LAUNCHER.get());
-                        output.accept(LR_STRING_LAUNCHER.get());
+                        output.accept(DARK_LOGGER_LAUNCHER.get());
+                        output.accept(GOLD_LOGGER_LAUNCHER.get());
+                        output.accept(BLUE_LOGGER_LAUNCHER.get());
+                        output.accept(PURPLE_LOGGER_LAUNCHER.get());
                         output.accept(SWORD_LAUNCHER.get());
                         for (DeferredItem<BeybladeItem> item : BEYBLADES.values()) {
                             output.accept(item.get());
