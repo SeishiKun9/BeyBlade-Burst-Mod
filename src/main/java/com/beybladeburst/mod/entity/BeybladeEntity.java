@@ -209,6 +209,15 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.botAiTicks = 22;
     }
 
+    /**
+     * Launches a reactive AI Beyblade owned by an Arena Blader NPC (never drops free items on stop/burst).
+     */
+    public void initializeNpcLaunch(BeybladeCatalog.BeybladeSpec spec, Vec3 initialVel, String npcName, UUID npcUuid) {
+        initializeBotLaunch(spec, initialVel, npcName);
+        this.ownerUuid = npcUuid;
+        this.entityData.set(DATA_OWNER_UUID, Optional.ofNullable(npcUuid));
+    }
+
     public boolean isAiBot() {
         return this.entityData.get(DATA_IS_BOT);
     }
@@ -693,6 +702,16 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     public void announceNearby(Component message) {
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
+        }
+        // Prevent chat spam from autonomous NPC-vs-NPC arena battles unless a real player is fighting in this stadium!
+        if (isAiBot()) {
+            BlockPos stPos = findNearbyStadium();
+            if (stPos != null) {
+                boolean hasPlayerBey = findActiveBeysInStadium(stPos).stream().anyMatch(b -> !b.isAiBot());
+                if (!hasPlayerBey) {
+                    return;
+                }
+            }
         }
         AABB box = this.getBoundingBox().inflate(14.0);
         for (Player player : serverLevel.getEntitiesOfClass(Player.class, box)) {

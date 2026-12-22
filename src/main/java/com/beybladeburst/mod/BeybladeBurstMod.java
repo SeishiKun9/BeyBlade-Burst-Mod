@@ -1,5 +1,6 @@
 package com.beybladeburst.mod;
 
+import com.beybladeburst.mod.entity.BladerNpcEntity;
 import com.beybladeburst.mod.network.BeybladeCommandPayload;
 import com.beybladeburst.mod.network.LauncherWorkbenchPayload;
 import com.beybladeburst.mod.network.WorkbenchCraftPayload;
@@ -9,8 +10,10 @@ import com.beybladeburst.mod.registry.ModEntities;
 import com.beybladeburst.mod.registry.ModItems;
 import com.beybladeburst.mod.registry.ModMenus;
 import com.beybladeburst.mod.registry.ModRecipes;
+import com.beybladeburst.mod.registry.ModStructures;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @Mod(BeybladeBurstMod.MOD_ID)
@@ -25,7 +28,14 @@ public final class BeybladeBurstMod {
         ModItems.CREATIVE_TABS.register(modEventBus);
         ModMenus.MENUS.register(modEventBus);
         ModRecipes.RECIPE_SERIALIZERS.register(modEventBus);
+        ModStructures.STRUCTURE_TYPES.register(modEventBus);
+        ModStructures.STRUCTURE_PIECE_TYPES.register(modEventBus);
         modEventBus.addListener(this::onRegisterPayloads);
+        modEventBus.addListener(this::onEntityAttributes);
+    }
+
+    private void onEntityAttributes(EntityAttributeCreationEvent event) {
+        event.put(ModEntities.BLADER_NPC.get(), BladerNpcEntity.createAttributes().build());
     }
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {

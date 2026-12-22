@@ -45,6 +45,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.BEYBLADE.get(), BeybladeEntityRenderer::new);
+        event.registerEntityRenderer(ModEntities.BLADER_NPC.get(), BladerNpcRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.WBBA_BEYSTADIUM.get(), BeystadiumBlockEntityRenderer::new);
     }
 

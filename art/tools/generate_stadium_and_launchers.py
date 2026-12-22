@@ -1412,11 +1412,115 @@ def export_workbench_and_parts() -> None:
     )
 
 
+def build_blader_npc_skin(
+    hair_hex: str,
+    band_hex: str,
+    jacket_hex: str,
+    trim_hex: str,
+    shirt_hex: str,
+    pants_hex: str,
+    skin_hex: str,
+    eye_hex: str,
+) -> bytes:
+    """Paint a crisp 64x64 Minecraft PlayerModel skin for an Arena Blader NPC."""
+    grid = [[(0, 0, 0, 0) for _ in range(64)] for _ in range(64)]
+    hair = hex_rgba(hair_hex)
+    hair_dk = tuple(max(0, int(c * 0.78)) if i < 3 else 255 for i, c in enumerate(hair))
+    band = hex_rgba(band_hex)
+    jacket = hex_rgba(jacket_hex)
+    jacket_dk = tuple(max(0, int(c * 0.80)) if i < 3 else 255 for i, c in enumerate(jacket))
+    trim = hex_rgba(trim_hex)
+    shirt = hex_rgba(shirt_hex)
+    pants = hex_rgba(pants_hex)
+    pants_dk = tuple(max(0, int(c * 0.80)) if i < 3 else 255 for i, c in enumerate(pants))
+    skin = hex_rgba(skin_hex)
+    skin_sh = tuple(max(0, int(c * 0.88)) if i < 3 else 255 for i, c in enumerate(skin))
+    eye = hex_rgba(eye_hex)
+    white = hex_rgba("#F4F6FA")
+    glove = hex_rgba("#232732")
+    shoe = hex_rgba("#EAEFF5")
+
+    def rect(x0: int, y0: int, w: int, h: int, rgba: tuple[int, int, int, int]) -> None:
+        for yy in range(y0, y0 + h):
+            for xx in range(x0, x0 + w):
+                if 0 <= xx < 64 and 0 <= yy < 64:
+                    grid[yy][xx] = rgba
+
+    # HEAD (0..31, 0..15)
+    rect(8, 0, 8, 8, hair)       # top
+    rect(16, 0, 8, 8, skin_sh)   # bottom
+    rect(0, 8, 8, 8, hair)       # right side
+    rect(16, 8, 8, 8, hair)      # left side
+    rect(24, 8, 8, 8, hair_dk)   # back
+    rect(8, 8, 8, 8, skin)       # front face
+    # Hair bangs & headband across face/sides/back
+    rect(8, 8, 8, 2, hair)
+    rect(8, 10, 1, 1, hair)
+    rect(15, 10, 1, 1, hair)
+    rect(0, 10, 32, 1, band)
+    rect(11, 10, 2, 1, trim)     # headband emblem
+    # Anime Minecraft eyes (2x1 white+iris) + slight smile
+    grid[12][9] = white; grid[12][10] = eye
+    grid[12][13] = eye; grid[12][14] = white
+    grid[14][11] = skin_sh; grid[14][12] = skin_sh
+    # Side skin ears/cheek below hair
+    rect(0, 12, 4, 4, skin)
+    rect(20, 12, 4, 4, skin)
+
+    # TORSO (16..39, 16..31) — open anime Blader jacket over athletic inner shirt + WBBA crest
+    rect(20, 16, 8, 4, jacket_dk)   # top
+    rect(28, 16, 8, 4, pants)       # bottom
+    rect(16, 20, 4, 12, jacket_dk)  # right side
+    rect(28, 20, 4, 12, jacket_dk)  # left side
+    rect(32, 20, 8, 12, jacket)     # back
+    rect(34, 23, 4, 4, trim)        # back WBBA crest
+    rect(20, 20, 8, 12, jacket)     # front jacket
+    rect(22, 20, 4, 10, shirt)      # inner tee
+    rect(21, 20, 1, 10, trim)       # left lapel trim
+    rect(26, 20, 1, 10, trim)       # right lapel trim
+    rect(20, 30, 8, 2, glove)       # belt
+    rect(23, 30, 2, 2, trim)        # belt buckle
+
+    # RIGHT LEG (0..15, 16..31) & LEFT LEG (16..31, 48..63)
+    for lx, ly in ((0, 16), (16, 48)):
+        rect(lx + 4, ly, 4, 4, pants_dk)
+        rect(lx + 8, ly, 4, 4, glove)
+        rect(lx, ly + 4, 16, 9, pants)
+        rect(lx, ly + 13, 16, 3, shoe)
+        rect(lx, ly + 13, 16, 1, jacket)
+
+    # RIGHT ARM (40..55, 16..31) & LEFT ARM (32..47, 48..63)
+    for ax, ay in ((40, 16), (32, 48)):
+        rect(ax + 4, ay, 4, 4, jacket)
+        rect(ax + 8, ay, 4, 4, skin_sh)
+        rect(ax, ay + 4, 16, 6, jacket)
+        rect(ax, ay + 9, 16, 1, trim)      # cuff stripe
+        rect(ax, ay + 10, 16, 3, skin)     # forearm
+        rect(ax, ay + 13, 16, 3, glove)    # Blader fingerless grip glove
+
+    return encode_png(64, 64, grid)
+
+
+def export_blader_npc_skins() -> None:
+    skins = [
+        ("#192B68", "#FFD438", "#1E5CE6", "#FFD438", "#F2F5FA", "#232A3E", "#F0C39C", "#246BFF"),
+        ("#1E242E", "#2CE8FF", "#167A68", "#D8E4F0", "#1E2630", "#262C38", "#EBB88E", "#18D0A8"),
+        ("#B88838", "#34D058", "#E6A820", "#FFFFFF", "#2B2F3A", "#2C3546", "#F2C6A0", "#D69010"),
+        ("#1A1822", "#FF3448", "#C82032", "#FFD438", "#1C1F28", "#20222C", "#E8B48A", "#FF3848"),
+    ]
+    out_dir = MOD_ASSETS / "textures" / "entity"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for idx, params in enumerate(skins):
+        png = build_blader_npc_skin(*params)
+        (out_dir / f"blader_npc_{idx}.png").write_bytes(png)
+
+
 def main() -> None:
     export_wbba_stadium()
     export_brawl_stadium()
     export_launchers()
     export_workbench_and_parts()
+    export_blader_npc_skins()
     for st_name in ("wbba_beystadium", "wbba_brawl_stadium"):
         st_model = json.loads((MOD_ASSETS / "models" / "block" / f"{st_name}.json").read_text(encoding="utf-8"))
         for el in st_model["elements"]:

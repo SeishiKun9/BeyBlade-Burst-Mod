@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -26,6 +27,11 @@ public final class ModItems {
 
     public static final DeferredItem<BlockItem> WBBA_BRAWL_STADIUM =
             ITEMS.registerSimpleBlockItem("wbba_brawl_stadium", ModBlocks.WBBA_BRAWL_STADIUM);
+
+    public static final DeferredItem<DeferredSpawnEggItem> BLADER_NPC_SPAWN_EGG = ITEMS.register(
+            "blader_npc_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.BLADER_NPC, 0x1D5CE0, 0xFFD438, new Item.Properties())
+    );
 
     public static final DeferredItem<BlockItem> BEYBLADE_WORKBENCH =
             ITEMS.registerSimpleBlockItem("beyblade_workbench", ModBlocks.BEYBLADE_WORKBENCH);
@@ -97,6 +103,7 @@ public final class ModItems {
                     .displayItems((params, output) -> {
                         output.accept(WBBA_BEYSTADIUM.get());
                         output.accept(WBBA_BRAWL_STADIUM.get());
+                        output.accept(BLADER_NPC_SPAWN_EGG.get());
                     })
                     .build());
 
