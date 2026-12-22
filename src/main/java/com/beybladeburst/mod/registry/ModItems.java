@@ -2,6 +2,7 @@ package com.beybladeburst.mod.registry;
 
 import com.beybladeburst.mod.BeybladeBurstMod;
 import com.beybladeburst.mod.item.BeybladeItem;
+import com.beybladeburst.mod.item.BeybladePartItem;
 import com.beybladeburst.mod.item.LauncherItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -22,6 +23,22 @@ public final class ModItems {
 
     public static final DeferredItem<BlockItem> WBBA_BEYSTADIUM =
             ITEMS.registerSimpleBlockItem("wbba_beystadium", ModBlocks.WBBA_BEYSTADIUM);
+
+    public static final DeferredItem<BlockItem> BEYBLADE_WORKBENCH =
+            ITEMS.registerSimpleBlockItem("beyblade_workbench", ModBlocks.BEYBLADE_WORKBENCH);
+
+    public static final DeferredItem<BeybladePartItem> BEYBLADE_HEAD = ITEMS.register(
+            "beyblade_head",
+            () -> new BeybladePartItem(BeybladePartItem.PartKind.HEAD, new Item.Properties().stacksTo(16))
+    );
+    public static final DeferredItem<BeybladePartItem> BEYBLADE_BODY = ITEMS.register(
+            "beyblade_body",
+            () -> new BeybladePartItem(BeybladePartItem.PartKind.BODY, new Item.Properties().stacksTo(16))
+    );
+    public static final DeferredItem<BeybladePartItem> BEYBLADE_DRIVER = ITEMS.register(
+            "beyblade_driver",
+            () -> new BeybladePartItem(BeybladePartItem.PartKind.DRIVER, new Item.Properties().stacksTo(16))
+    );
 
     // 4 BeyLogger + Ergonomic Grip String Launchers + Xcalibur Sword Launcher
     public static final DeferredItem<LauncherItem> DARK_LOGGER_LAUNCHER = ITEMS.register(
@@ -67,6 +84,18 @@ public final class ModItems {
                     .title(Component.translatable("itemGroup.beybladeburst.stadiums"))
                     .icon(() -> WBBA_BEYSTADIUM.get().getDefaultInstance())
                     .displayItems((params, output) -> output.accept(WBBA_BEYSTADIUM.get()))
+                    .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> WORKBENCH_TAB =
+            CREATIVE_TABS.register("workbench", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.beybladeburst.workbench"))
+                    .icon(() -> BEYBLADE_WORKBENCH.get().getDefaultInstance())
+                    .displayItems((params, output) -> {
+                        output.accept(BEYBLADE_WORKBENCH.get());
+                        output.accept(BEYBLADE_HEAD.get());
+                        output.accept(BEYBLADE_BODY.get());
+                        output.accept(BEYBLADE_DRIVER.get());
+                    })
                     .build());
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> BURST_TAB =

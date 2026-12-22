@@ -1,6 +1,7 @@
 package com.beybladeburst.mod.registry;
 
 import com.beybladeburst.mod.BeybladeBurstMod;
+import com.beybladeburst.mod.block.BeybladeWorkbenchBlock;
 import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.block.BeystadiumPartBlock;
 import net.minecraft.world.level.block.SoundType;
@@ -30,6 +31,16 @@ public final class ModBlocks {
                     .lightLevel(state -> 5)
                     .pushReaction(PushReaction.BLOCK)
                     .noLootTable()
+                    .noOcclusion())
+    );
+
+    public static final DeferredBlock<BeybladeWorkbenchBlock> BEYBLADE_WORKBENCH = BLOCKS.register(
+            "beyblade_workbench",
+            () -> new BeybladeWorkbenchBlock(BlockBehaviour.Properties.of()
+                    .strength(2.0f, 6.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> 4)
+                    .pushReaction(PushReaction.BLOCK)
                     .noOcclusion())
     );
 

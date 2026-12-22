@@ -5,6 +5,7 @@ import com.beybladeburst.mod.item.LauncherItem;
 import com.beybladeburst.mod.registry.ModBlockEntities;
 import com.beybladeburst.mod.registry.ModEntities;
 import com.beybladeburst.mod.registry.ModItems;
+import com.beybladeburst.mod.registry.ModMenus;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -19,6 +20,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.model.BakedModelWrapper;
@@ -42,6 +44,11 @@ public final class ClientSetup {
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.BEYBLADE.get(), BeybladeEntityRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.WBBA_BEYSTADIUM.get(), BeystadiumBlockEntityRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.BEYBLADE_WORKBENCH.get(), BeybladeWorkbenchScreen::new);
     }
 
     @SubscribeEvent

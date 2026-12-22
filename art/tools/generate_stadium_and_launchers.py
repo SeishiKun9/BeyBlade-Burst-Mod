@@ -67,6 +67,16 @@ LAUNCHER_ATLAS = {
     "led_blue": (32, 16, 16, 16),
 }
 
+WORKBENCH_ATLAS = {
+    "steel_dark": (0, 0, 16, 16),
+    "bench_top": (16, 0, 16, 16),
+    "holo_pad": (32, 0, 16, 16),
+    "gold_trim": (48, 0, 16, 16),
+    "cyan_led": (0, 16, 16, 16),
+    "metal_silver": (16, 16, 16, 16),
+    "drawer_front": (32, 16, 16, 16),
+}
+
 
 def atlas_rect(atlas: dict[str, tuple[int, int, int, int]], key: str, w: float, h: float, full: bool = False) -> list[int]:
     u0, v0, tw, th = atlas[key]
@@ -741,9 +751,287 @@ def export_launchers() -> None:
         (ldir / f"{lid}.bbmodel").write_text(json.dumps(bb_model, indent=2), encoding="utf-8")
 
 
+# ==============================================================================
+# 3. 1x2 BEYBLADE WORKBENCH (LEFT + RIGHT HALVES) & MODULAR PART ICONS (HEAD/BODY/DRIVER)
+# ==============================================================================
+
+def build_workbench_texture() -> bytes:
+    """Paint a crisp 64x64 Minecraft-native WBBA Beyblade Workshop texture atlas."""
+    grid = [[(0, 0, 0, 0) for _ in range(TEX_SIZE)] for _ in range(TEX_SIZE)]
+    fill_mc_tile(grid, 0, 0, hex_rgba("#242834"), 1101, style="rubber")    # steel_dark
+    fill_mc_tile(grid, 16, 0, hex_rgba("#384256"), 1102, style="shell")    # bench_top
+    fill_mc_tile(grid, 48, 0, hex_rgba("#F2B828"), 1103, style="metal")    # gold_trim
+    fill_mc_tile(grid, 0, 16, hex_rgba("#38D8FF"), 1104, style="gem")      # cyan_led
+    fill_mc_tile(grid, 16, 16, hex_rgba("#C4CEDC"), 1105, style="metal")   # metal_silver
+    fill_mc_tile(grid, 32, 16, hex_rgba("#2E3546"), 1106, style="shell")   # drawer_front
+
+    # Paint crisp 16x16 holographic Beyblade Assembly Pad at (32, 0)
+    bg = hex_rgba("#1A2232")
+    cyan = hex_rgba("#38DCFF")
+    gold = hex_rgba("#FFD038")
+    for y in range(16):
+        for x in range(16):
+            dx = x - 7.5
+            dy = y - 7.5
+            r = math.hypot(dx, dy)
+            c = bg
+            if abs(r - 6.2) < 0.85:
+                c = cyan
+            elif abs(r - 3.0) < 0.75:
+                c = gold
+            elif (abs(dx) < 0.65 or abs(dy) < 0.65) and r < 6.4:
+                c = hex_rgba("#246894")
+            if r < 1.2:
+                c = hex_rgba("#EAF8FF")
+            grid[y][32 + x] = c
+
+    return encode_png(TEX_SIZE, TEX_SIZE, grid)
+
+
+def paint_pixel_icon(rows: list[str], colors: dict[str, tuple[int, int, int, int]]) -> bytes:
+    grid = [[(0, 0, 0, 0) for _ in range(16)] for _ in range(16)]
+    for y, row in enumerate(rows[:16]):
+        for x, ch in enumerate(row[:16]):
+            if ch in colors:
+                grid[y][x] = colors[ch]
+    return encode_png(16, 16, grid)
+
+
+def export_workbench_and_parts() -> None:
+    wb_png = build_workbench_texture()
+    (ART_TEX / "workbench").mkdir(parents=True, exist_ok=True)
+    (ART_TEX / "workbench" / "beyblade_workbench.png").write_bytes(wb_png)
+    (MOD_ASSETS / "textures" / "block" / "beyblade_workbench.png").write_bytes(wb_png)
+
+    def make_half(side: str) -> list[dict[str, Any]]:
+        els: list[dict[str, Any]] = []
+
+        def wbox(name: str, fr: tuple[float, float, float], to: tuple[float, float, float], tile: str, top_tile: str | None = None, full_top: bool = False) -> None:
+            els.append({"name": name, "from": [round(v, 3) for v in fr], "to": [round(v, 3) for v in to], "tile": tile, "top_tile": top_tile or tile, "full_top": full_top})
+
+        if side == "left":
+            # Left legs, cabinet drawer, tabletop, glowing Assembly Pad & blueprint backboard
+            wbox("leg_fl", (0.5, 0.0, 13.0), (2.8, 11.0, 15.5), "steel_dark")
+            wbox("leg_bl", (0.5, 0.0, 0.5), (2.8, 11.0, 3.0), "steel_dark")
+            wbox("shelf_l", (1.2, 2.2, 1.5), (16.0, 3.6, 14.5), "steel_dark")
+            wbox("cabinet_l", (2.0, 4.0, 2.0), (14.5, 11.0, 14.2), "drawer_front")
+            wbox("drawer_handle_l", (5.5, 7.2, 14.2), (11.0, 8.4, 14.9), "gold_trim")
+            wbox("top_l", (0.0, 11.0, 0.0), (16.0, 13.5, 16.0), "steel_dark", top_tile="bench_top")
+            wbox("front_trim_l", (0.0, 11.6, 15.8), (16.0, 12.8, 16.2), "gold_trim")
+            # Glowing holographic Beyblade Assembly Pad + vice clamps
+            wbox("holo_pad", (3.0, 13.5, 4.0), (13.0, 13.9, 14.0), "cyan_led", top_tile="holo_pad", full_top=True)
+            wbox("clamp_l", (1.5, 13.5, 7.5), (3.0, 14.8, 10.5), "metal_silver")
+            wbox("clamp_r", (13.0, 13.5, 7.5), (14.5, 14.8, 10.5), "metal_silver")
+            # Upright Workshop Blueprint Console backboard
+            wbox("back_panel_l", (0.2, 13.5, 0.4), (16.0, 20.5, 2.0), "steel_dark")
+            wbox("blueprint_screen", (2.0, 14.5, 1.9), (14.5, 19.3, 2.3), "cyan_led", top_tile="holo_pad")
+            wbox("back_cap_l", (0.0, 20.5, 0.2), (16.0, 21.4, 2.4), "gold_trim")
+        else:
+            # Right legs, dual drawers, Forge Disc anvil press, Driver precision tray & tool rack
+            wbox("leg_fr", (13.2, 0.0, 13.0), (15.5, 11.0, 15.5), "steel_dark")
+            wbox("leg_br", (13.2, 0.0, 0.5), (15.5, 11.0, 3.0), "steel_dark")
+            wbox("shelf_r", (0.0, 2.2, 1.5), (14.8, 3.6, 14.5), "steel_dark")
+            wbox("cabinet_r", (1.5, 4.0, 2.0), (14.0, 11.0, 14.2), "drawer_front")
+            wbox("drawer_handle_r1", (4.5, 8.4, 14.2), (10.5, 9.4, 14.9), "gold_trim")
+            wbox("drawer_handle_r2", (4.5, 5.4, 14.2), (10.5, 6.4, 14.9), "gold_trim")
+            wbox("top_r", (0.0, 11.0, 0.0), (16.0, 13.5, 16.0), "steel_dark", top_tile="bench_top")
+            wbox("front_trim_r", (0.0, 11.6, 15.8), (16.0, 12.8, 16.2), "gold_trim")
+            # Forge Disc metal die press + Driver spindle tray
+            wbox("anvil_base", (1.8, 13.5, 4.8), (7.5, 14.8, 11.2), "steel_dark")
+            wbox("anvil_plate", (2.4, 14.8, 5.4), (6.9, 15.9, 10.6), "metal_silver")
+            wbox("driver_tray", (8.8, 13.5, 5.2), (14.4, 14.3, 12.5), "steel_dark")
+            wbox("spindle_1", (9.8, 14.3, 6.4), (11.2, 15.6, 7.8), "cyan_led")
+            wbox("spindle_2", (12.0, 14.3, 6.4), (13.4, 15.6, 7.8), "gold_trim")
+            wbox("spindle_3", (10.9, 14.3, 9.6), (12.3, 15.6, 11.0), "metal_silver")
+            # Upright Tool Rack & LED strip
+            wbox("back_panel_r", (0.0, 13.5, 0.4), (15.8, 20.5, 2.0), "steel_dark")
+            wbox("led_bar_r", (1.2, 18.4, 1.9), (14.4, 19.4, 2.4), "cyan_led")
+            wbox("tool_wrench", (3.2, 14.6, 1.9), (4.6, 17.8, 2.5), "metal_silver")
+            wbox("tool_driver", (7.2, 14.6, 1.9), (8.4, 17.6, 2.5), "gold_trim")
+            wbox("tool_gauge", (11.0, 14.8, 1.9), (13.6, 17.6, 2.5), "metal_silver")
+            wbox("back_cap_r", (0.0, 20.5, 0.2), (16.0, 21.4, 2.4), "gold_trim")
+        return els
+
+    bb_elements: list[dict[str, Any]] = []
+    bb_uuids: list[str] = []
+    for side_idx, side in enumerate(("left", "right")):
+        els = make_half(side)
+        mc_els: list[dict[str, Any]] = []
+        for idx, e in enumerate(els):
+            fr, to = e["from"], e["to"]
+            dx, dy, dz = to[0] - fr[0], to[1] - fr[1], to[2] - fr[2]
+            f_rects = {
+                "north": atlas_rect(WORKBENCH_ATLAS, e["tile"], dx, dy),
+                "south": atlas_rect(WORKBENCH_ATLAS, e["tile"], dx, dy),
+                "east":  atlas_rect(WORKBENCH_ATLAS, e["tile"], dz, dy),
+                "west":  atlas_rect(WORKBENCH_ATLAS, e["tile"], dz, dy),
+                "up":    atlas_rect(WORKBENCH_ATLAS, e["top_tile"], dx, dz, full=e["full_top"]),
+                "down":  atlas_rect(WORKBENCH_ATLAS, e["tile"], dx, dz),
+            }
+            mc_els.append({
+                "name": e["name"],
+                "from": fr,
+                "to": to,
+                "faces": {fn: {"uv": [round(r[0] * 0.25, 3), round(r[1] * 0.25, 3), round(r[2] * 0.25, 3), round(r[3] * 0.25, 3)], "texture": "#bench"} for fn, r in f_rects.items()},
+            })
+            cid = det_uuid(f"beyblade_workbench:{side}:{e['name']}:{idx}")
+            bb_uuids.append(cid)
+            x_shift = -16.0 if side == "left" else 0.0
+            b_fr = [round(fr[0] + x_shift, 3), fr[1], round(fr[2] - 8.0, 3)]
+            b_to = [round(to[0] + x_shift, 3), to[1], round(to[2] - 8.0, 3)]
+            bb_elements.append({
+                "name": e["name"], "box_uv": False, "rescale": False, "locked": False,
+                "from": b_fr, "to": b_to, "autouv": 0, "color": side_idx,
+                "origin": [round((b_fr[0] + b_to[0]) / 2, 3), round((b_fr[1] + b_to[1]) / 2, 3), round((b_fr[2] + b_to[2]) / 2, 3)],
+                "rotation": [0.0, 0.0, 0.0],
+                "faces": {fn: {"uv": r, "texture": 0} for fn, r in f_rects.items()},
+                "type": "cube", "uuid": cid,
+            })
+
+        mc_model = {
+            "credit": f"Beyblade Workbench ({side}) — Beyblade Burst Mod",
+            "ambientocclusion": True,
+            "textures": {"bench": f"{MOD_ID}:block/beyblade_workbench", "particle": f"{MOD_ID}:block/beyblade_workbench"},
+            "elements": mc_els,
+        }
+        (MOD_ASSETS / "models" / "block" / f"beyblade_workbench_{side}.json").write_text(json.dumps(mc_model, indent=2), encoding="utf-8")
+
+    # 8-state blockstate (facing N/E/S/W x part left/right)
+    variants: dict[str, dict[str, Any]] = {}
+    for facing, y_rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+        for part in ("left", "right"):
+            v: dict[str, Any] = {"model": f"{MOD_ID}:block/beyblade_workbench_{part}"}
+            if y_rot:
+                v["y"] = y_rot
+            variants[f"facing={facing},part={part}"] = v
+    (MOD_ASSETS / "blockstates" / "beyblade_workbench.json").write_text(json.dumps({"variants": variants}, indent=2), encoding="utf-8")
+
+    # Crisp 16x16 item icons for Workbench + Modular Head / Body / Driver parts
+    wb_icon = paint_pixel_icon([
+        "................",
+        ".GGGGGGGGGGGGGG.",
+        ".SDDDDDDDDDDDDS.",
+        ".SDCCCCDDSSCCDS.",
+        ".SDCCCCDDSSGGDS.",
+        ".SDDDDDDDDDDDDS.",
+        ".BBBBBBBBBBBBBB.",
+        ".BCCCBBBBSSSSBB.",
+        ".GGGGGGGGGGGGGG.",
+        ".S..DDDDDDDD..S.",
+        ".S..DDGGGGDD..S.",
+        ".S..DDDDDDDD..S.",
+        ".S..SSSSSSSS..S.",
+        ".S............S.",
+        ".S............S.",
+        "................",
+    ], {
+        "S": hex_rgba("#222634"), "D": hex_rgba("#2F3648"), "B": hex_rgba("#445068"),
+        "C": hex_rgba("#38DCFF"), "G": hex_rgba("#F4C028"),
+    })
+    head_icon = paint_pixel_icon([
+        "......GGGG......",
+        "....GGCCCCGG....",
+        "...GCCBBBBCCG...",
+        "..GCBBGGGGGBCG..",
+        ".GCBBGWWWWGBBCG.",
+        ".GCBGGWBBWGGCBG.",
+        "GCBBGWBBBBWGBBCG",
+        "GCBBGWBBBBWGBBCG",
+        ".GCBGGWBBWGGCBG.",
+        ".GCBBGWWWWGBBCG.",
+        "..GCBBGGGGGBCG..",
+        "...GCCBBBBCCG...",
+        "....GGCCCCGG....",
+        "......GGGG......",
+        "................",
+        "................",
+    ], {
+        "G": hex_rgba("#F6C430"), "C": hex_rgba("#40D8FF"), "B": hex_rgba("#1C58D6"), "W": hex_rgba("#FFF6D0"),
+    })
+    body_icon = paint_pixel_icon([
+        "................",
+        ".....SSSSSS.....",
+        "...SSLLLLLLSS...",
+        "..SLWWLLLLWWLS..",
+        ".SLWLLDDDDLLWLS.",
+        ".SLLLD....DLLLS.",
+        ".SLLD..GG..DLLS.",
+        ".SLLD..GG..DLLS.",
+        ".SLLLD....DLLLS.",
+        ".SLWLLDDDDLLWLS.",
+        "..SLWWLLLLWWLS..",
+        "...SSLLLLLLSS...",
+        ".....SSSSSS.....",
+        "................",
+        "................",
+        "................",
+    ], {
+        "S": hex_rgba("#6E788A"), "L": hex_rgba("#BAC4D4"), "W": hex_rgba("#EBF2FC"),
+        "D": hex_rgba("#3E4656"), "G": hex_rgba("#F2BC2C"),
+    })
+    driver_icon = paint_pixel_icon([
+        "................",
+        "....GGGGGGGG....",
+        "...GBBBBBBBBG...",
+        "...GBCCCCCCBG...",
+        "....GBBBBBBG....",
+        ".....GBBBBG.....",
+        ".....GBBBBG.....",
+        "....GGRRRRGG....",
+        "....GRRRRRRG....",
+        ".....GRRRRG.....",
+        ".....GRRRRG.....",
+        "......GRRG......",
+        "......GRRG......",
+        ".......GG.......",
+        "................",
+        "................",
+    ], {
+        "G": hex_rgba("#F2C030"), "B": hex_rgba("#1D56CE"), "C": hex_rgba("#46D6FF"), "R": hex_rgba("#E02C3C"),
+    })
+
+    for item_id, png_bytes in (
+        ("beyblade_workbench", wb_icon),
+        ("beyblade_head", head_icon),
+        ("beyblade_body", body_icon),
+        ("beyblade_driver", driver_icon),
+    ):
+        (MOD_ASSETS / "textures" / "item" / f"{item_id}.png").write_bytes(png_bytes)
+        (MOD_ASSETS / "models" / "item" / f"{item_id}.json").write_text(
+            json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/{item_id}"}}, indent=2),
+            encoding="utf-8",
+        )
+
+    b64 = base64.b64encode(wb_png).decode("ascii")
+    bb_wb = {
+        "meta": {"format_version": "4.10", "model_format": "java_block", "box_uv": False},
+        "name": "beyblade_workbench",
+        "model_identifier": "beyblade_workbench",
+        "resolution": {"width": TEX_SIZE, "height": TEX_SIZE},
+        "elements": bb_elements,
+        "outliner": [{
+            "name": "beyblade_workbench_1x2", "origin": [0, 0, 0], "color": 0,
+            "uuid": det_uuid("beyblade_workbench:group"), "export": True, "mirror_uv": False,
+            "isOpen": True, "locked": False, "visibility": True, "autouv": 0, "children": bb_uuids,
+        }],
+        "textures": [{
+            "path": "../../../textures/workbench/beyblade_workbench.png",
+            "name": "beyblade_workbench.png", "folder": "block", "namespace": MOD_ID,
+            "id": "0", "visible": True, "mode": "bitmap", "saved": True,
+            "uuid": det_uuid("beyblade_workbench:tex:0"),
+            "relative_path": "../../../textures/workbench/beyblade_workbench.png",
+            "source": f"data:image/png;base64,{b64}",
+        }],
+    }
+    wb_dir = ART_BB / "workbench"
+    wb_dir.mkdir(parents=True, exist_ok=True)
+    (wb_dir / "beyblade_workbench.bbmodel").write_text(json.dumps(bb_wb, indent=2), encoding="utf-8")
+
+
 def main() -> None:
     export_wbba_stadium()
     export_launchers()
+    export_workbench_and_parts()
     st_model = json.loads((MOD_ASSETS / "models" / "block" / "wbba_beystadium.json").read_text(encoding="utf-8"))
     for el in st_model["elements"]:
         for v in el["from"] + el["to"]:
@@ -752,7 +1040,9 @@ def main() -> None:
         lid = spec["id"]
         assert (ART_BB / "launchers" / lid / f"{lid}.bbmodel").is_file()
         assert (MOD_ASSETS / "models" / "item" / f"{lid}.json").is_file()
-    print(f"Generated Anime Black/Neon WBBA Tournament Stadium ({len(st_model['elements'])} elements) + {len(LAUNCHERS)} Launchers!")
+    for part in ("left", "right"):
+        assert (MOD_ASSETS / "models" / "block" / f"beyblade_workbench_{part}.json").is_file()
+    print(f"Generated Anime Black/Neon WBBA Tournament Stadium ({len(st_model['elements'])} elements) + {len(LAUNCHERS)} Launchers + 1x2 Beyblade Workbench!")
 
 
 if __name__ == "__main__":
