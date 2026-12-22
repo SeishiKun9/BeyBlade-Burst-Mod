@@ -48,9 +48,10 @@ public class BeystadiumBlockEntityRenderer implements BlockEntityRenderer<Beysta
             light = LightTexture.pack(blockLight, skyLight);
         }
 
+        float scale = state.getBlock() instanceof BeystadiumBlock st ? st.getVisualScale() : BeystadiumBlock.VISUAL_SCALE;
         poseStack.pushPose();
         poseStack.translate(0.5, 0.0, 0.5);
-        poseStack.scale(BeystadiumBlock.VISUAL_SCALE, BeystadiumBlock.VISUAL_SCALE, BeystadiumBlock.VISUAL_SCALE);
+        poseStack.scale(scale, scale, scale);
         poseStack.translate(-0.5, 0.0, -0.5);
 
         this.blockRenderer.getModelRenderer().renderModel(
@@ -79,6 +80,8 @@ public class BeystadiumBlockEntityRenderer implements BlockEntityRenderer<Beysta
 
     @Override
     public AABB getRenderBoundingBox(BeystadiumBlockEntity be) {
-        return new AABB(be.getBlockPos()).inflate(4.5, 2.0, 4.5);
+        float scale = be.getBlockState().getBlock() instanceof BeystadiumBlock st ? st.getVisualScale() : BeystadiumBlock.VISUAL_SCALE;
+        double pad = Math.max(4.5, scale * 1.95);
+        return new AABB(be.getBlockPos()).inflate(pad, 2.5, pad);
     }
 }

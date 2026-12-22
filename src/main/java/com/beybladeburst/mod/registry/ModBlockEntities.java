@@ -15,7 +15,11 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BeystadiumBlockEntity>> WBBA_BEYSTADIUM =
             BLOCK_ENTITIES.register(
                     "wbba_beystadium",
-                    () -> BlockEntityType.Builder.of(BeystadiumBlockEntity::new, ModBlocks.WBBA_BEYSTADIUM.get()).build(null)
+                    () -> BlockEntityType.Builder.of(
+                            BeystadiumBlockEntity::new,
+                            ModBlocks.WBBA_BEYSTADIUM.get(),
+                            ModBlocks.WBBA_BRAWL_STADIUM.get()
+                    ).build(null)
             );
 
     private ModBlockEntities() {}

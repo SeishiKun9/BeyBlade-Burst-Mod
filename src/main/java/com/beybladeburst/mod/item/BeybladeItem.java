@@ -64,9 +64,11 @@ public class BeybladeItem extends Item {
         }
 
         BeystadiumBlock.StadiumMode mode = null;
+        BeystadiumBlock stadium = null;
         List<BeybladeEntity> activeInStadium = List.of();
         if (stadiumPos != null) {
             BlockState stState = level.getBlockState(stadiumPos);
+            stadium = stState.getBlock() instanceof BeystadiumBlock st ? st : null;
             mode = stState.getValue(BeystadiumBlock.MODE);
 
             if (mode == BeystadiumBlock.StadiumMode.NONE) {
@@ -80,11 +82,12 @@ public class BeybladeItem extends Item {
 
             activeInStadium = level.getEntitiesOfClass(
                     BeybladeEntity.class,
-                    BeystadiumBlock.getArenaBox(stadiumPos),
+                    BeystadiumBlock.getArenaBox(level, stadiumPos),
                     b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
             );
 
             if (mode == BeystadiumBlock.StadiumMode.PVP) {
+                int maxPlayers = stadium != null ? stadium.getMaxPlayers() : 2;
                 boolean playerAlreadyActive = activeInStadium.stream()
                         .anyMatch(b -> player.getUUID().equals(b.getOwnerUuid()));
                 if (playerAlreadyActive) {
@@ -94,9 +97,10 @@ public class BeybladeItem extends Item {
                     );
                     return false;
                 }
-                if (activeInStadium.size() >= 2) {
+                if (activeInStadium.size() >= maxPlayers) {
+                    String arenaLabel = (stadium != null && stadium.isBrawlArena()) ? "6-Player Brawl Stadium" : "PVP Stadium";
                     player.displayClientMessage(
-                            Component.literal("PVP Stadium: Match in progress (2/2 Beyblades)!").withStyle(ChatFormatting.RED),
+                            Component.literal(arenaLabel + ": Match in progress (" + maxPlayers + "/" + maxPlayers + " Beyblades)!").withStyle(ChatFormatting.RED),
                             true
                     );
                     return false;
@@ -113,17 +117,18 @@ public class BeybladeItem extends Item {
         Vec3 initialVel;
         if (stadiumPos != null) {
             // Guide the drop-in cleanly onto the stadium bowl (never overshooting out of the arena!)
+            double innerDishRadius = stadium != null ? stadium.getInnerDishRadius() : BeystadiumBlock.INNER_DISH_RADIUS;
             double cx = stadiumPos.getX() + 0.5;
             double cz = stadiumPos.getZ() + 0.5;
             double relX = aimPoint.x - cx;
             double relZ = aimPoint.z - cz;
             double dist = Math.hypot(relX, relZ);
-            double maxDropRadius = BeystadiumBlock.INNER_DISH_RADIUS * 0.68;
+            double maxDropRadius = innerDishRadius * 0.68;
 
             if (dist < 0.35) {
                 // Drop onto the outer-mid track slightly toward the player's aim side
-                relX = horiz.x * 1.15;
-                relZ = horiz.z * 1.15;
+                relX = horiz.x * (innerDishRadius * 0.44);
+                relZ = horiz.z * (innerDishRadius * 0.44);
                 dist = Math.hypot(relX, relZ);
             } else if (dist > maxDropRadius) {
                 double scale = maxDropRadius / dist;
@@ -134,7 +139,7 @@ public class BeybladeItem extends Item {
 
             boolean isDef = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE;
             boolean isSta = spec.type() == BeybladeCatalog.BeybladeType.STAMINA;
-            double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist) + (isDef ? 0.32 : (isSta ? 0.36 : 0.45));
+            double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(level, stadiumPos, dist) + (isDef ? 0.32 : (isSta ? 0.36 : 0.45));
             spawnPos = new Vec3(cx + relX, dropY, cz + relZ);
 
             // Launch cleanly along the bowl's tangential orbit (Defense -> Center Stage, Stamina -> smooth inner orbit, Attack -> high-speed track!)
@@ -172,7 +177,22 @@ public class BeybladeItem extends Item {
         );
 
         if (stadiumPos != null && mode == BeystadiumBlock.StadiumMode.PVP) {
-            if (activeInStadium.isEmpty()) {
+            boolean isBrawl = stadium != null && stadium.isBrawlArena();
+            int totalNow = activeInStadium.size() + 1;
+            int maxPlayers = stadium != null ? stadium.getMaxPlayers() : 2;
+            if (isBrawl) {
+                if (activeInStadium.isEmpty()) {
+                    entity.announceNearby(Component.literal(
+                            "BRAWL ARENA (1/" + maxPlayers + "): " + player.getName().getString() + " launched " + spec.displayName()
+                                    + " [" + grade.label() + "]! Waiting for challengers!"
+                    ).withStyle(ChatFormatting.AQUA));
+                } else {
+                    entity.announceNearby(Component.literal(
+                            "3... 2... 1... LET IT RIP! " + player.getName().getString() + " (" + spec.displayName()
+                                    + " - " + grade.label() + ") joined the " + totalNow + "-BLADER BRAWL (" + totalNow + "/" + maxPlayers + ")!"
+                    ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                }
+            } else if (activeInStadium.isEmpty()) {
                 entity.announceNearby(Component.literal(
                         "PVP Arena: " + player.getName().getString() + " launched " + spec.displayName()
                                 + " [" + grade.label() + "]! Waiting for opponent..."

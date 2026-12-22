@@ -491,6 +491,257 @@ def export_wbba_stadium() -> None:
     (st_dir / "wbba_beystadium.bbmodel").write_text(json.dumps(bb_stadium, indent=2), encoding="utf-8")
 
 
+def build_brawl_stadium_texture() -> bytes:
+    """Paint a crisp 128x128 6-Player Brawl Coliseum texture:
+    6 radial electric-cyan lanes, glowing GOLD Center Stage crown ring, crimson outer Tornado Ridge!
+    """
+    grid = [[(0, 0, 0, 0) for _ in range(STADIUM_TEX_SIZE)] for _ in range(STADIUM_TEX_SIZE)]
+
+    bg_dark = hex_rgba("#1A1D26")
+    bg_alt = hex_rgba("#141720")
+    crimson = hex_rgba("#FF3448")
+    crimson_glow = hex_rgba("#8C1E2E")
+    cyan = hex_rgba("#2CE8FF")
+    cyan_glow = hex_rgba("#165878")
+    gold = hex_rgba("#FFD438")
+    gold_glow = hex_rgba("#9C6C14")
+    white_spark = hex_rgba("#FFF7CC")
+
+    for y in range(64):
+        for x in range(64):
+            dx = x - 31.5
+            dy = y - 31.5
+            r = math.hypot(dx, dy)
+            h = pixel_hash(x, y, 888)
+            c = bg_dark if (h % 3 != 0) else bg_alt
+
+            # 6 evenly-spaced radial launch lanes (every 60 deg) for 6-Player Brawl!
+            if 5.5 < r <= 28.5:
+                ang = (math.degrees(math.atan2(dy, dx)) + 360.0) % 60.0
+                ang_dist = min(ang, 60.0 - ang)
+                arc_px = r * math.radians(ang_dist)
+                if arc_px <= 1.85:
+                    c = cyan_glow
+                if arc_px <= 0.90:
+                    c = cyan
+
+            # Outer crimson-red Brawl Tornado Ridge circle (r ≈ 27.2)
+            if abs(r - 27.2) < 2.4:
+                c = crimson_glow
+            if abs(r - 27.2) < 1.25:
+                c = crimson
+
+            # Mid Contender Ring subtle cyan dashed track (r ≈ 17.5)
+            if abs(r - 17.5) < 0.95 and (int(math.degrees(math.atan2(dy, dx)) + 360) % 24) < 12:
+                c = cyan_glow
+
+            # Glowing GOLD King-of-Center Stage ring (r ≈ 9.2)
+            if abs(r - 9.2) < 2.0:
+                c = gold_glow
+            if abs(r - 9.2) < 1.05:
+                c = gold
+
+            # Center crown core
+            if r < 2.2:
+                c = white_spark
+
+            grid[y][x] = c
+
+    def fill_tile_32(ox: int, oy: int, rgba: tuple[int, int, int, int], seed: int, style: str) -> None:
+        for ty in (0, 16):
+            for tx in (0, 16):
+                fill_mc_tile(grid, ox + tx, oy + ty, rgba, seed + tx + ty, style=style)
+
+    fill_tile_32(64, 0, hex_rgba("#2B2F3C"), 911, "shell")    # outer_gunmetal
+    fill_tile_32(96, 0, hex_rgba("#161820"), 912, "rubber")   # bumper_dark
+    fill_tile_32(64, 32, hex_rgba("#FF3A44"), 913, "gem")     # glow_amber -> crimson brawl rim light!
+    fill_tile_32(96, 32, hex_rgba("#2CE8FF"), 914, "gem")     # glow_green -> electric cyan corner LEDs!
+    fill_tile_32(0, 64, hex_rgba("#1C202B"), 915, "shell")    # bowl_charcoal
+    fill_tile_32(32, 64, hex_rgba("#E0AA28"), 916, "metal")   # rim_highlight -> gold coliseum trim!
+
+    return encode_png(STADIUM_TEX_SIZE, STADIUM_TEX_SIZE, grid)
+
+
+def build_brawl_stadium_item_icon() -> bytes:
+    """Crisp 16x16 Minecraft hotbar icon for the WBBA 6-Player Brawl Coliseum (crimson/gold/cyan)."""
+    rim = hex_rgba("#262A36")
+    dark = hex_rgba("#141720")
+    gold = hex_rgba("#FFD438")
+    crimson = hex_rgba("#FF3448")
+    cyan = hex_rgba("#2CE8FF")
+    grid = [[(0, 0, 0, 0) for _ in range(16)] for _ in range(16)]
+
+    for y in range(1, 15):
+        for x in range(1, 15):
+            dx = (x - 7.5) / 6.8
+            dy = (y - 7.8) / 6.0
+            d = math.hypot(dx, dy)
+            if d > 1.04:
+                continue
+            if d > 0.86:
+                ang = (math.degrees(math.atan2(dy, dx)) + 360.0) % 60.0
+                grid[y][x] = cyan if (ang < 10.0 or ang > 50.0) else rim
+            elif d > 0.70:
+                grid[y][x] = crimson
+            elif d > 0.56:
+                grid[y][x] = gold if ((x + y) % 2 == 0) else crimson
+            elif abs(d - 0.28) < 0.10:
+                grid[y][x] = gold
+            else:
+                ang = (math.degrees(math.atan2(dy, dx)) + 360.0) % 60.0
+                grid[y][x] = cyan if (d > 0.25 and (ang < 8.0 or ang > 52.0)) else dark
+    return encode_png(16, 16, grid)
+
+
+def export_brawl_stadium() -> None:
+    st_png = build_brawl_stadium_texture()
+    st_icon = build_brawl_stadium_item_icon()
+    els = build_anime_stadium_elements()
+
+    (ART_TEX / "stadium").mkdir(parents=True, exist_ok=True)
+    (ART_TEX / "stadium" / "wbba_brawl_stadium.png").write_bytes(st_png)
+    (STAGING / "textures" / "block").mkdir(parents=True, exist_ok=True)
+    (STAGING / "textures" / "block" / "wbba_brawl_stadium.png").write_bytes(st_png)
+    (MOD_ASSETS / "textures" / "block").mkdir(parents=True, exist_ok=True)
+    (MOD_ASSETS / "textures" / "block" / "wbba_brawl_stadium.png").write_bytes(st_png)
+    (MOD_ASSETS / "textures" / "item").mkdir(parents=True, exist_ok=True)
+    (MOD_ASSETS / "textures" / "item" / "wbba_brawl_stadium.png").write_bytes(st_icon)
+
+    mc_elements: list[dict[str, Any]] = []
+    bb_elements: list[dict[str, Any]] = []
+    bb_uuids: list[str] = []
+
+    for idx, e in enumerate(els):
+        fr, to = e["from"], e["to"]
+        dx, dy, dz = to[0] - fr[0], to[1] - fr[1], to[2] - fr[2]
+        f_rects: dict[str, list[float]] = {
+            "north": atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dx * 0.6), min(10, dy * 0.6)),
+            "south": atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dx * 0.6), min(10, dy * 0.6)),
+            "east":  atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dz * 0.6), min(10, dy * 0.6)),
+            "west":  atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dz * 0.6), min(10, dy * 0.6)),
+            "up":    atlas_rect(STADIUM_ATLAS, e["top_tile"], min(10, dx * 0.6), min(10, dz * 0.6)),
+            "down":  atlas_rect(STADIUM_ATLAS, e["tile"], min(10, dx * 0.6), min(10, dz * 0.6)),
+        }
+        if e.get("uv_override"):
+            f_rects.update(e["uv_override"])
+
+        uv_scale = 16.0 / STADIUM_TEX_SIZE
+        mc_el: dict[str, Any] = {
+            "name": e["name"],
+            "from": fr,
+            "to": to,
+            "faces": {
+                fn: {"uv": [round(r[0] * uv_scale, 3), round(r[1] * uv_scale, 3), round(r[2] * uv_scale, 3), round(r[3] * uv_scale, 3)], "texture": "#stadium"}
+                for fn, r in f_rects.items()
+            },
+        }
+        if e["rot"] is not None:
+            mc_el["rotation"] = e["rot"]
+        mc_elements.append(mc_el)
+
+        cid = det_uuid(f"wbba_brawl_stadium:{e['name']}:{idx}")
+        bb_uuids.append(cid)
+        b_fr = [round(fr[0] - 8.0, 3), fr[1], round(fr[2] - 8.0, 3)]
+        b_to = [round(to[0] - 8.0, 3), to[1], round(to[2] - 8.0, 3)]
+        if e["rot"] is not None:
+            ro = e["rot"]["origin"]
+            b_orig = [round(ro[0] - 8.0, 3), ro[1], round(ro[2] - 8.0, 3)]
+            b_rot = [0.0, float(e["rot"]["angle"]), 0.0]
+        else:
+            b_orig = [round((b_fr[0] + b_to[0]) / 2.0, 3), round((b_fr[1] + b_to[1]) / 2.0, 3), round((b_fr[2] + b_to[2]) / 2.0, 3)]
+            b_rot = [0.0, 0.0, 0.0]
+
+        bb_elements.append({
+            "name": e["name"],
+            "box_uv": False,
+            "rescale": False,
+            "locked": False,
+            "from": b_fr,
+            "to": b_to,
+            "autouv": 0,
+            "color": 0,
+            "origin": b_orig,
+            "rotation": b_rot,
+            "faces": {fn: {"uv": r, "texture": 0} for fn, r in f_rects.items()},
+            "type": "cube",
+            "uuid": cid,
+        })
+
+    mc_block_model = {
+        "credit": "Anime WBBA 6-Player Brawl Coliseum — Beyblade Burst Mod",
+        "ambientocclusion": True,
+        "textures": {
+            "stadium": f"{MOD_ID}:block/wbba_brawl_stadium",
+            "particle": f"{MOD_ID}:block/wbba_brawl_stadium",
+        },
+        "elements": mc_elements,
+    }
+    (MOD_ASSETS / "models" / "block" / "wbba_brawl_stadium.json").write_text(json.dumps(mc_block_model, indent=2), encoding="utf-8")
+    (MOD_ASSETS / "blockstates" / "wbba_brawl_stadium.json").write_text(
+        json.dumps(
+            {
+                "variants": {
+                    "mode=none": {"model": f"{MOD_ID}:block/wbba_brawl_stadium"},
+                    "mode=training": {"model": f"{MOD_ID}:block/wbba_brawl_stadium"},
+                    "mode=pvp": {"model": f"{MOD_ID}:block/wbba_brawl_stadium"},
+                }
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (MOD_ASSETS / "models" / "block" / "wbba_brawl_stadium_part.json").write_text(
+        json.dumps({"textures": {"particle": f"{MOD_ID}:block/wbba_brawl_stadium"}}, indent=2),
+        encoding="utf-8",
+    )
+    (MOD_ASSETS / "blockstates" / "wbba_brawl_stadium_part.json").write_text(
+        json.dumps({"variants": {"": {"model": f"{MOD_ID}:block/wbba_brawl_stadium_part"}}}, indent=2),
+        encoding="utf-8",
+    )
+    (MOD_ASSETS / "models" / "item" / "wbba_brawl_stadium.json").write_text(
+        json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD_ID}:item/wbba_brawl_stadium"}}, indent=2),
+        encoding="utf-8",
+    )
+
+    b64 = base64.b64encode(st_png).decode("ascii")
+    bb_stadium = {
+        "meta": {"format_version": "4.10", "model_format": "java_block", "box_uv": False},
+        "name": "wbba_brawl_stadium",
+        "model_identifier": "wbba_brawl_stadium",
+        "resolution": {"width": STADIUM_TEX_SIZE, "height": STADIUM_TEX_SIZE},
+        "elements": bb_elements,
+        "outliner": [{
+            "name": "brawl_stadium_bowl",
+            "origin": [0, 0, 0],
+            "color": 0,
+            "uuid": det_uuid("wbba_brawl_stadium:group:stadium_bowl"),
+            "export": True,
+            "mirror_uv": False,
+            "isOpen": True,
+            "locked": False,
+            "visibility": True,
+            "autouv": 0,
+            "children": bb_uuids,
+        }],
+        "textures": [{
+            "path": "../../../textures/stadium/wbba_brawl_stadium.png",
+            "name": "wbba_brawl_stadium.png",
+            "folder": "block",
+            "namespace": MOD_ID,
+            "id": "0",
+            "visible": True,
+            "mode": "bitmap",
+            "saved": True,
+            "uuid": det_uuid("wbba_brawl_stadium:tex:0"),
+            "relative_path": "../../../textures/stadium/wbba_brawl_stadium.png",
+            "source": f"data:image/png;base64,{b64}",
+        }],
+    }
+    brawl_dir = ART_BB / "stadium" / "wbba_brawl_stadium"
+    brawl_dir.mkdir(parents=True, exist_ok=True)
+    (brawl_dir / "wbba_brawl_stadium.bbmodel").write_text(json.dumps(bb_stadium, indent=2), encoding="utf-8")
+
+
 # ==============================================================================
 # 2. FIVE SHOW-ACCURATE 3D LAUNCHERS (4 BeyLogger + Grip String Launchers + Xcalibur Sword)
 # ==============================================================================
@@ -1163,12 +1414,16 @@ def export_workbench_and_parts() -> None:
 
 def main() -> None:
     export_wbba_stadium()
+    export_brawl_stadium()
     export_launchers()
     export_workbench_and_parts()
-    st_model = json.loads((MOD_ASSETS / "models" / "block" / "wbba_beystadium.json").read_text(encoding="utf-8"))
-    for el in st_model["elements"]:
-        for v in el["from"] + el["to"]:
-            assert -16.0 <= v <= 32.0, f"Stadium out of bounds: {el['name']}={v}"
+    for st_name in ("wbba_beystadium", "wbba_brawl_stadium"):
+        st_model = json.loads((MOD_ASSETS / "models" / "block" / f"{st_name}.json").read_text(encoding="utf-8"))
+        for el in st_model["elements"]:
+            for v in el["from"] + el["to"]:
+                assert -16.0 <= v <= 32.0, f"{st_name} out of bounds: {el['name']}={v}"
+        st_hdr = (MOD_ASSETS / "textures" / "block" / f"{st_name}.png").read_bytes()
+        assert int.from_bytes(st_hdr[16:20], "big") == 128 and int.from_bytes(st_hdr[20:24], "big") == 128, f"{st_name} PNG not 128x128!"
     for spec in LAUNCHERS:
         lid = spec["id"]
         assert (ART_BB / "launchers" / lid / f"{lid}.bbmodel").is_file()

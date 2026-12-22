@@ -24,6 +24,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> WBBA_BEYSTADIUM =
             ITEMS.registerSimpleBlockItem("wbba_beystadium", ModBlocks.WBBA_BEYSTADIUM);
 
+    public static final DeferredItem<BlockItem> WBBA_BRAWL_STADIUM =
+            ITEMS.registerSimpleBlockItem("wbba_brawl_stadium", ModBlocks.WBBA_BRAWL_STADIUM);
+
     public static final DeferredItem<BlockItem> BEYBLADE_WORKBENCH =
             ITEMS.registerSimpleBlockItem("beyblade_workbench", ModBlocks.BEYBLADE_WORKBENCH);
 
@@ -91,7 +94,10 @@ public final class ModItems {
             CREATIVE_TABS.register("stadiums", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.beybladeburst.stadiums"))
                     .icon(() -> WBBA_BEYSTADIUM.get().getDefaultInstance())
-                    .displayItems((params, output) -> output.accept(WBBA_BEYSTADIUM.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(WBBA_BEYSTADIUM.get());
+                        output.accept(WBBA_BRAWL_STADIUM.get());
+                    })
                     .build());
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> WORKBENCH_TAB =

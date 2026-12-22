@@ -56,6 +56,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     public static final int STATE_BURST = 5;
     public static final int STATE_STOP = 6;
 
+    public static final int CENTER_ROLE_NONE = 0;
+    public static final int CENTER_ROLE_KING = 1;
+    public static final int CENTER_ROLE_CONTENDER = 2;
+
     private static final EntityDataAccessor<String> DATA_BEYBLADE_ID =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_SPIN_STATE =
@@ -88,6 +92,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> DATA_IS_BOT =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_CENTER_ROLE =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().then("animation.beyblade.idle", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_LAUNCH = RawAnimation.begin().then("animation.beyblade.launch", Animation.LoopType.PLAY_ONCE);
@@ -166,6 +172,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         float startRes = gradeScale >= 1.30f ? 28.0f : (gradeScale >= 1.05f ? 12.0f : 0.0f);
         this.entityData.set(DATA_RESONANCE, startRes);
         this.entityData.set(DATA_IS_BOT, false);
+        this.entityData.set(DATA_CENTER_ROLE, CENTER_ROLE_NONE);
         this.entityData.set(DATA_SPIN_STATE, STATE_LAUNCH);
         this.ownerUuid = owner != null ? owner.getUUID() : null;
         this.entityData.set(DATA_OWNER_UUID, Optional.ofNullable(this.ownerUuid));
@@ -352,6 +359,45 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         return this.entityData.get(DATA_DEFENSE_SHIELD);
     }
 
+    public int getCenterRole() {
+        return this.entityData.get(DATA_CENTER_ROLE);
+    }
+
+    public void setCenterRole(int role) {
+        if (this.entityData.get(DATA_CENTER_ROLE) != role) {
+            this.entityData.set(DATA_CENTER_ROLE, role);
+        }
+    }
+
+    public boolean isCenterKing() {
+        return getCenterRole() == CENTER_ROLE_KING;
+    }
+
+    public boolean isCenterContender() {
+        return getCenterRole() == CENTER_ROLE_CONTENDER;
+    }
+
+    public void onClaimedCenterStage() {
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.22, 0.06, 0.22, 0.03);
+        }
+        announceNearby(Component.literal(
+                "👑 CENTER STAGE: " + ownerName + "'s " + getSpec().displayName() + " claimed the Center Spot!"
+        ).withStyle(ChatFormatting.GOLD));
+    }
+
+    public void onStoleCenterStage(String previousKingLabel) {
+        addResonance(16.0f);
+        this.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, this.entityData.get(DATA_DEFENSE_SHIELD) + 18.0f));
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 0.25, this.getZ(), 16, 0.28, 0.12, 0.28, 0.08);
+            sl.playSound(null, this.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85f, 1.45f);
+        }
+        announceNearby(Component.literal(
+                "👑 CENTER STOLEN!! " + ownerName + "'s " + getSpec().displayName() + " took Center Stage from " + previousKingLabel + "! (+Resonance)"
+        ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+    }
+
     private static Vector3f rgbToVec(int rgb) {
         return new Vector3f(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f);
     }
@@ -429,7 +475,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.skillElapsedTicks = 0;
             this.knockbackTicks = 0;
 
-            BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
+            BeybladeEntity foe = isCenterContender()
+                    ? findCenterKingOrNearestOpponent(stadiumPos)
+                    : findActiveOpponentInStadium(stadiumPos);
             Vec3 dashDir;
             if (foe != null) {
                 Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
@@ -439,6 +487,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
             this.skillDirX = dashDir.x;
             this.skillDirZ = dashDir.z;
+
+            // Defense contender pressing [1] launches a dedicated Center-Steal Shove straight at the Center King!
+            if (skill == null && isCenterContender()) {
+                speed *= 1.18f;
+                announceNearby(Component.literal(
+                        "⚔ CENTER STEAL CHARGE! " + ownerName + "'s " + spec.displayName() + " lunged for Center Stage!"
+                ).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+            }
 
             // Initial kickoff impulse tailored to the move's anime opening phase
             BeybladeCatalog.SkillStyle style = skill != null ? skill.style() : BeybladeCatalog.SkillStyle.RUSH_LAUNCH;
@@ -589,6 +645,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         builder.define(DATA_DEFENSE_SHIELD, 100.0f);
         builder.define(DATA_RESONANCE, 0.0f);
         builder.define(DATA_IS_BOT, false);
+        builder.define(DATA_CENTER_ROLE, CENTER_ROLE_NONE);
     }
 
     @Override
@@ -643,16 +700,50 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
     }
 
+    private List<BeybladeEntity> findActiveBeysInStadium(BlockPos stadiumPos) {
+        if (stadiumPos == null) {
+            return List.of();
+        }
+        return this.level().getEntitiesOfClass(
+                BeybladeEntity.class,
+                BeystadiumBlock.getArenaBox(this.level(), stadiumPos),
+                b -> b.isAlive() && b.getSpinState() != STATE_BURST && b.getSpinState() != STATE_STOP
+        );
+    }
+
     private BeybladeEntity findActiveOpponentInStadium(BlockPos stadiumPos) {
         if (stadiumPos == null) {
             return null;
         }
         List<BeybladeEntity> others = this.level().getEntitiesOfClass(
                 BeybladeEntity.class,
-                BeystadiumBlock.getArenaBox(stadiumPos),
+                BeystadiumBlock.getArenaBox(this.level(), stadiumPos),
                 b -> b != this && b.isAlive() && b.getSpinState() != STATE_BURST && b.getSpinState() != STATE_STOP
         );
-        return others.isEmpty() ? null : others.getFirst();
+        BeybladeEntity nearest = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (BeybladeEntity other : others) {
+            double dSq = this.distanceToSqr(other);
+            if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                nearest = other;
+            }
+        }
+        return nearest;
+    }
+
+    private BeybladeEntity findCenterKingOrNearestOpponent(BlockPos stadiumPos) {
+        if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+            UUID kingUuid = stBe.getCenterKingUuid();
+            if (kingUuid != null && !kingUuid.equals(this.getUUID())) {
+                for (BeybladeEntity b : findActiveBeysInStadium(stadiumPos)) {
+                    if (kingUuid.equals(b.getUUID())) {
+                        return b;
+                    }
+                }
+            }
+        }
+        return findActiveOpponentInStadium(stadiumPos);
     }
 
     @Override
@@ -697,19 +788,29 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
 
-        // Stamina types conserve spin best; Defense types conserve stamina while holding calm center stage
-        boolean holdingCenter = stadiumPos != null
-                && Math.hypot(this.getX() - (stadiumPos.getX() + 0.5), this.getZ() - (stadiumPos.getZ() + 0.5)) < 0.85;
-        float drainRate = spec.type() == BeybladeCatalog.BeybladeType.STAMINA
-                ? 0.80f
-                : ((spec.type() == BeybladeCatalog.BeybladeType.DEFENSE && holdingCenter) ? 0.86f : 1.0f);
+        // Authoritative once-per-tick King of Center Stage resolution (strictly ONE Beyblade can hold Center Stage!)
+        if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+            stBe.resolveCenterStage(this.level(), findActiveBeysInStadium(stadiumPos));
+        } else {
+            setCenterRole(CENTER_ROLE_NONE);
+        }
+
+        // King of Center Stage enjoys spin conservation & balance recovery; rival Defense/Stamina must steal the spot!
+        boolean holdingCenter = isCenterKing();
+        float drainRate;
+        if (holdingCenter) {
+            drainRate = spec.type() == BeybladeCatalog.BeybladeType.STAMINA ? 0.74f
+                    : (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.80f : 0.88f);
+        } else {
+            drainRate = spec.type() == BeybladeCatalog.BeybladeType.STAMINA ? 0.84f : 1.0f;
+        }
         float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - drainRate);
         this.entityData.set(DATA_STAMINA, stamina);
         this.spinTicks++;
 
-        // Smooth Defense Shield / Balance recovery scaled directly by the Defense stat
+        // Smooth Defense Shield / Balance recovery scaled directly by the Defense stat (+ Center King bonus)
         float shieldRegen = 0.18f + spec.defense() * 0.042f
-                + (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE && holdingCenter ? 0.15f : 0.0f);
+                + (holdingCenter ? 0.22f : 0.0f);
         float curShield = this.entityData.get(DATA_DEFENSE_SHIELD);
         if (curShield < 100.0f) {
             this.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, curShield + shieldRegen));
@@ -770,12 +871,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         //   - Banked Tornado Ridge containment during normal spin (NO self-ring-out!)
         //   - Ring-Out Pockets trigger ONLY when knocked back hard from a real clash!
         if (stadiumPos != null) {
+            double innerDishRadius = BeystadiumBlock.getInnerDishRadius(this.level(), stadiumPos);
             double cx = stadiumPos.getX() + 0.5;
             double cz = stadiumPos.getZ() + 0.5;
             double dx = this.getX() - cx;
             double dz = this.getZ() - cz;
             double dist = Math.hypot(dx, dz);
-            double floorY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(dist);
+            double floorY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(this.level(), stadiumPos, dist);
 
             if (this.getY() <= floorY + 0.12 && vel.y <= 0.05) {
                 this.setPos(this.getX(), floorY, this.getZ());
@@ -807,17 +909,24 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     // Execute authentic anime Defense Skill movement (center-lock anchor, roller barrier, armor shockwave, emperor drift!)
                     vel = applyDefenseSkillTrajectory(this.activeSkill, stadiumPos, vel, dist, rx, rz, tx, tz);
                 } else if (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
-                    // Defense-Type Logic: Most go straight to Center Stage and anchor the center pit!
+                    // Defense-Type Logic: Only 1 Beyblade can hold Center Stage!
+                    // If Center is vacant or owned by us -> lock dead center; if another Bey owns Center -> orbit Contender Ring & charge to STEAL!
                     boolean counterPatrol = isCounterDefenseStyle(spec.id());
-                    double targetRadius = counterPatrol ? (0.34 + 0.24 * spinRatio) : (0.12 + 0.18 * spinRatio);
-                    double maxOrbit = (counterPatrol ? 0.105 : 0.068) + spec.speed() * 0.008;
+                    boolean contender = isCenterContender();
+                    double targetRadius;
+                    if (contender) {
+                        targetRadius = Math.min(innerDishRadius * 0.44, 1.32) + 0.18 * spinRatio;
+                    } else {
+                        targetRadius = counterPatrol ? (0.30 + 0.22 * spinRatio) : (0.10 + 0.16 * spinRatio);
+                    }
+                    double maxOrbit = (contender ? 0.125 : (counterPatrol ? 0.105 : 0.068)) + spec.speed() * 0.008;
                     double targetTan = maxOrbit * (0.25 + 0.75 * Math.sqrt(spinRatio));
 
                     if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
-                        targetRadius = 0.14;
+                        targetRadius = contender ? 0.92 : 0.14;
                         targetTan *= 0.45;
                     } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
-                        targetRadius = Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.55, 1.55);
+                        targetRadius = Math.min(innerDishRadius - 0.55, innerDishRadius * 0.62);
                         targetTan *= 1.80;
                     }
 
@@ -827,8 +936,20 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     vRad = Math.max(-0.20, Math.min(0.20, vRad));
                     vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
 
-                    // Counter-defense types (Forneus, Phoenix, Quetzalcoatl) snap to intercept close attackers while guarding center!
-                    if (counterPatrol && activeCmd == 0 && spinRatio > 0.22 && clashCooldown == 0) {
+                    // Contender Center-Steal Rush: periodically lunge straight into the Center King to knock them off the throne!
+                    if (contender && activeCmd == 0 && spinRatio > 0.18 && clashCooldown == 0
+                            && ((this.spinTicks + this.getId() * 11) % 44) < 13) {
+                        BeybladeEntity king = findCenterKingOrNearestOpponent(stadiumPos);
+                        if (king != null) {
+                            Vec3 toKing = new Vec3(king.getX() - this.getX(), 0.0, king.getZ() - this.getZ());
+                            double kDist = toKing.length();
+                            if (kDist > 0.25) {
+                                double lunge = 0.036 + spec.weight() * 0.0022;
+                                vel = vel.add(toKing.x / kDist * lunge, 0.0, toKing.z / kDist * lunge);
+                            }
+                        }
+                    } else if (!contender && counterPatrol && activeCmd == 0 && spinRatio > 0.22 && clashCooldown == 0) {
+                        // Counter-defense types (Forneus, Phoenix, Quetzalcoatl) snap to intercept close attackers while guarding center!
                         BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
                         if (foe != null) {
                             double foeFromCenter = Math.hypot(foe.getX() - cx, foe.getZ() - cz);
@@ -842,16 +963,19 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                         }
                     }
                 } else if (spec.type() == BeybladeCatalog.BeybladeType.STAMINA) {
-                    // Stamina-Type Logic: Smooth, low-friction inner-mid orbit at Average Speed to outlast & spin-steal!
-                    double maxOrbit = (0.110 + spec.speed() * 0.009) * Math.max(0.80, Math.min(1.25, launchGradeScale));
+                    // Stamina-Type Logic: Smooth Center Stage holder OR Contender Ring spin-steal challenger if another Bey owns Center!
+                    boolean contender = isCenterContender();
+                    double maxOrbit = ((contender ? 0.130 : 0.110) + spec.speed() * 0.009) * Math.max(0.80, Math.min(1.25, launchGradeScale));
                     double targetTan = maxOrbit * (0.22 + 0.78 * Math.sqrt(spinRatio));
-                    double targetRadius = 0.34 + 0.32 * spinRatio;
+                    double targetRadius = contender
+                            ? (Math.min(innerDishRadius * 0.46, 1.38) + 0.22 * spinRatio)
+                            : (0.26 + 0.28 * spinRatio);
 
                     if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
-                        targetRadius = 0.26;
+                        targetRadius = contender ? 0.96 : 0.24;
                         targetTan *= 0.65;
                     } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
-                        targetRadius = Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.50, 1.70);
+                        targetRadius = Math.min(innerDishRadius - 0.50, innerDishRadius * 0.68);
                         targetTan *= 1.65;
                     }
 
@@ -860,22 +984,36 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     vRad = vRad * 0.84 + radialPull;
                     vRad = Math.max(-0.18, Math.min(0.18, vRad));
                     vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
+
+                    // Stamina contender periodically dives in to spin-steal & bump the Center King off the spot!
+                    if (contender && activeCmd == 0 && spinRatio > 0.16 && clashCooldown == 0
+                            && ((this.spinTicks + this.getId() * 13) % 48) < 13) {
+                        BeybladeEntity king = findCenterKingOrNearestOpponent(stadiumPos);
+                        if (king != null) {
+                            Vec3 toKing = new Vec3(king.getX() - this.getX(), 0.0, king.getZ() - this.getZ());
+                            double kDist = toKing.length();
+                            if (kDist > 0.25) {
+                                double lunge = 0.032 + spec.speed() * 0.0018;
+                                vel = vel.add(toKing.x / kDist * lunge, 0.0, toKing.z / kDist * lunge);
+                            }
+                        }
+                    }
                 } else {
                     // Desired orbital speed & Attack-type flower-pattern target radius driven by High Speed!
                     double maxOrbit = (0.140 + spec.speed() * 0.012) * Math.max(0.75, Math.min(1.30, launchGradeScale));
                     double targetTan = maxOrbit * (0.18 + 0.82 * Math.sqrt(spinRatio));
 
-                    double baseRadius = BeystadiumBlock.INNER_DISH_RADIUS * (0.10 + 0.62 * spinRatio);
+                    double baseRadius = innerDishRadius * (0.10 + 0.62 * spinRatio);
                     double flowerWave = spinRatio > 0.28
-                            ? Math.sin(this.spinTicks * (0.10 + spec.speed() * 0.008)) * (0.55 * spinRatio)
+                            ? Math.sin(this.spinTicks * (0.10 + spec.speed() * 0.008)) * (innerDishRadius * 0.21 * spinRatio)
                             : 0.0;
-                    double targetRadius = Math.max(0.12, Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.35, baseRadius + flowerWave));
+                    double targetRadius = Math.max(0.12, Math.min(innerDishRadius - 0.35, baseRadius + flowerWave));
 
                     if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
                         targetRadius = 0.45;
                         targetTan *= 0.55;
                     } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
-                        targetRadius = Math.min(BeystadiumBlock.INNER_DISH_RADIUS - 0.48, 1.85);
+                        targetRadius = Math.min(innerDishRadius - 0.48, innerDishRadius * 0.72);
                         targetTan *= 1.65;
                     }
 
@@ -890,7 +1028,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                         if (foe != null) {
                             Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
                             double foeDist = toFoe.length();
-                            if (foeDist > 0.45 && foeDist < 4.5) {
+                            if (foeDist > 0.45 && foeDist < innerDishRadius * 1.9) {
                                 double hunt = 0.010 + spec.speed() * 0.0010 + spec.attack() * 0.0005;
                                 vel = vel.add(toFoe.x / foeDist * hunt, 0.0, toFoe.z / foeDist * hunt);
                             }
@@ -906,25 +1044,25 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 }
 
                 // Subtle Tornado Ridge friction sparks during a high-RPM PERFECT launch
-                if (launchGradeScale >= 1.3f && spinRatio > 0.65 && dist > 1.75 && this.spinTicks % 6 == 0 && this.level() instanceof ServerLevel sl) {
+                if (launchGradeScale >= 1.3f && spinRatio > 0.65 && dist > innerDishRadius * 0.66 && this.spinTicks % 6 == 0 && this.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.08, this.getZ(), 1, 0.05, 0.02, 0.05, 0.02);
                 }
             } else {
                 // During clash knockback, apply concave gravity inward while letting heavy hits threaten the Ring-Out Pockets
-                double bowlPull = 0.014 * (dist / BeystadiumBlock.INNER_DISH_RADIUS);
+                double bowlPull = 0.014 * (dist / innerDishRadius);
                 vel = vel.add(-rx * bowlPull, 0.0, -rz * bowlPull);
                 // Rim-scrape danger sparks when knocked near the Ring-Out Pocket edge!
-                if (dist > 2.05 && this.spinTicks % 2 == 0 && this.level() instanceof ServerLevel sl) {
+                if (dist > innerDishRadius * 0.77 && this.spinTicks % 2 == 0 && this.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.08, this.getZ(), 2, 0.08, 0.02, 0.08, 0.04);
                 }
             }
 
-            double wallRadius = BeystadiumBlock.INNER_DISH_RADIUS - 0.08;
+            double wallRadius = innerDishRadius - 0.08;
             if (dist >= wallRadius) {
                 double outward = vel.x * rx + vel.z * rz;
                 boolean knockedOutIntoPocket = knockbackTicks > 0
                         && outward > 0.12
-                        && BeystadiumBlock.isInRingOutPocket(dx, dz);
+                        && BeystadiumBlock.isInRingOutPocket(this.level(), stadiumPos, dx, dz);
 
                 if (knockedOutIntoPocket) {
                     this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
@@ -1015,24 +1153,61 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     ) {
         String selfLabel = ownerName + "'s " + getSpec().displayName();
         if (mode == BeystadiumBlock.StadiumMode.PVP) {
-            BeybladeEntity winner = findActiveOpponentInStadium(stadiumPos);
+            BeystadiumBlock stadium = BeystadiumBlock.getStadiumAt(this.level(), stadiumPos);
+            boolean isBrawl = stadium != null && stadium.isBrawlArena();
+            List<BeybladeEntity> remaining = findActiveBeysInStadium(stadiumPos).stream()
+                    .filter(b -> b != this)
+                    .toList();
+
+            // Multi-Blader Brawl: eliminate one by one until ONLY 1 Brawl Champion stands!
+            if (remaining.size() > 1) {
+                String killerLabel = lastAttackerLabel != null ? lastAttackerLabel : "The Arena";
+                announceNearby(Component.literal(
+                        "[BRAWL] " + finishTitle + "! " + selfLabel + " ELIMINATED by " + killerLabel
+                                + "! (" + remaining.size() + " Bladers remain!)"
+                ).withStyle(color, ChatFormatting.BOLD));
+                if (lastAttackerOwner != null) {
+                    for (BeybladeEntity b : remaining) {
+                        if (lastAttackerOwner.equals(b.getOwnerName())) {
+                            b.addResonance(25.0f);
+                            break;
+                        }
+                    }
+                }
+                return;
+            }
+
+            BeybladeEntity winner = remaining.isEmpty() ? null : remaining.getFirst();
             String winnerLabel = winner != null
                     ? winner.getOwnerName() + "'s " + winner.getSpec().displayName()
                     : (lastAttackerLabel != null ? lastAttackerLabel : "Opponent");
-            announceNearby(Component.literal(
-                    "[PVP] " + finishTitle + " (+" + points + " pt" + (points > 1 ? "s" : "") + ")! "
-                            + winnerLabel + " defeats " + selfLabel + "!"
-            ).withStyle(color, ChatFormatting.BOLD));
-            if (stadiumPos != null && (winner != null || lastAttackerOwner != null)
-                    && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
-                String winPlayer = winner != null ? winner.getOwnerName() : lastAttackerOwner;
-                BeystadiumBlockEntity.MatchScoreResult res = stBe.recordRoundWin(winPlayer, this.ownerName, points);
+            if (isBrawl) {
                 announceNearby(Component.literal(
-                        (res.matchWon() ? "🏆 " : "▸ ") + res.summary()
-                ).withStyle(res.matchWon() ? ChatFormatting.GOLD : ChatFormatting.YELLOW, ChatFormatting.BOLD));
-                if (res.matchWon() && this.level() instanceof ServerLevel sl) {
-                    sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, stadiumPos.getX() + 0.5, stadiumPos.getY() + 0.9, stadiumPos.getZ() + 0.5, 40, 1.2, 0.6, 1.2, 0.2);
+                        "[BRAWL] " + finishTitle + "! " + winnerLabel + " knocked out " + selfLabel + "!"
+                ).withStyle(color, ChatFormatting.BOLD));
+                announceNearby(Component.literal(
+                        "🏆 BRAWL CHAMPION: " + winnerLabel + " IS THE LAST BLADER STANDING!!"
+                ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                if (stadiumPos != null && this.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, stadiumPos.getX() + 0.5, stadiumPos.getY() + 1.0, stadiumPos.getZ() + 0.5, 50, 1.8, 0.7, 1.8, 0.22);
                     sl.playSound(null, stadiumPos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
+                }
+            } else {
+                announceNearby(Component.literal(
+                        "[PVP] " + finishTitle + " (+" + points + " pt" + (points > 1 ? "s" : "") + ")! "
+                                + winnerLabel + " defeats " + selfLabel + "!"
+                ).withStyle(color, ChatFormatting.BOLD));
+                if (stadiumPos != null && (winner != null || lastAttackerOwner != null)
+                        && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                    String winPlayer = winner != null ? winner.getOwnerName() : lastAttackerOwner;
+                    BeystadiumBlockEntity.MatchScoreResult res = stBe.recordRoundWin(winPlayer, this.ownerName, points);
+                    announceNearby(Component.literal(
+                            (res.matchWon() ? "🏆 " : "▸ ") + res.summary()
+                    ).withStyle(res.matchWon() ? ChatFormatting.GOLD : ChatFormatting.YELLOW, ChatFormatting.BOLD));
+                    if (res.matchWon() && this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, stadiumPos.getX() + 0.5, stadiumPos.getY() + 0.9, stadiumPos.getZ() + 0.5, 40, 1.2, 0.6, 1.2, 0.2);
+                        sl.playSound(null, stadiumPos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
+                    }
                 }
             }
             if (winner != null) {
@@ -1209,9 +1384,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.entityData.set(DATA_STAMINA, Math.max(5.0f, this.entityData.get(DATA_STAMINA) - siphon * 0.55f));
         }
 
-        double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale * foeOffense * foeFirstStrike * selfDefense
+        // CENTER-STEAL CHALLENGE MOMENTUM: Contenders challenging the Center King pack +16% shove to contest the throne!
+        double selfCenterStealBoost = (this.isCenterContender() && foe.isCenterKing()) ? 1.16 : 1.0;
+        double foeCenterStealBoost = (foe.isCenterContender() && this.isCenterKing()) ? 1.16 : 1.0;
+
+        double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale * foeOffense * foeFirstStrike * foeCenterStealBoost * selfDefense
                 / Math.max(0.75, 0.55 + selfSpec.weight() * 0.065 + selfSpec.defense() * 0.055);
-        double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * selfFirstStrike * foeDefense
+        double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * selfFirstStrike * selfCenterStealBoost * foeDefense
                 / Math.max(0.75, 0.55 + foeSpec.weight() * 0.065 + foeSpec.defense() * 0.055);
 
         double selfLift = computeClashLift(foe.activeSkill, foeCmd);
@@ -1276,7 +1455,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     ) {
         int t = this.skillElapsedTicks;
         double speed = skill.dashSpeed();
-        BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
+        double innerDishRadius = BeystadiumBlock.getInnerDishRadius(this.level(), stadiumPos);
+        BeybladeEntity foe = isCenterContender()
+                ? findCenterKingOrNearestOpponent(stadiumPos)
+                : findActiveOpponentInStadium(stadiumPos);
         Vec3 targetVec = foe != null
                 ? new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ())
                 : new Vec3(-rx * 0.85 + tx * 0.52, 0.0, -rz * 0.85 + tz * 0.52);
@@ -1302,7 +1484,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 // Phase 1 (ticks 1..10): Blast onto upper Tornado Ridge & whip around the rim building insane speed!
                 // Phase 2 (ticks 11..22): Snap straight across the bowl like a lightning bolt into the opponent!
                 if (t <= 10) {
-                    double rimPull = (2.25 - dist) * 0.16;
+                    double rimPull = (innerDishRadius * 0.84 - dist) * 0.16;
                     double whipTan = speed * 1.15;
                     return new Vec3(rx * rimPull + tx * whipTan, vel.y, rz * rimPull + tz * whipTan);
                 } else {
@@ -1348,7 +1530,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 // Phase 1 (ticks 1..11): Tightening left-spin icy vortex spiral closing in!
                 // Phase 2 (ticks 12..22): Rising Metal Dragon Uppercut surge!
                 if (t <= 11) {
-                    double targetR = Math.max(0.55, 2.0 - t * 0.13);
+                    double targetR = Math.max(0.55, innerDishRadius * 0.74 - t * (innerDishRadius * 0.05));
                     double rad = (targetR - dist) * 0.14;
                     double tan = speed * 0.92;
                     return new Vec3(rx * rad + tx * tan, vel.y, rz * rad + tz * tan);
@@ -1421,7 +1603,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             case METEOR_ORBIT -> {
                 // High-speed elliptical comet slingshot (ticks 1..9) -> diagonal meteor dive through center (ticks 10..20)!
                 if (t <= 9) {
-                    double rimPull = (2.10 - dist) * 0.15;
+                    double rimPull = (innerDishRadius * 0.78 - dist) * 0.15;
                     return new Vec3(rx * rimPull + tx * (speed * 1.12), vel.y, rz * rimPull + tz * (speed * 1.12));
                 } else {
                     if (t == 10 && this.level() instanceof ServerLevel sl) {
@@ -1519,9 +1701,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
 
-        // Proactive skill usage based on Beyblade type & Resonance!
+        // Proactive skill usage based on Beyblade type, King-of-Center role & Resonance!
         if (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
-            if (foeDist < 2.4 || this.getResonance() >= 100.0f) {
+            if (isCenterContender() && this.random.nextInt(100) < 55) {
+                // Rival Defense Bot actively charges to STEAL Center Stage!
+                executeBladerCommand(null, BeybladeCommandPayload.CMD_ATTACK, (byte) 0);
+                this.botAiTicks = 18 + this.random.nextInt(12);
+            } else if (foeDist < 2.4 || this.getResonance() >= 100.0f) {
                 byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
                 executeBladerCommand(null, BeybladeCommandPayload.CMD_DEFEND, slot);
                 this.botAiTicks = 20 + this.random.nextInt(14);
@@ -1530,9 +1716,15 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
         } else if (spec.type() == BeybladeCatalog.BeybladeType.STAMINA) {
             byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
-            byte cmd = (foeDist < 1.6 || this.random.nextBoolean())
-                    ? BeybladeCommandPayload.CMD_DEFEND
-                    : BeybladeCommandPayload.CMD_ATTACK;
+            byte cmd;
+            if (isCenterContender()) {
+                // Contender Stamina Bot favors Steal Attack to pry the Center King off the spot!
+                cmd = this.random.nextInt(100) < 70 ? BeybladeCommandPayload.CMD_ATTACK : BeybladeCommandPayload.CMD_DEFEND;
+            } else {
+                cmd = (foeDist < 1.6 || this.random.nextBoolean())
+                        ? BeybladeCommandPayload.CMD_DEFEND
+                        : BeybladeCommandPayload.CMD_ATTACK;
+            }
             executeBladerCommand(null, cmd, slot);
             this.botAiTicks = 18 + this.random.nextInt(12);
         } else {
@@ -1545,23 +1737,30 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private Vec3 applyAntiOverlapSeparation(Vec3 vel) {
         List<BeybladeEntity> overlapping = this.level().getEntitiesOfClass(
                 BeybladeEntity.class,
-                this.getBoundingBox().inflate(0.12),
+                this.getBoundingBox().inflate(0.22),
                 other -> other != this && other.isAlive() && other.getSpinState() != STATE_BURST && other.getSpinState() != STATE_STOP
         );
         if (overlapping.isEmpty()) {
             return vel;
         }
-        BeybladeEntity other = overlapping.getFirst();
-        double sx = this.getX() - other.getX();
-        double sz = this.getZ() - other.getZ();
-        double d = Math.hypot(sx, sz);
-        if (d < 0.44) {
-            double nx = d > 1e-3 ? (sx / d) : Math.cos(this.getId() * 1.7 + this.spinTicks * 0.4);
-            double nz = d > 1e-3 ? (sz / d) : Math.sin(this.getId() * 1.7 + this.spinTicks * 0.4);
-            double push = (0.44 - d) * 0.22;
-            return vel.add(nx * push, 0.0, nz * push);
+        double addX = 0.0;
+        double addZ = 0.0;
+        for (BeybladeEntity other : overlapping) {
+            double sx = this.getX() - other.getX();
+            double sz = this.getZ() - other.getZ();
+            double d = Math.hypot(sx, sz);
+            // Enforce strict single-occupant Center Stage: non-kings cannot passively park on top of the Center King!
+            double minSep = (other.isCenterKing() && !this.isCenterKing() && this.getActiveCommand() != BeybladeCommandPayload.CMD_ATTACK)
+                    ? 0.62 : 0.46;
+            if (d < minSep) {
+                double nx = d > 1e-3 ? (sx / d) : Math.cos(this.getId() * 1.7 + this.spinTicks * 0.4);
+                double nz = d > 1e-3 ? (sz / d) : Math.sin(this.getId() * 1.7 + this.spinTicks * 0.4);
+                double push = (minSep - d) * 0.24;
+                addX += nx * push;
+                addZ += nz * push;
+            }
         }
-        return vel;
+        return vel.add(addX, 0.0, addZ);
     }
 
     private void syncBurstClicksFromHealth(BeybladeCatalog.BeybladeSpec self, float health) {
@@ -1600,6 +1799,19 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             double tz
     ) {
         int t = this.skillElapsedTicks;
+        // If another Beyblade currently owns Center Stage, a Contender's Defense Skill drives to pry them off the spot!
+        if (isCenterContender()) {
+            BeybladeEntity king = findCenterKingOrNearestOpponent(stadiumPos);
+            if (king != null && t >= 4 && t <= 14) {
+                Vec3 toKing = new Vec3(king.getX() - this.getX(), 0.0, king.getZ() - this.getZ());
+                double kDist = toKing.length();
+                if (kDist > 0.28) {
+                    return new Vec3(toKing.x / kDist * 0.22, vel.y, toKing.z / kDist * 0.22);
+                }
+            }
+            double rad = (0.95 - dist) * 0.14;
+            return new Vec3(rx * rad + tx * 0.16, vel.y, rz * rad + tz * 0.16);
+        }
         return switch (skill.style()) {
             case SUCTION_ANCHOR -> {
                 // Orb Egis Quest Suction dead-center lock OR Emperor Forneus tight Emperor Drift sweep!
@@ -1693,6 +1905,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         Vector3f c1 = rgbToVec(spec.primaryTrailRgb());
         Vector3f c2 = rgbToVec(spec.secondaryTrailRgb());
+
+        // Golden King-of-Center crown ring aura spinning around the sole Center Stage holder!
+        if (isCenterKing() && this.tickCount % 3 == 0) {
+            DustParticleOptions goldRing = new DustParticleOptions(new Vector3f(1.0f, 0.84f, 0.22f), 1.05f);
+            double a = this.tickCount * 0.65;
+            this.level().addParticle(goldRing, this.getX() + Math.cos(a) * 0.44, this.getY() + 0.08, this.getZ() + Math.sin(a) * 0.44, 0.0, 0.01, 0.0);
+            this.level().addParticle(goldRing, this.getX() - Math.cos(a) * 0.44, this.getY() + 0.08, this.getZ() - Math.sin(a) * 0.44, 0.0, 0.01, 0.0);
+        }
 
         if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
             BeybladeCatalog.BeybladeSkill curSkill = spec.getAttackSkill(Math.max(0, skillIdx));

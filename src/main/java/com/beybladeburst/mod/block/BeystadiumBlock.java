@@ -76,6 +76,20 @@ public class BeystadiumBlock extends Block implements EntityBlock {
     public static final double POCKET_RINGOUT_RADIUS = 2.82;
     public static final double ARENA_SEARCH_RADIUS = 3.85;
 
+    public static final float BRAWL_VISUAL_SCALE = 4.05f;
+    public static final double BRAWL_INNER_DISH_RADIUS = 4.25;
+    public static final double BRAWL_POCKET_RINGOUT_RADIUS = 4.45;
+    public static final double BRAWL_SEARCH_RADIUS = 5.85;
+    public static final int BRAWL_MAX_PLAYERS = 6;
+
+    private final int halfSpan;
+    private final float visualScale;
+    private final double innerDishRadius;
+    private final double pocketRingoutRadius;
+    private final double searchRadius;
+    private final int maxPlayers;
+    private final boolean brawlArena;
+
     private static final List<String> BOT_SPARRING_IDS = List.of(
             "victory_valkyrie_boost_variable",
             "lost_longinus_nine_spiral",
@@ -98,22 +112,95 @@ public class BeystadiumBlock extends Block implements EntityBlock {
     private static final VoxelShape CENTER_PIT_SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 2.8, 16.0);
 
     public BeystadiumBlock(Properties properties) {
+        this(properties, BeystadiumPartBlock.HALF_SPAN, VISUAL_SCALE, INNER_DISH_RADIUS, POCKET_RINGOUT_RADIUS, ARENA_SEARCH_RADIUS, 2, false);
+    }
+
+    public BeystadiumBlock(
+            Properties properties,
+            int halfSpan,
+            float visualScale,
+            double innerDishRadius,
+            double pocketRingoutRadius,
+            double searchRadius,
+            int maxPlayers,
+            boolean brawlArena
+    ) {
         super(properties);
+        this.halfSpan = halfSpan;
+        this.visualScale = visualScale;
+        this.innerDishRadius = innerDishRadius;
+        this.pocketRingoutRadius = pocketRingoutRadius;
+        this.searchRadius = searchRadius;
+        this.maxPlayers = maxPlayers;
+        this.brawlArena = brawlArena;
         this.registerDefaultState(this.stateDefinition.any().setValue(MODE, StadiumMode.NONE));
     }
 
-    public static boolean isFootprintOffset(int dx, int dz) {
+    public int getHalfSpan() {
+        return halfSpan;
+    }
+
+    public float getVisualScale() {
+        return visualScale;
+    }
+
+    public double getInnerDishRadius() {
+        return innerDishRadius;
+    }
+
+    public double getPocketRingoutRadius() {
+        return pocketRingoutRadius;
+    }
+
+    public double getSearchRadius() {
+        return searchRadius;
+    }
+
+    public int getMaxPlayers() {
+        return maxPlayers;
+    }
+
+    public boolean isBrawlArena() {
+        return brawlArena;
+    }
+
+    public boolean isFootprintOffset(int dx, int dz) {
         int ax = Math.abs(dx);
         int az = Math.abs(dz);
-        return ax <= BeystadiumPartBlock.HALF_SPAN
-                && az <= BeystadiumPartBlock.HALF_SPAN
-                && !(ax == BeystadiumPartBlock.HALF_SPAN && az == BeystadiumPartBlock.HALF_SPAN);
+        if (ax > halfSpan || az > halfSpan) {
+            return false;
+        }
+        if (brawlArena) {
+            return (ax + az) <= (halfSpan * 2 - 2);
+        }
+        return !(ax == halfSpan && az == halfSpan);
+    }
+
+    public static BeystadiumBlock getStadiumAt(Level level, BlockPos centerPos) {
+        if (level == null || centerPos == null) {
+            return null;
+        }
+        return level.getBlockState(centerPos).getBlock() instanceof BeystadiumBlock st ? st : null;
+    }
+
+    public static double getInnerDishRadius(Level level, BlockPos centerPos) {
+        BeystadiumBlock st = getStadiumAt(level, centerPos);
+        return st != null ? st.innerDishRadius : INNER_DISH_RADIUS;
     }
 
     public static AABB getArenaBox(BlockPos centerPos) {
         return new AABB(
                 centerPos.getX() - 3.6, centerPos.getY() - 0.5, centerPos.getZ() - 3.6,
                 centerPos.getX() + 4.6, centerPos.getY() + 2.5, centerPos.getZ() + 4.6
+        );
+    }
+
+    public static AABB getArenaBox(Level level, BlockPos centerPos) {
+        BeystadiumBlock st = getStadiumAt(level, centerPos);
+        double pad = st != null ? (st.halfSpan + 0.7) : 3.6;
+        return new AABB(
+                centerPos.getX() - pad, centerPos.getY() - 0.5, centerPos.getZ() - pad,
+                centerPos.getX() + 1.0 + pad, centerPos.getY() + 2.8, centerPos.getZ() + 1.0 + pad
         );
     }
 
@@ -132,16 +219,22 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                     return center;
                 }
             }
+            if (st.getBlock() instanceof BrawlStadiumPartBlock) {
+                BlockPos center = BrawlStadiumPartBlock.getCenterPos(probe, st);
+                if (level.getBlockState(center).getBlock() instanceof BeystadiumBlock) {
+                    return center;
+                }
+            }
         }
-        // Radius fallback for Beyblades flying just above the outer rim
+        // Radius fallback for Beyblades flying just above the outer rim (covers both 7x7 and 11x11 arenas)
         for (int dy = -2; dy <= 1; dy++) {
-            for (int dx = -4; dx <= 4; dx++) {
-                for (int dz = -4; dz <= 4; dz++) {
+            for (int dx = -6; dx <= 6; dx++) {
+                for (int dz = -6; dz <= 6; dz++) {
                     BlockPos p = base.offset(dx, dy, dz);
-                    if (level.getBlockState(p).getBlock() instanceof BeystadiumBlock) {
+                    if (level.getBlockState(p).getBlock() instanceof BeystadiumBlock stadium) {
                         double cx = p.getX() + 0.5;
                         double cz = p.getZ() + 0.5;
-                        if (Math.hypot(pos.x - cx, pos.z - cz) <= ARENA_SEARCH_RADIUS) {
+                        if (Math.hypot(pos.x - cx, pos.z - cz) <= stadium.searchRadius) {
                             return p;
                         }
                     }
@@ -175,8 +268,9 @@ public class BeystadiumBlock extends Block implements EntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Level level = context.getLevel();
         BlockPos origin = context.getClickedPos();
-        for (int dx = -BeystadiumPartBlock.HALF_SPAN; dx <= BeystadiumPartBlock.HALF_SPAN; dx++) {
-            for (int dz = -BeystadiumPartBlock.HALF_SPAN; dz <= BeystadiumPartBlock.HALF_SPAN; dz++) {
+        int size = halfSpan * 2 + 1;
+        for (int dx = -halfSpan; dx <= halfSpan; dx++) {
+            for (int dz = -halfSpan; dz <= halfSpan; dz++) {
                 if ((dx == 0 && dz == 0) || !isFootprintOffset(dx, dz)) {
                     continue;
                 }
@@ -184,8 +278,9 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 if (!level.getBlockState(target).canBeReplaced(context)) {
                     Player player = context.getPlayer();
                     if (player != null && !level.isClientSide) {
+                        String arenaName = brawlArena ? "WBBA 6-Player Brawl Stadium" : "WBBA Tournament Beystadium";
                         player.displayClientMessage(
-                                Component.literal("Need a clear 7x7 area to place the WBBA Tournament Beystadium!")
+                                Component.literal("Need a clear " + size + "x" + size + " area to place the " + arenaName + "!")
                                         .withStyle(ChatFormatting.RED),
                                 true
                         );
@@ -203,16 +298,20 @@ public class BeystadiumBlock extends Block implements EntityBlock {
         if (level.isClientSide) {
             return;
         }
-        BlockState partBase = ModBlocks.WBBA_BEYSTADIUM_PART.get().defaultBlockState();
-        for (int dx = -BeystadiumPartBlock.HALF_SPAN; dx <= BeystadiumPartBlock.HALF_SPAN; dx++) {
-            for (int dz = -BeystadiumPartBlock.HALF_SPAN; dz <= BeystadiumPartBlock.HALF_SPAN; dz++) {
+        BlockState partBase = brawlArena
+                ? ModBlocks.WBBA_BRAWL_STADIUM_PART.get().defaultBlockState()
+                : ModBlocks.WBBA_BEYSTADIUM_PART.get().defaultBlockState();
+        for (int dx = -halfSpan; dx <= halfSpan; dx++) {
+            for (int dz = -halfSpan; dz <= halfSpan; dz++) {
                 if ((dx == 0 && dz == 0) || !isFootprintOffset(dx, dz)) {
                     continue;
                 }
                 BlockPos target = pos.offset(dx, 0, dz);
-                BlockState part = partBase
-                        .setValue(BeystadiumPartBlock.OFFSET_X, dx + BeystadiumPartBlock.HALF_SPAN)
-                        .setValue(BeystadiumPartBlock.OFFSET_Z, dz + BeystadiumPartBlock.HALF_SPAN);
+                BlockState part = brawlArena
+                        ? partBase.setValue(BrawlStadiumPartBlock.OFFSET_X, dx + BrawlStadiumPartBlock.HALF_SPAN)
+                                  .setValue(BrawlStadiumPartBlock.OFFSET_Z, dz + BrawlStadiumPartBlock.HALF_SPAN)
+                        : partBase.setValue(BeystadiumPartBlock.OFFSET_X, dx + BeystadiumPartBlock.HALF_SPAN)
+                                  .setValue(BeystadiumPartBlock.OFFSET_Z, dz + BeystadiumPartBlock.HALF_SPAN);
                 level.setBlock(target, part, Block.UPDATE_ALL);
             }
         }
@@ -221,13 +320,14 @@ public class BeystadiumBlock extends Block implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide) {
-            for (int dx = -BeystadiumPartBlock.HALF_SPAN; dx <= BeystadiumPartBlock.HALF_SPAN; dx++) {
-                for (int dz = -BeystadiumPartBlock.HALF_SPAN; dz <= BeystadiumPartBlock.HALF_SPAN; dz++) {
+            for (int dx = -halfSpan; dx <= halfSpan; dx++) {
+                for (int dz = -halfSpan; dz <= halfSpan; dz++) {
                     if ((dx == 0 && dz == 0) || !isFootprintOffset(dx, dz)) {
                         continue;
                     }
                     BlockPos target = pos.offset(dx, 0, dz);
-                    if (level.getBlockState(target).getBlock() instanceof BeystadiumPartBlock) {
+                    Block b = level.getBlockState(target).getBlock();
+                    if ((brawlArena && b instanceof BrawlStadiumPartBlock) || (!brawlArena && b instanceof BeystadiumPartBlock)) {
                         level.removeBlock(target, false);
                     }
                 }
@@ -258,7 +358,7 @@ public class BeystadiumBlock extends Block implements EntityBlock {
             if (current == StadiumMode.TRAINING) {
                 List<BeybladeEntity> active = level.getEntitiesOfClass(
                         BeybladeEntity.class,
-                        getArenaBox(centerPos),
+                        getArenaBox(level, centerPos),
                         b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
                 );
                 if (!active.isEmpty()) {
@@ -282,15 +382,15 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 return InteractionResult.CONSUME;
             }
 
-            // SHIFT + RIGHT-CLICK (empty hand) on a PVP stadium spawns (or dismisses a lone waiting) WBBA AI Sparring Bot!
+            // SHIFT + RIGHT-CLICK (empty hand) on a PVP stadium spawns WBBA AI Sparring Bots (1 on Standard, up to 5 on 6-Player Brawl)!
             if (current == StadiumMode.PVP && player.isShiftKeyDown() && main.isEmpty()) {
                 List<BeybladeEntity> active = level.getEntitiesOfClass(
                         BeybladeEntity.class,
-                        getArenaBox(centerPos),
+                        getArenaBox(level, centerPos),
                         b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
                 );
-                boolean botAlreadyActive = active.stream().anyMatch(BeybladeEntity::isAiBot);
-                if (botAlreadyActive && active.size() == 1) {
+                long botCount = active.stream().filter(BeybladeEntity::isAiBot).count();
+                if (!brawlArena && botCount > 0 && active.size() == 1) {
                     active.getFirst().discard();
                     level.playSound(null, centerPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.6f, 0.75f);
                     player.displayClientMessage(
@@ -299,9 +399,12 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                     );
                     return InteractionResult.CONSUME;
                 }
-                if (botAlreadyActive || active.size() >= 2) {
+                int maxBots = brawlArena ? (maxPlayers - 1) : 1;
+                if (botCount >= maxBots || active.size() >= maxPlayers) {
                     player.displayClientMessage(
-                            Component.literal("PVP Stadium already has an active opponent!").withStyle(ChatFormatting.RED),
+                            Component.literal(brawlArena
+                                    ? "6-Player Brawl Arena has " + active.size() + "/" + maxPlayers + " Bladers! Launch yours or Right-Click empty hand to clear!"
+                                    : "PVP Stadium already has an active opponent!").withStyle(ChatFormatting.RED),
                             true
                     );
                     return InteractionResult.CONSUME;
@@ -313,31 +416,37 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 BeybladeCatalog.BeybladeSpec botSpec = BeybladeCatalog.getOrDefault(BOT_SPARRING_IDS.get(pickIdx));
                 BeybladeEntity bot = ModEntities.BEYBLADE.get().create(level);
                 if (bot != null) {
-                    double angle = (pickIdx * 1.35) % (Math.PI * 2.0);
-                    double dropR = botSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.65 : 1.45;
+                    double angle = brawlArena
+                            ? Math.toRadians(active.size() * 60.0 + 30.0)
+                            : ((pickIdx * 1.35) % (Math.PI * 2.0));
+                    double dropR = botSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE
+                            ? Math.min(1.85, innerDishRadius * 0.34)
+                            : innerDishRadius * 0.56;
                     double sx = centerPos.getX() + 0.5 + Math.cos(angle) * dropR;
                     double sz = centerPos.getZ() + 0.5 + Math.sin(angle) * dropR;
-                    double sy = centerPos.getY() + getBowlFloorY(dropR) + 0.35;
+                    double sy = centerPos.getY() + getBowlFloorY(level, centerPos, dropR) + 0.35;
                     double spinSign = botSpec.leftSpin() ? -1.0 : 1.0;
                     double tx = -Math.sin(angle) * spinSign;
                     double tz = Math.cos(angle) * spinSign;
                     double spd = botSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.09 : 0.17;
+                    String botName = brawlArena ? ("WBBA Bot #" + (botCount + 1)) : "WBBA Bot";
                     bot.setPos(sx, sy, sz);
-                    bot.initializeBotLaunch(botSpec, new Vec3(tx * spd, -0.05, tz * spd), "WBBA Bot");
+                    bot.initializeBotLaunch(botSpec, new Vec3(tx * spd, -0.05, tz * spd), botName);
                     level.addFreshEntity(bot);
                     level.playSound(null, centerPos, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.85f, 1.35f);
+                    String slotsTag = brawlArena ? (" [" + (active.size() + 1) + "/" + maxPlayers + "]") : "";
                     bot.announceNearby(Component.literal(
-                            "★ WBBA BOT CHALLENGER: " + botSpec.displayName() + " (" + botSpec.type().label() + ") entered the arena! Launch yours!"
+                            "★ " + botName + ": " + botSpec.displayName() + " (" + botSpec.type().label() + ") entered the arena" + slotsTag + "!"
                     ).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
                 }
                 return InteractionResult.CONSUME;
             }
 
-            // Prevent accidental mode toggle mid-PVP battle; dismiss lone waiting AI Bot cleanly when switching out of PVP!
+            // Prevent accidental mode toggle mid-PVP battle; dismiss waiting AI Bots cleanly when switching out of PVP!
             if (current == StadiumMode.PVP) {
                 List<BeybladeEntity> pvpActive = level.getEntitiesOfClass(
                         BeybladeEntity.class,
-                        getArenaBox(centerPos),
+                        getArenaBox(level, centerPos),
                         b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
                 );
                 boolean hasPlayerBey = pvpActive.stream().anyMatch(b -> !b.isAiBot());
@@ -362,9 +471,14 @@ public class BeystadiumBlock extends Block implements EntityBlock {
             }
             level.playSound(null, centerPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.65f, next == StadiumMode.PVP ? 1.35f : 1.0f);
 
-            Component msg = next == StadiumMode.PVP
-                    ? Component.literal("Stadium Mode: PVP (First to 3 pts! Shift+Empty-Hand click to summon WBBA Bot!)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                    : Component.literal("Stadium Mode: TRAINING (Stamina Test — Right-Click stadium to stop)").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
+            Component msg;
+            if (next == StadiumMode.PVP) {
+                msg = brawlArena
+                        ? Component.literal("Brawl Arena Mode: 6-PLAYER BRAWL (Up to 6 Bladers! Shift+Empty-Hand click to add Bots!)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                        : Component.literal("Stadium Mode: PVP (First to 3 pts! Shift+Empty-Hand click to summon WBBA Bot!)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+            } else {
+                msg = Component.literal("Stadium Mode: TRAINING (Stamina Test — Right-Click stadium to stop)").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
+            }
             player.displayClientMessage(msg, true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
@@ -372,8 +486,13 @@ public class BeystadiumBlock extends Block implements EntityBlock {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.beybladeburst.stadium").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("tooltip.beybladeburst.stadium_modes").withStyle(ChatFormatting.GRAY));
+        if (brawlArena) {
+            tooltip.add(Component.translatable("tooltip.beybladeburst.brawl_stadium").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("tooltip.beybladeburst.brawl_stadium_modes").withStyle(ChatFormatting.GRAY));
+        } else {
+            tooltip.add(Component.translatable("tooltip.beybladeburst.stadium").withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("tooltip.beybladeburst.stadium_modes").withStyle(ChatFormatting.GRAY));
+        }
     }
 
     public static double getBowlFloorY(double distFromCenter) {
@@ -381,11 +500,33 @@ public class BeystadiumBlock extends Block implements EntityBlock {
         return 0.185 + 0.29 * (norm * norm);
     }
 
+    public static double getBowlFloorY(Level level, BlockPos centerPos, double distFromCenter) {
+        BeystadiumBlock st = getStadiumAt(level, centerPos);
+        double innerR = st != null ? st.innerDishRadius : INNER_DISH_RADIUS;
+        double depth = (st != null && st.brawlArena) ? 0.39 : 0.29;
+        double norm = Math.min(1.05, Math.max(0.0, distFromCenter / innerR));
+        return 0.195 + depth * (norm * norm);
+    }
+
     public static boolean isInRingOutPocket(double dx, double dz) {
         double deg = (Math.toDegrees(Math.atan2(dx, -dz)) + 360.0) % 360.0;
         return Math.abs(angleDiff(deg, 45.0)) < 22.0
                 || Math.abs(angleDiff(deg, 180.0)) < 22.0
                 || Math.abs(angleDiff(deg, 315.0)) < 22.0;
+    }
+
+    public static boolean isInRingOutPocket(Level level, BlockPos centerPos, double dx, double dz) {
+        BeystadiumBlock st = getStadiumAt(level, centerPos);
+        if (st != null && st.brawlArena) {
+            double deg = (Math.toDegrees(Math.atan2(dx, -dz)) + 360.0) % 360.0;
+            for (int p = 0; p < 6; p++) {
+                if (Math.abs(angleDiff(deg, 30.0 + p * 60.0)) < 15.0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return isInRingOutPocket(dx, dz);
     }
 
     private static double angleDiff(double a, double b) {

@@ -5,6 +5,7 @@ import com.beybladeburst.mod.block.BeyLauncherWorkbenchBlock;
 import com.beybladeburst.mod.block.BeybladeWorkbenchBlock;
 import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.block.BeystadiumPartBlock;
+import com.beybladeburst.mod.block.BrawlStadiumPartBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.PushReaction;
@@ -30,6 +31,36 @@ public final class ModBlocks {
                     .strength(1.5f, 6.0f)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> 5)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .noOcclusion())
+    );
+
+    public static final DeferredBlock<BeystadiumBlock> WBBA_BRAWL_STADIUM = BLOCKS.register(
+            "wbba_brawl_stadium",
+            () -> new BeystadiumBlock(
+                    BlockBehaviour.Properties.of()
+                            .strength(2.0f, 8.0f)
+                            .sound(SoundType.METAL)
+                            .lightLevel(state -> 9)
+                            .pushReaction(PushReaction.BLOCK)
+                            .noOcclusion(),
+                    BrawlStadiumPartBlock.HALF_SPAN,
+                    BeystadiumBlock.BRAWL_VISUAL_SCALE,
+                    BeystadiumBlock.BRAWL_INNER_DISH_RADIUS,
+                    BeystadiumBlock.BRAWL_POCKET_RINGOUT_RADIUS,
+                    BeystadiumBlock.BRAWL_SEARCH_RADIUS,
+                    BeystadiumBlock.BRAWL_MAX_PLAYERS,
+                    true
+            )
+    );
+
+    public static final DeferredBlock<BrawlStadiumPartBlock> WBBA_BRAWL_STADIUM_PART = BLOCKS.register(
+            "wbba_brawl_stadium_part",
+            () -> new BrawlStadiumPartBlock(BlockBehaviour.Properties.of()
+                    .strength(2.0f, 8.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> 6)
                     .pushReaction(PushReaction.BLOCK)
                     .noLootTable()
                     .noOcclusion())

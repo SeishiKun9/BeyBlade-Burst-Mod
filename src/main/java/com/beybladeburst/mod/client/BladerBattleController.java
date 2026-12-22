@@ -56,22 +56,35 @@ public final class BladerBattleController {
         return list.isEmpty() ? null : list.getFirst();
     }
 
-    private static BeybladeEntity findActiveOpponentBey(Minecraft mc, BeybladeEntity ownBey) {
+    private static List<BeybladeEntity> findActiveOpponents(Minecraft mc, BeybladeEntity ownBey) {
         if (mc.level == null || ownBey == null) {
-            return null;
+            return List.of();
         }
         BlockPos pos = BeystadiumBlock.findStadiumCenter(mc.level, ownBey.position());
         if (pos == null) {
-            return null;
+            return List.of();
         }
-        List<BeybladeEntity> foes = mc.level.getEntitiesOfClass(
+        return mc.level.getEntitiesOfClass(
                 BeybladeEntity.class,
-                BeystadiumBlock.getArenaBox(pos),
+                BeystadiumBlock.getArenaBox(mc.level, pos),
                 b -> b != ownBey && b.isAlive()
                         && b.getSpinState() != BeybladeEntity.STATE_STOP
                         && b.getSpinState() != BeybladeEntity.STATE_BURST
         );
-        return foes.isEmpty() ? null : foes.getFirst();
+    }
+
+    private static BeybladeEntity findActiveOpponentBey(Minecraft mc, BeybladeEntity ownBey) {
+        List<BeybladeEntity> foes = findActiveOpponents(mc, ownBey);
+        BeybladeEntity nearest = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (BeybladeEntity f : foes) {
+            double dSq = ownBey.distanceToSqr(f);
+            if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                nearest = f;
+            }
+        }
+        return nearest;
     }
 
     private static BeystadiumBlock.StadiumMode getModeForBey(Minecraft mc, BeybladeEntity bey) {
@@ -293,7 +306,8 @@ public final class BladerBattleController {
         int auraPrimary = 0xFF000000 | spec.primaryTrailRgb();
         int auraSecondary = 0xFF000000 | spec.secondaryTrailRgb();
 
-        // Top-Center Minecraft BossBar for PvP Opponent Beyblade + Real-Time Skill Telegraph!
+        // Top-Center Minecraft BossBar for PvP Opponent Beyblade + Real-Time Skill Telegraph (shows N/6 LEFT in Brawl!)
+        List<BeybladeEntity> allFoes = findActiveOpponents(mc, bey);
         BeybladeEntity foe = findActiveOpponentBey(mc, bey);
         if (foe != null) {
             BeybladeCatalog.BeybladeSpec foeSpec = foe.getSpec();
@@ -316,7 +330,9 @@ public final class BladerBattleController {
                 teleColor = 0xFF78FF88;
             }
 
-            String foeTitle = "VS " + (foe.isAiBot() ? "[BOT] " : "") + foeSpec.displayName() + "  HP " + Math.round(foeHpRatio * 100.0f) + "%";
+            String brawlTag = allFoes.size() > 1 ? (" [" + (allFoes.size() + 1) + " LEFT]") : "";
+            String kingTag = foe.isCenterKing() ? " 👑" : "";
+            String foeTitle = "VS " + (foe.isAiBot() ? "[BOT] " : "") + foeSpec.displayName() + kingTag + "  HP " + Math.round(foeHpRatio * 100.0f) + "%" + brawlTag;
             int bossW = Math.max(204, Math.max(font.width(foeTitle) + 8, telegraph != null ? font.width(telegraph) + 8 : 0));
             int bx = (sw - bossW) / 2;
             int by = 8;
@@ -347,10 +363,20 @@ public final class BladerBattleController {
         // Outer Minecraft-style stone/obsidian hotbar & status frame (glows gold when Resonance 100% Awakened!)
         McUiHelper.drawHudFrame(gg, startX - 5, statusY - 4, totalW + 10, statusH + cardH + 20, awakenedReady ? 0xFFFFCC33 : 0xFF7A7A7A);
 
-        // Header line: Mode + Beyblade Name + Type
-        String modeLabel = (mode == BeystadiumBlock.StadiumMode.PVP ? "PVP" : "TRAINING")
-                + " • " + spec.type().label().toUpperCase();
-        int modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF6464 : 0xFF66EE66;
+        // Header line: Mode + King-of-Center Stage badge + Beyblade Name
+        String modeLabel;
+        int modeColor;
+        if (bey.isCenterKing()) {
+            modeLabel = "👑 CENTER KING (DEFEND!)";
+            modeColor = 0xFFFFD844;
+        } else if (bey.isCenterContender()) {
+            modeLabel = "⚔ STEAL CENTER! [1]";
+            modeColor = 0xFFFF9844;
+        } else {
+            modeLabel = (mode == BeystadiumBlock.StadiumMode.PVP ? (allFoes.size() > 1 ? "BRAWL" : "PVP") : "TRAINING")
+                    + " • " + spec.type().label().toUpperCase();
+            modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF6464 : 0xFF66EE66;
+        }
         gg.drawString(font, modeLabel, startX, statusY, modeColor, true);
 
         String beyTitle = spec.displayName();
