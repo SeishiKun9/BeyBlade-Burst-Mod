@@ -13,10 +13,10 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.List;
 
 /**
- * Client-to-server Blader battle command packet sent while a player owns an active Beyblade
- * spinning inside a TRAINING or PVP WBBA Beystadium.
+ * Client-to-server Blader battle command packet supporting real-time 1=Attack (with unique per-Beyblade skills),
+ * 2=Defend (with future Stamina/Defense skills), 3=Evade, and Training recall.
  */
-public record BeybladeCommandPayload(byte command) implements CustomPacketPayload {
+public record BeybladeCommandPayload(byte command, byte skillIndex) implements CustomPacketPayload {
     public static final byte CMD_ATTACK = 1;
     public static final byte CMD_DEFEND = 2;
     public static final byte CMD_EVADE = 3;
@@ -29,8 +29,14 @@ public record BeybladeCommandPayload(byte command) implements CustomPacketPayloa
             StreamCodec.composite(
                     ByteBufCodecs.BYTE,
                     BeybladeCommandPayload::command,
+                    ByteBufCodecs.BYTE,
+                    BeybladeCommandPayload::skillIndex,
                     BeybladeCommandPayload::new
             );
+
+    public BeybladeCommandPayload(byte command) {
+        this(command, (byte) 0);
+    }
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -48,7 +54,7 @@ public record BeybladeCommandPayload(byte command) implements CustomPacketPayloa
                     bey -> bey.isOwnedBy(player.getUUID()) && bey.isActiveInStadium()
             );
             if (!owned.isEmpty()) {
-                owned.getFirst().executeBladerCommand(player, payload.command());
+                owned.getFirst().executeBladerCommand(player, payload.command(), payload.skillIndex());
             }
         });
     }

@@ -4,6 +4,7 @@ import com.beybladeburst.mod.BeybladeBurstMod;
 import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.entity.BeybladeEntity;
 import com.beybladeburst.mod.network.BeybladeCommandPayload;
+import com.beybladeburst.mod.registry.BeybladeCatalog;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -26,12 +27,19 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * Replaces ordinary Minecraft movement, hotbar, and interaction controls with pure
- * Blader Battle Controls (ATTACK / DEFEND / EVADE) whenever the local player has an
- * active Beyblade spinning inside a TRAINING or PVP WBBA Beystadium.
+ * Replaces ordinary Minecraft controls with real-time Blader Battle Controls:
+ *   1 = ATTACK  (for Attack / Stamina types, instantly opens that Beyblade's 3 unique anime skills -> press 1/2/3!)
+ *   2 = DEFEND  (instant Counter-Guard; for future Stamina / Defense types, opens their Defend skills!)
+ *   3 = EVADE   (instant Perfect Evade sidestep!)
+ * Right-Click and Space always fire instant Defend/Evade even if a skill bar is open so real-time prediction never stalls.
  */
 @EventBusSubscriber(modid = BeybladeBurstMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class BladerBattleController {
+    private static final int MENU_ROOT = 0;
+    private static final int MENU_ATTACK_SKILLS = 1;
+    private static final int MENU_DEFEND_SKILLS = 2;
+
+    private static int activeMenu = MENU_ROOT;
     private static boolean prevJumpDown = false;
     private static boolean prevShiftDown = false;
 
@@ -66,6 +74,43 @@ public final class BladerBattleController {
         }
     }
 
+    private static void triggerSlotInput(BeybladeEntity bey, int slotIndex) {
+        BeybladeCatalog.BeybladeSpec spec = bey.getSpec();
+        if (activeMenu == MENU_ATTACK_SKILLS) {
+            List<BeybladeCatalog.BeybladeSkill> skills = spec.attackSkills();
+            if (slotIndex >= 0 && slotIndex < skills.size()) {
+                PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_ATTACK, (byte) slotIndex));
+                activeMenu = MENU_ROOT;
+            }
+            return;
+        }
+        if (activeMenu == MENU_DEFEND_SKILLS) {
+            List<BeybladeCatalog.BeybladeSkill> skills = spec.defendSkills();
+            if (slotIndex >= 0 && slotIndex < skills.size()) {
+                PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_DEFEND, (byte) slotIndex));
+                activeMenu = MENU_ROOT;
+            }
+            return;
+        }
+
+        // Root battle controls: 1 = Attack, 2 = Defend, 3 = Evade
+        if (slotIndex == 0) {
+            if (spec.type().hasAttackSkills() && !spec.attackSkills().isEmpty()) {
+                activeMenu = MENU_ATTACK_SKILLS;
+            } else {
+                PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_ATTACK, (byte) 0));
+            }
+        } else if (slotIndex == 1) {
+            if (spec.type().hasDefendSkills() && !spec.defendSkills().isEmpty()) {
+                activeMenu = MENU_DEFEND_SKILLS;
+            } else {
+                PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_DEFEND, (byte) 0));
+            }
+        } else if (slotIndex == 2) {
+            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_EVADE, (byte) 0));
+        }
+    }
+
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -76,12 +121,12 @@ public final class BladerBattleController {
         }
         BeybladeEntity bey = findActiveBattleBey(mc);
         if (bey == null) {
+            activeMenu = MENU_ROOT;
             prevJumpDown = false;
             prevShiftDown = false;
             return;
         }
 
-        // Lock player in Blader stance at the stadium rim (no WASD walking, jumping, or crouching)
         Input input = event.getInput();
         input.forwardImpulse = 0.0f;
         input.leftImpulse = 0.0f;
@@ -94,13 +139,15 @@ public final class BladerBattleController {
 
         boolean jumpDown = mc.options.keyJump.isDown();
         if (jumpDown && !prevJumpDown) {
-            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_EVADE));
+            activeMenu = MENU_ROOT;
+            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_EVADE, (byte) 0));
         }
         prevJumpDown = jumpDown;
 
         boolean shiftDown = mc.options.keyShift.isDown();
         if (shiftDown && !prevShiftDown) {
-            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_STOP_TRAINING));
+            activeMenu = MENU_ROOT;
+            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_STOP_TRAINING, (byte) 0));
         }
         prevShiftDown = shiftDown;
     }
@@ -116,14 +163,15 @@ public final class BladerBattleController {
             return;
         }
 
-        // Cancel all ordinary block breaking, placing, swinging, and picking
         event.setCanceled(true);
         event.setSwingHand(false);
 
         if (event.isAttack()) {
-            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_ATTACK));
+            triggerSlotInput(bey, 0);
         } else if (event.isUseItem()) {
-            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_DEFEND));
+            // Right-click always cancels sub-menu & triggers immediate real-time Defend
+            activeMenu = MENU_ROOT;
+            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_DEFEND, (byte) 0));
         }
     }
 
@@ -143,10 +191,10 @@ public final class BladerBattleController {
         }
         BeybladeEntity bey = findActiveBattleBey(mc);
         if (bey == null) {
+            activeMenu = MENU_ROOT;
             return;
         }
 
-        // Swallow ordinary Minecraft inventory/drop/offhand/hotbar keys; map 1/2/3 to Attack/Defend/Evade!
         drainKey(mc.options.keyInventory);
         drainKey(mc.options.keyDrop);
         drainKey(mc.options.keySwapOffhand);
@@ -157,14 +205,10 @@ public final class BladerBattleController {
             while (mc.options.keyHotbarSlots[i].consumeClick()) {
                 pressed = true;
             }
-            if (pressed) {
-                if (i == 0) {
-                    PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_ATTACK));
-                } else if (i == 1) {
-                    PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_DEFEND));
-                } else if (i == 2) {
-                    PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_EVADE));
-                }
+            if (pressed && i <= 2) {
+                triggerSlotInput(bey, i);
+            } else if (pressed && i == 3 && activeMenu != MENU_ROOT) {
+                activeMenu = MENU_ROOT;
             }
         }
     }
@@ -203,55 +247,99 @@ public final class BladerBattleController {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
 
+        BeybladeCatalog.BeybladeSpec spec = bey.getSpec();
         BeystadiumBlock.StadiumMode mode = getModeForBey(mc, bey);
         int activeCmd = bey.getActiveCommand();
         int cooldown = bey.getCommandCooldown();
+        int maxCd = Math.max(22, bey.getCommandMaxCooldown());
         float maxSta = Math.max(1.0f, bey.getMaxStamina());
         float staRatio = Math.max(0.0f, Math.min(1.0f, bey.getStamina() / maxSta));
         int staPct = Math.round(staRatio * 100.0f);
 
-        int cardW = 78;
-        int cardH = 30;
-        int gap = 8;
+        int auraPrimary = 0xFF000000 | spec.primaryTrailRgb();
+        int auraSecondary = 0xFF000000 | spec.secondaryTrailRgb();
+
+        int cardW = 96;
+        int cardH = 32;
+        int gap = 6;
         int totalW = cardW * 3 + gap * 2;
         int startX = (sw - totalW) / 2;
         int cardY = sh - cardH - 14;
-
-        // Top battle info strip + live stamina bar
         int barY = cardY - 19;
-        gg.fill(startX - 4, barY - 4, startX + totalW + 4, cardY + cardH + 10, 0xA8101218);
-        gg.renderOutline(startX - 4, barY - 4, totalW + 8, cardH + 33, 0xCC3C4458);
 
-        String modeLabel = mode == BeystadiumBlock.StadiumMode.PVP ? "PVP BATTLE" : "TRAINING";
-        int modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF5555 : 0xFF55FF55;
+        gg.fill(startX - 5, barY - 4, startX + totalW + 5, cardY + cardH + 11, 0xB4101218);
+        gg.renderOutline(startX - 5, barY - 4, totalW + 10, cardH + 34, auraPrimary);
+
+        String modeLabel = (mode == BeystadiumBlock.StadiumMode.PVP ? "PVP" : "TRAINING")
+                + " • " + spec.type().label().toUpperCase();
+        int modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF5A5A : 0xFF5AFF78;
         gg.drawString(font, modeLabel, startX, barY, modeColor, true);
 
-        String beyTitle = bey.getSpec().displayName() + "  " + staPct + "%";
+        String beyTitle = spec.displayName() + "  " + staPct + "%";
         int titleW = font.width(beyTitle);
-        gg.drawString(font, beyTitle, startX + totalW - titleW, barY, 0xFFFFD866, true);
+        gg.drawString(font, beyTitle, startX + totalW - titleW, barY, auraSecondary, true);
 
-        // Stamina bar fill
+        // Live Stamina Bar tinted with the Beyblade's aura when healthy
         int staBarY = barY + 10;
         int staFill = Math.round(totalW * staRatio);
-        int staColor = staRatio > 0.5f ? 0xFF42E66E : (staRatio > 0.22f ? 0xFFFFC832 : 0xFFFF4646);
-        gg.fill(startX, staBarY, startX + totalW, staBarY + 5, 0xFF232733);
+        int staColor = staRatio > 0.45f ? auraPrimary : (staRatio > 0.22f ? 0xFFFFC832 : 0xFFFF4040);
+        gg.fill(startX, staBarY, startX + totalW, staBarY + 5, 0xFF222634);
         if (staFill > 0) {
             gg.fill(startX, staBarY, startX + staFill, staBarY + 5, staColor);
         }
 
-        // 3 Blader Battle Command Cards: ATTACK / DEFEND / EVADE
-        drawCommandCard(gg, font, startX, cardY, cardW, cardH, "ATTACK", "LMB / 1",
-                0xFFD93838, 0xFFFF6B4A, activeCmd == BeybladeCommandPayload.CMD_ATTACK, cooldown);
-        drawCommandCard(gg, font, startX + cardW + gap, cardY, cardW, cardH, "DEFEND", "RMB / 2",
-                0xFF2688E8, 0xFF56D8FF, activeCmd == BeybladeCommandPayload.CMD_DEFEND, cooldown);
-        drawCommandCard(gg, font, startX + (cardW + gap) * 2, cardY, cardW, cardH, "EVADE", "SPACE / 3",
-                0xFF28B85C, 0xFF66FF88, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown);
+        if (activeMenu == MENU_ATTACK_SKILLS && !spec.attackSkills().isEmpty()) {
+            List<BeybladeCatalog.BeybladeSkill> skills = spec.attackSkills();
+            for (int i = 0; i < Math.min(3, skills.size()); i++) {
+                BeybladeCatalog.BeybladeSkill sk = skills.get(i);
+                int tierColor = i == 2 ? auraSecondary : auraPrimary;
+                drawCommandCard(gg, font, startX + (cardW + gap) * i, cardY, cardW, cardH,
+                        sk.name(), "[" + (i + 1) + "] " + skillStyleTag(sk.style()),
+                        auraPrimary, tierColor,
+                        activeCmd == BeybladeCommandPayload.CMD_ATTACK && bey.getActiveSkillIndex() == i,
+                        cooldown, maxCd);
+            }
+            String footer = "Choose Skill [1 / 2 / 3]  |  [RMB] Instant Defend  |  [SPACE] Instant Evade";
+            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, auraSecondary, false);
+        } else if (activeMenu == MENU_DEFEND_SKILLS && !spec.defendSkills().isEmpty()) {
+            List<BeybladeCatalog.BeybladeSkill> skills = spec.defendSkills();
+            for (int i = 0; i < Math.min(3, skills.size()); i++) {
+                BeybladeCatalog.BeybladeSkill sk = skills.get(i);
+                drawCommandCard(gg, font, startX + (cardW + gap) * i, cardY, cardW, cardH,
+                        sk.name(), "[" + (i + 1) + "] " + skillStyleTag(sk.style()),
+                        0xFF2688E8, 0xFF66E2FF,
+                        activeCmd == BeybladeCommandPayload.CMD_DEFEND && bey.getActiveSkillIndex() == i,
+                        cooldown, maxCd);
+            }
+            String footer = "Choose Defend Skill [1 / 2 / 3]  |  [SPACE] Instant Evade";
+            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, 0xFF8CE6FF, false);
+        } else {
+            String atkHint = spec.type().hasAttackSkills() ? "[1] Skills >" : "[1]";
+            String defHint = spec.type().hasDefendSkills() ? "[2] Skills >" : "[2 / RMB]";
+            drawCommandCard(gg, font, startX, cardY, cardW, cardH, "ATTACK", atkHint,
+                    auraPrimary, auraSecondary, activeCmd == BeybladeCommandPayload.CMD_ATTACK, cooldown, maxCd);
+            drawCommandCard(gg, font, startX + cardW + gap, cardY, cardW, cardH, "DEFEND", defHint,
+                    0xFF2688E8, 0xFF56D8FF, activeCmd == BeybladeCommandPayload.CMD_DEFEND, cooldown, maxCd);
+            drawCommandCard(gg, font, startX + (cardW + gap) * 2, cardY, cardW, cardH, "EVADE", "[3 / SPACE]",
+                    0xFF28B85C, 0xFF66FF88, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown, maxCd);
 
-        String footer = mode == BeystadiumBlock.StadiumMode.TRAINING
-                ? "Real-Time Controls — Press [SHIFT] to Stop & Recall"
-                : "Real-Time Prediction — Read & Counter Your Opponent!";
-        int fw = font.width(footer);
-        gg.drawString(font, footer, (sw - fw) / 2, cardY + cardH + 2, 0xFFB8C2D8, false);
+            String footer = mode == BeystadiumBlock.StadiumMode.TRAINING
+                    ? "1=Attack Skills | 2=Defend | 3=Evade | [SHIFT] Stop Training"
+                    : "Real-Time Prediction: 1=Attack Skills | 2=Defend | 3=Evade";
+            gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 2, 0xFFB8C2D8, false);
+        }
+    }
+
+    private static String skillStyleTag(BeybladeCatalog.SkillStyle style) {
+        return switch (style) {
+            case RUSH -> "Rush";
+            case BREAKER -> "Breaker";
+            case UPPER -> "Upper";
+            case HOP_SLAM -> "Quake";
+            case REBOOT_SURGE -> "Surge+";
+            case SPIN_STEAL -> "Steal";
+            case FORTRESS -> "Guard";
+        };
     }
 
     private static void drawCommandCard(
@@ -266,26 +354,30 @@ public final class BladerBattleController {
             int baseColor,
             int glowColor,
             boolean active,
-            int cooldownTicks
+            int cooldownTicks,
+            int maxCd
     ) {
-        int bg = active ? (baseColor & 0x00FFFFFF) | 0xD8000000 : 0xCC1A1E28;
+        int bg = active ? (baseColor & 0x00FFFFFF) | 0xD8000000 : 0xCC181C26;
         int border = active ? glowColor : (cooldownTicks > 0 ? 0xFF4A5060 : baseColor);
         gg.fill(x, y, x + w, y + h, bg);
         gg.renderOutline(x, y, w, h, border);
 
         if (cooldownTicks > 0 && !active) {
-            float cdFrac = Math.min(1.0f, cooldownTicks / 24.0f);
+            float cdFrac = Math.min(1.0f, cooldownTicks / (float) Math.max(1, maxCd));
             int cdH = Math.round((h - 2) * cdFrac);
             gg.fill(x + 1, y + h - 1 - cdH, x + w - 1, y + h - 1, 0x88080A10);
         }
 
+        // Trim title cleanly if a long anime skill name exceeds card width
+        String displayTitle = title;
+        while (font.width(displayTitle) > w - 6 && displayTitle.length() > 4) {
+            displayTitle = displayTitle.substring(0, displayTitle.length() - 2) + ".";
+        }
         int titleColor = active ? 0xFFFFFFFF : (cooldownTicks > 0 ? 0xFF8890A0 : glowColor);
-        int tw = font.width(title);
-        gg.drawString(font, title, x + (w - tw) / 2, y + 6, titleColor, true);
+        gg.drawString(font, displayTitle, x + (w - font.width(displayTitle)) / 2, y + 6, titleColor, true);
 
         String sub = active ? "ACTIVE!" : (cooldownTicks > 0 ? String.format("%.1fs", cooldownTicks / 20.0f) : keyHint);
-        int sw = font.width(sub);
-        gg.drawString(font, sub, x + (w - sw) / 2, y + 18, active ? 0xFFFFEE88 : 0xFFAEB8CC, false);
+        gg.drawString(font, sub, x + (w - font.width(sub)) / 2, y + 19, active ? 0xFFFFEE88 : 0xFFAEB8CC, false);
     }
 
     private BladerBattleController() {}

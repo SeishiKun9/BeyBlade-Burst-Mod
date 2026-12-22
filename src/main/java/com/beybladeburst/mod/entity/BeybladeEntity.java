@@ -6,6 +6,7 @@ import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -67,7 +69,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Integer> DATA_ACTIVE_CMD =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_ACTIVE_SKILL =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_CMD_COOLDOWN =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_CMD_MAX_COOLDOWN =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().then("animation.beyblade.idle", Animation.LoopType.LOOP);
@@ -92,6 +98,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private int knockbackTicks = 0;
     private int commandTicks = 0;
     private int evadeDodgeTicks = 0;
+    private BeybladeCatalog.BeybladeSkill activeSkill = null;
     private int burstClicks = 0;
     private int clashCooldown = 0;
     private int stoppedTicks = 0;
@@ -118,7 +125,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.ownerUuid = owner != null ? owner.getUUID() : null;
         this.entityData.set(DATA_OWNER_UUID, Optional.ofNullable(this.ownerUuid));
         this.entityData.set(DATA_ACTIVE_CMD, 0);
+        this.entityData.set(DATA_ACTIVE_SKILL, -1);
         this.entityData.set(DATA_CMD_COOLDOWN, 0);
+        this.entityData.set(DATA_CMD_MAX_COOLDOWN, 24);
         this.ownerName = owner != null ? owner.getName().getString() : "Blader";
         this.lastAttackerLabel = null;
         this.spinTicks = 0;
@@ -126,6 +135,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.knockbackTicks = 0;
         this.commandTicks = 0;
         this.evadeDodgeTicks = 0;
+        this.activeSkill = null;
         this.burstClicks = 0;
         this.stoppedTicks = 0;
         this.setDeltaMovement(initialVel);
@@ -222,14 +232,26 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         return this.entityData.get(DATA_ACTIVE_CMD);
     }
 
+    public int getActiveSkillIndex() {
+        return this.entityData.get(DATA_ACTIVE_SKILL);
+    }
+
     public int getCommandCooldown() {
         return this.entityData.get(DATA_CMD_COOLDOWN);
     }
 
+    public int getCommandMaxCooldown() {
+        return this.entityData.get(DATA_CMD_MAX_COOLDOWN);
+    }
+
+    private static Vector3f rgbToVec(int rgb) {
+        return new Vector3f(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f);
+    }
+
     /**
-     * Server-authoritative execution of Blader Battle Commands (ATTACK / DEFEND / EVADE / STOP).
+     * Server-authoritative execution of Blader Battle Commands & unique anime per-Beyblade Skills.
      */
-    public void executeBladerCommand(Player sender, byte cmd) {
+    public void executeBladerCommand(Player sender, byte cmd, byte skillIndex) {
         if (this.level().isClientSide || !isOwnedBy(sender.getUUID()) || !isActiveInStadium()) {
             return;
         }
@@ -240,7 +262,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
 
         if (cmd == BeybladeCommandPayload.CMD_STOP_TRAINING) {
-            // Always allow stopping in Training; in PvP only allow recall if no opponent has joined yet
             if (mode == BeystadiumBlock.StadiumMode.TRAINING || findActiveOpponentInStadium(stadiumPos) == null) {
                 stopFromTrainingStadium(sender);
             }
@@ -251,6 +272,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
 
+        BeybladeCatalog.BeybladeSpec spec = getSpec();
         double cx = stadiumPos.getX() + 0.5;
         double cz = stadiumPos.getZ() + 0.5;
         double dx = this.getX() - cx;
@@ -263,12 +285,24 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         double tz = rx * spinSign;
 
         float curSta = this.entityData.get(DATA_STAMINA);
+        DustParticleOptions auraPrimary = new DustParticleOptions(rgbToVec(spec.primaryTrailRgb()), 1.55f);
+        DustParticleOptions auraSecondary = new DustParticleOptions(rgbToVec(spec.secondaryTrailRgb()), 1.35f);
+
         if (cmd == BeybladeCommandPayload.CMD_ATTACK) {
-            // Fast real-time strike: sharp telegraph, 0.70s active dash, 1.15s cooldown
+            BeybladeCatalog.BeybladeSkill skill = spec.type().hasAttackSkills() ? spec.getAttackSkill(skillIndex) : null;
+            int cd = skill != null ? skill.cooldownTicks() : 23;
+            int active = skill != null ? skill.activeTicks() : 14;
+            float cost = skill != null ? skill.staminaCost() : 9.0f;
+            float gain = skill != null ? skill.staminaGain() : 0.0f;
+            float speed = skill != null ? skill.dashSpeed() : (0.35f + spec.attack() * 0.013f);
+
+            this.activeSkill = skill;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_ATTACK);
-            this.entityData.set(DATA_CMD_COOLDOWN, 23);
-            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 9.0f));
-            this.commandTicks = 14;
+            this.entityData.set(DATA_ACTIVE_SKILL, skill != null ? (int) skillIndex : -1);
+            this.entityData.set(DATA_CMD_COOLDOWN, cd);
+            this.entityData.set(DATA_CMD_MAX_COOLDOWN, cd);
+            this.entityData.set(DATA_STAMINA, Math.min(this.maxStamina, Math.max(1.0f, curSta - cost + gain)));
+            this.commandTicks = active;
             this.knockbackTicks = 0;
 
             BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
@@ -277,31 +311,60 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
                 dashDir = toFoe.lengthSqr() > 1e-4 ? toFoe.normalize() : new Vec3(-rx, 0.0, -rz);
             } else {
-                dashDir = new Vec3(-rx * 0.78 + tx * 0.62, 0.0, -rz * 0.78 + tz * 0.62).normalize();
+                dashDir = new Vec3(-rx * 0.72 + tx * 0.69, 0.0, -rz * 0.72 + tz * 0.69).normalize();
             }
-            this.setDeltaMovement(dashDir.scale(0.35 + getSpec().attack() * 0.013));
+
+            double yBoost = (skill != null && skill.style() == BeybladeCatalog.SkillStyle.HOP_SLAM) ? 0.20 : 0.0;
+            this.setDeltaMovement(dashDir.scale(speed).add(0.0, yBoost, 0.0));
+
+            if (skill != null) {
+                announceNearby(Component.literal(
+                        "★ " + ownerName + "'s " + spec.displayName() + ": " + skill.name().toUpperCase() + "!!"
+                ).withStyle(skillIndex == 2 ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD));
+            }
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), 12, 0.18, 0.08, 0.18, 0.05);
-                sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.14, 0.08, 0.14, 0.14);
-                sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9f, 1.6f);
+                sl.sendParticles(auraPrimary, this.getX(), this.getY() + 0.18, this.getZ(), 18, 0.22, 0.10, 0.22, 0.04);
+                sl.sendParticles(auraSecondary, this.getX(), this.getY() + 0.22, this.getZ(), 12, 0.18, 0.12, 0.18, 0.05);
+                sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.16, 0.08, 0.16, 0.14);
+                float pitch = skillIndex == 2 ? 1.85f : (skillIndex == 1 ? 1.60f : 1.40f);
+                sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.95f, pitch);
+                if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.REBOOT_SURGE) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.75f, 1.55f);
+                } else if (skillIndex == 2) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.75f, 1.45f);
+                }
             }
         } else if (cmd == BeybladeCommandPayload.CMD_DEFEND) {
-            // Tight prediction Counter-Guard window (0.60s active, 1.2s cooldown): punishes predicted ATTACKs hard!
+            BeybladeCatalog.BeybladeSkill skill = spec.type().hasDefendSkills() ? spec.getDefendSkill(skillIndex) : null;
+            int cd = skill != null ? skill.cooldownTicks() : 24;
+            int active = skill != null ? skill.activeTicks() : 12;
+            float cost = skill != null ? skill.staminaCost() : 8.0f;
+
+            this.activeSkill = skill;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_DEFEND);
-            this.entityData.set(DATA_CMD_COOLDOWN, 24);
-            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 8.0f));
-            this.commandTicks = 12;
+            this.entityData.set(DATA_ACTIVE_SKILL, skill != null ? (int) skillIndex : -1);
+            this.entityData.set(DATA_CMD_COOLDOWN, cd);
+            this.entityData.set(DATA_CMD_MAX_COOLDOWN, cd);
+            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - cost));
+            this.commandTicks = active;
             this.knockbackTicks = 0;
 
             this.setDeltaMovement(new Vec3(-rx * 0.10 + tx * 0.05, 0.0, -rz * 0.10 + tz * 0.05));
+            if (skill != null) {
+                announceNearby(Component.literal(
+                        "★ " + ownerName + "'s " + spec.displayName() + ": " + skill.name().toUpperCase() + "!"
+                ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            }
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.22, this.getZ(), 14, 0.26, 0.05, 0.26, 0.02);
                 sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.9f, 1.35f);
             }
         } else if (cmd == BeybladeCommandPayload.CMD_EVADE) {
-            // Razor-sharp 0.45s dodge window (1.1s cooldown): perfect read resets cooldown for an instant counter-attack!
+            this.activeSkill = null;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_EVADE);
+            this.entityData.set(DATA_ACTIVE_SKILL, -1);
             this.entityData.set(DATA_CMD_COOLDOWN, 22);
+            this.entityData.set(DATA_CMD_MAX_COOLDOWN, 22);
             this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 7.0f));
             this.commandTicks = 11;
             this.evadeDodgeTicks = 9;
@@ -344,7 +407,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         builder.define(DATA_LEFT_SPIN, false);
         builder.define(DATA_OWNER_UUID, Optional.empty());
         builder.define(DATA_ACTIVE_CMD, 0);
+        builder.define(DATA_ACTIVE_SKILL, -1);
         builder.define(DATA_CMD_COOLDOWN, 0);
+        builder.define(DATA_CMD_MAX_COOLDOWN, 24);
     }
 
     @Override
@@ -405,6 +470,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     public void tick() {
         super.tick();
         if (this.level().isClientSide) {
+            spawnAnimeAuraTrail();
             return;
         }
 
@@ -467,6 +533,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             commandTicks--;
             if (commandTicks == 0) {
                 this.entityData.set(DATA_ACTIVE_CMD, 0);
+                this.entityData.set(DATA_ACTIVE_SKILL, -1);
+                this.activeSkill = null;
                 activeCmd = 0;
             }
         }
@@ -713,10 +781,16 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         Vec3 sep = this.position().subtract(foe.position());
         Vec3 dir = sep.horizontalDistanceSqr() > 1e-4 ? new Vec3(sep.x, 0.0, sep.z).normalize() : new Vec3(1.0, 0.0, 0.0);
 
-        double selfOffense = selfCmd == BeybladeCommandPayload.CMD_ATTACK ? 1.75 : 1.0;
-        double foeOffense = foeCmd == BeybladeCommandPayload.CMD_ATTACK ? 1.75 : 1.0;
+        double selfOffense = selfCmd == BeybladeCommandPayload.CMD_ATTACK
+                ? (this.activeSkill != null ? this.activeSkill.knockMult() : 1.75) : 1.0;
+        double foeOffense = foeCmd == BeybladeCommandPayload.CMD_ATTACK
+                ? (foe.activeSkill != null ? foe.activeSkill.knockMult() : 1.75) : 1.0;
         double selfDefense = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.22 : 1.0;
         double foeDefense = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.22 : 1.0;
+
+        // Spin-Steal rule for Stamina-type Attack & Defend skills
+        applySpinStealIfActive(this, foe);
+        applySpinStealIfActive(foe, this);
 
         boolean selfCounterGuard = selfCmd == BeybladeCommandPayload.CMD_DEFEND && foeCmd == BeybladeCommandPayload.CMD_ATTACK;
         boolean foeCounterGuard = foeCmd == BeybladeCommandPayload.CMD_DEFEND && selfCmd == BeybladeCommandPayload.CMD_ATTACK;
@@ -737,16 +811,22 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * foeDefense
                 / Math.max(0.6, foeSpec.weight() * 0.12);
 
-        this.setDeltaMovement(dir.scale(knockSelf).add(0.0, 0.07, 0.0));
-        foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, 0.07, 0.0));
+        double selfLift = (foe.activeSkill != null && (foe.activeSkill.style() == BeybladeCatalog.SkillStyle.UPPER || foe.activeSkill.style() == BeybladeCatalog.SkillStyle.HOP_SLAM)) ? 0.14 : 0.07;
+        double foeLift = (this.activeSkill != null && (this.activeSkill.style() == BeybladeCatalog.SkillStyle.UPPER || this.activeSkill.style() == BeybladeCatalog.SkillStyle.HOP_SLAM)) ? 0.14 : 0.07;
+
+        this.setDeltaMovement(dir.scale(knockSelf).add(0.0, selfLift, 0.0));
+        foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, foeLift, 0.0));
         this.knockbackTicks = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 4 : 20;
         foe.knockbackTicks = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 4 : 20;
 
         this.lastAttackerLabel = foe.getOwnerName() + "'s " + foeSpec.displayName();
         foe.lastAttackerLabel = this.getOwnerName() + "'s " + selfSpec.displayName();
 
-        this.applyClashImpact(foeSpec, foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND, stadiumPos, mode);
-        foe.applyClashImpact(selfSpec, selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND, stadiumPos, mode);
+        int foeExtraBurst = (foe.activeSkill != null && foeCmd == BeybladeCommandPayload.CMD_ATTACK) ? foe.activeSkill.extraBurstClicks() : (foeCounterGuard ? 1 : 0);
+        int selfExtraBurst = (this.activeSkill != null && selfCmd == BeybladeCommandPayload.CMD_ATTACK) ? this.activeSkill.extraBurstClicks() : (selfCounterGuard ? 1 : 0);
+
+        this.applyClashImpact(foeSpec, foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND, foeExtraBurst, stadiumPos, mode);
+        foe.applyClashImpact(selfSpec, selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND, selfExtraBurst, stadiumPos, mode);
 
         this.clashCooldown = 8;
         foe.clashCooldown = 8;
@@ -758,10 +838,94 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
     }
 
+    private static void applySpinStealIfActive(BeybladeEntity thief, BeybladeEntity target) {
+        if (thief.activeSkill != null && thief.activeSkill.spinStealAmount() > 0.0f) {
+            float steal = thief.activeSkill.spinStealAmount();
+            float targetSta = target.entityData.get(DATA_STAMINA);
+            float stolen = Math.min(steal, Math.max(0.0f, targetSta - 5.0f));
+            target.entityData.set(DATA_STAMINA, targetSta - stolen);
+            thief.entityData.set(DATA_STAMINA, Math.min(thief.maxStamina, thief.entityData.get(DATA_STAMINA) + stolen));
+        }
+    }
+
+    /**
+     * Renders smooth client-side anime-colored glowing aura ribbon trails behind every spinning Beyblade,
+     * intensifying into blazing twin-color anime energy streaks during Special Moves!
+     */
+    private void spawnAnimeAuraTrail() {
+        int st = getSpinState();
+        if (st == STATE_STOP || st == STATE_BURST || st == STATE_IDLE) {
+            return;
+        }
+        BeybladeCatalog.BeybladeSpec spec = getSpec();
+        float maxSta = Math.max(1.0f, getMaxStamina());
+        float ratio = Math.max(0.0f, Math.min(1.0f, getStamina() / maxSta));
+        int activeCmd = getActiveCommand();
+        int skillIdx = getActiveSkillIndex();
+
+        double moved = Math.hypot(this.getX() - this.xo, this.getZ() - this.zo);
+        if (moved < 0.015 && activeCmd == 0) {
+            return;
+        }
+
+        Vector3f c1 = rgbToVec(spec.primaryTrailRgb());
+        Vector3f c2 = rgbToVec(spec.secondaryTrailRgb());
+
+        if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
+            // Blazing twin-color anime Special Move ribbon trail!
+            float scale = skillIdx == 2 ? 1.55f : 1.25f;
+            DustParticleOptions p1 = new DustParticleOptions(c1, scale);
+            DustParticleOptions p2 = new DustParticleOptions(c2, scale * 0.9f);
+            for (int i = 0; i < 4; i++) {
+                double f = i / 4.0;
+                double px = this.xo + (this.getX() - this.xo) * f;
+                double py = this.yo + (this.getY() - this.yo) * f + 0.14;
+                double pz = this.zo + (this.getZ() - this.zo) * f;
+                this.level().addParticle((i & 1) == 0 ? p1 : p2, px, py, pz, 0.0, 0.015, 0.0);
+            }
+            if (this.tickCount % 2 == 0) {
+                this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 0.0, 0.04, 0.0);
+            }
+        } else if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+            // Glowing cyan/white protective ring around the Beyblade
+            DustParticleOptions guardDust = new DustParticleOptions(new Vector3f(0.28f, 0.85f, 1.0f), 1.15f);
+            double ang = this.tickCount * 0.9;
+            for (int i = 0; i < 2; i++) {
+                double a = ang + i * Math.PI;
+                this.level().addParticle(guardDust, this.getX() + Math.cos(a) * 0.36, this.getY() + 0.16, this.getZ() + Math.sin(a) * 0.36, 0.0, 0.01, 0.0);
+            }
+        } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
+            // Emerald-white anime speed-dodge wind trail
+            DustParticleOptions evadeDust = new DustParticleOptions(new Vector3f(0.45f, 1.0f, 0.65f), 1.15f);
+            for (int i = 0; i < 3; i++) {
+                double f = i / 3.0;
+                double px = this.xo + (this.getX() - this.xo) * f;
+                double py = this.yo + (this.getY() - this.yo) * f + 0.14;
+                double pz = this.zo + (this.getZ() - this.zo) * f;
+                this.level().addParticle(evadeDust, px, py, pz, 0.0, 0.01, 0.0);
+            }
+        } else if (ratio > 0.25f) {
+            // Continuous sleek anime energy ribbon while spinning around the stadium!
+            DustParticleOptions p1 = new DustParticleOptions(c1, 0.75f + 0.35f * ratio);
+            DustParticleOptions p2 = new DustParticleOptions(c2, 0.70f + 0.25f * ratio);
+            for (int i = 0; i < 2; i++) {
+                double f = i / 2.0;
+                double px = this.xo + (this.getX() - this.xo) * f;
+                double py = this.yo + (this.getY() - this.yo) * f + 0.12;
+                double pz = this.zo + (this.getZ() - this.zo) * f;
+                this.level().addParticle(p1, px, py, pz, 0.0, 0.008, 0.0);
+            }
+            if (this.tickCount % 3 == 0) {
+                this.level().addParticle(p2, this.getX(), this.getY() + 0.15, this.getZ(), 0.0, 0.012, 0.0);
+            }
+        }
+    }
+
     private void applyClashImpact(
             BeybladeCatalog.BeybladeSpec attacker,
             boolean attackerBoosted,
             boolean defenderGuarding,
+            int extraBurstClicks,
             BlockPos stadiumPos,
             BeystadiumBlock.StadiumMode mode
     ) {
@@ -770,7 +934,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         float nextStamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - dmg);
         this.entityData.set(DATA_STAMINA, nextStamina);
 
-        int clickGain = defenderGuarding ? 0 : ((attacker.burst() >= self.defense() + 5 ? 2 : 1) + (attackerBoosted ? 1 : 0));
+        int clickGain = defenderGuarding ? 0 : ((attacker.burst() >= self.defense() + 5 ? 2 : 1) + extraBurstClicks);
         this.burstClicks += clickGain;
         if (this.burstClicks >= self.burstResistanceClicks()) {
             this.entityData.set(DATA_SPIN_STATE, STATE_BURST);

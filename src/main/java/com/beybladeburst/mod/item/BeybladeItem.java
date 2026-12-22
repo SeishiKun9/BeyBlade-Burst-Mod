@@ -207,12 +207,20 @@ public class BeybladeItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.literal(spec.series() + " • " + spec.systemLabel()).withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("Type: Attack | Spin: " + (spec.leftSpin() ? "Left" : "Right"))
+        tooltip.add(Component.literal("Type: " + spec.type().label() + " | Spin: " + (spec.leftSpin() ? "Left" : "Right"))
                 .withStyle(spec.leftSpin() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD));
         tooltip.add(Component.literal(
                 "ATK " + spec.attack() + "  BST " + spec.burst() + "  WGT " + spec.weight()
                         + "  AGL " + spec.agility() + "  STA " + spec.stamina()
         ).withStyle(ChatFormatting.GRAY));
+        if (!spec.attackSkills().isEmpty()) {
+            StringBuilder sb = new StringBuilder("Skills [1]: ");
+            for (int i = 0; i < spec.attackSkills().size(); i++) {
+                if (i > 0) sb.append(" • ");
+                sb.append(spec.attackSkills().get(i).name());
+            }
+            tooltip.add(Component.literal(sb.toString()).withStyle(ChatFormatting.YELLOW));
+        }
         tooltip.add(Component.translatable("tooltip.beybladeburst.requires_launcher").withStyle(ChatFormatting.DARK_GRAY));
     }
 }
