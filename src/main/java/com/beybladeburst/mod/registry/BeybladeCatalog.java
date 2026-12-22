@@ -430,6 +430,13 @@ public final class BeybladeCatalog {
                                         BeybladeSkill.dragonSpiral("Metal Dragon Upper", 0.42f, 1.95f, 1, 13f, 29),
                                         BeybladeSkill.dragonSpiral("Dragon Scream", 0.47f, 2.30f, 2, 19f, 36)),
 
+                        atk("dragoon_storm_wing_xtreme", "Dragoon Storm Wing Xtreme", "Beyblade Burst", "Dual Layer",
+                                        true,
+                                        6, 10, 4, 3, 10, 9, 7, 0x2498FF, 0xE8F4FF,
+                                        BeybladeSkill.rush("Storm Launch", 0.36f, 1.55f, 7f),
+                                        BeybladeSkill.dragonSpiral("Blue Dragon Tornado", 0.42f, 1.92f, 1, 12f, 28),
+                                        BeybladeSkill.flashWhip("Phantom Hurricane", 0.47f, 2.25f, 2, 18f, 35)),
+
                         // =====================================================================
                         // ATTACK: Beyblade Burst Evolution — God Layer (8) [HP 6-7 | ATK 9-11 | DEF 4-5
                         // | STA 4-5 | SPD 9-11]
@@ -490,6 +497,13 @@ public final class BeybladeCatalog {
                                         BeybladeSkill.rush("Shining Rush", 0.38f, 1.65f, 8f),
                                         BeybladeSkill.dragonSpiral("Radiant Destroy", 0.43f, 2.00f, 1, 13f, 29),
                                         BeybladeSkill.flashWhip("Amaterios Nova", 0.48f, 2.35f, 2, 19f, 35)),
+
+                        atk("dragoon_fantom_gravity_variable", "Dragoon Fantom Gravity Variable", "Beyblade Burst Evolution",
+                                        "God Layer", true,
+                                        7, 11, 4, 4, 10, 10, 9, 0x1888FF, 0xF0FAFF,
+                                        BeybladeSkill.dragonSpiral("Fantom Storm", 0.38f, 1.68f, 1, 8f, 25),
+                                        BeybladeSkill.rush("Grip Attack", 0.43f, 1.95f, 13f),
+                                        BeybladeSkill.dragonSpiral("Fantom Hurricane", 0.48f, 2.35f, 2, 19f, 36)),
 
                         // =====================================================================
                         // ATTACK: Beyblade Burst Turbo — Cho-Z Layer (9) [HP 7-8 | ATK 10-12 | DEF 4-5
@@ -557,6 +571,20 @@ public final class BeybladeCatalog {
                                         BeybladeSkill.rush("Shadow Xtreme", 0.40f, 1.75f, 9f),
                                         BeybladeSkill.scythe("Eclipse Reap", 0.45f, 2.10f, 2, 14f, 29),
                                         BeybladeSkill.saber("Dark Solar Annihilation", 0.51f, 2.48f, 3, 20f, 37)),
+
+                        atk("ogre_1_jaggy", "Ogre 1 Jaggy", "Beyblade Burst Turbo",
+                                        "Cho-Z Layer", false,
+                                        7, 11, 5, 4, 10, 10, 10, 0xE6341C, 0xFFD238,
+                                        BeybladeSkill.quake("Ogre Smash", 0.38f, 1.70f, 1, 8f, 25),
+                                        BeybladeSkill.saber("Jaggy Rend", 0.43f, 2.02f, 1, 13f, 29),
+                                        BeybladeSkill.quake("Oni Crusher", 0.48f, 2.38f, 2, 19f, 36)),
+
+                        atk("tyros_2_press", "Tyros 2 Press", "Beyblade Burst Turbo",
+                                        "Cho-Z Layer", false,
+                                        8, 11, 5, 4, 10, 10, 11, 0xC82838, 0x48E840,
+                                        BeybladeSkill.springBound("T-Rex Chomp", 0.38f, 1.70f, 1, 8f, 25),
+                                        BeybladeSkill.saber("Jurassic Charge", 0.43f, 2.05f, 1, 13f, 29),
+                                        BeybladeSkill.quake("Apex Rampage", 0.48f, 2.38f, 2, 19f, 36)),
 
                         // =====================================================================
                         // DEFENSE: Burst Season 1 — Single Layer (4) [HP 7-9 | ATK 3-4 | DEF 7-9 | STA
@@ -643,6 +671,12 @@ public final class BeybladeCatalog {
                                         BeybladeSkill.chainFortress("Tortoise Shell Guard", 1.98f, 7f, 22),
                                         BeybladeSkill.rollerParry("Steel Ball Counter", 2.18f, 18f, 10f, 26),
                                         BeybladeSkill.chainFortress("Fortress Gravity Wall", 2.42f, 14f, 31)),
+
+                        def("orpheus_armed_defense", "Orpheus Armed Defense", "Beyblade Burst", "Dual Layer", false,
+                                        9, 4, 9, 6, 4, 3, 7, 0xF0C234, 0x38A8FF,
+                                        BeybladeSkill.chainFortress("Lyre Guard", 1.94f, 7f, 22),
+                                        BeybladeSkill.rollerParry("Harmonic Deflect", 2.16f, 18f, 10f, 26),
+                                        BeybladeSkill.cycloneWall("Resonant Bastion", 2.38f, 1, 14f, 31)),
 
                         // =====================================================================
                         // DEFENSE: Beyblade Burst Evolution — God Layer (8) [HP 9-11 | ATK 4-5 | DEF
@@ -777,6 +811,13 @@ public final class BeybladeCatalog {
                                         BeybladeSkill.rollerParry("Raven Feathers Guard", 2.08f, 22f, 7f, 22),
                                         BeybladeSkill.chainFortress("Dark Shield Wall", 2.32f, 11f, 27),
                                         BeybladeSkill.cycloneWall("Shadow Wing Counter", 2.56f, 2, 15f, 32)),
+
+                        def("typhon_4_defense", "Typhon 4 Defense", "Beyblade Burst Turbo", "Cho-Z Layer",
+                                        false,
+                                        11, 4, 11, 7, 4, 4, 11, 0x2868D8, 0xFF9824,
+                                        BeybladeSkill.chainFortress("Storm Titan Guard", 2.10f, 7f, 22),
+                                        BeybladeSkill.suctionAnchor("Typhon Anchor", 2.32f, 11f, 27),
+                                        BeybladeSkill.cycloneWall("Tempest Fortress", 2.58f, 2, 15f, 32)),
 
                         // =====================================================================
                         // STAMINA: Burst Season 1 — Single Layer (5) [HP 7-9 | ATK 3-4 | DEF 3-4 | STA 8-9 | SPD 5-6]

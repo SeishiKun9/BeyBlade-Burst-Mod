@@ -85,6 +85,7 @@ public class BeystadiumBlock extends Block implements EntityBlock {
             "drain_fafnir_8_nothing",
             "strike_god_valkyrie_6vortex_ultimate_reboot",
             "nightmare_longinus_destroy",
+            "dragoon_fantom_gravity_variable",
             "emperor_forneus_0_yard",
             "archer_hercules_13_eternal",
             "geist_fafnir_8dash_absorb",

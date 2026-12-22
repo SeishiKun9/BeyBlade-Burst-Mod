@@ -321,6 +321,24 @@ def build_anime_defense_layer_cubes(spec: dict[str, Any], cube: Callable[..., di
             layer.append(cube(f"mr_sp_{i}", (-0.78, y_bot + 0.08, 1.85), (0.78, y_mid, 3.55), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
             layer.append(cube(f"mr_ft_{i}", (-1.95, 3.88, 2.85), (1.95, 4.96, 5.95), "layer_accent" if i % 2 == 0 else "layer_metal", rot=(-8, ang + 16, 0), origin=(0, 4.4, 0)))
             layer.append(cube(f"mr_ed_{i}", (-1.15, 4.32, 4.35), (1.15, 5.12, 6.28), "layer_edge", rot=(-10, ang + 16, 0), origin=(0, 4.7, 0)))
+
+    # === 21. ORPHEUS: Golden Lyre-Arch Harmonic Shield Ring + Sapphire Sound Resonators! ===
+    elif key == "orpheus_armed_defense":
+        _ring(layer, cube, "op_r", 10, 3.25, 4.78, y_bot, y_mid + 0.10, "layer_primary")
+        for i, ang in enumerate((0, 180)):
+            layer.append(cube(f"op_ly_{i}", (-2.35, 3.90, 2.25), (2.35, 4.94, 5.65), "layer_edge", rot=(-6, ang, 0), origin=(0, 4.4, 0)))
+            layer.append(cube(f"op_gm_{i}", (-1.15, 4.35, 3.85), (1.15, 5.12, 5.95), "layer_accent", rot=(-4, ang, 0), origin=(0, 4.7, 0)))
+        for i, ang in enumerate((90, 270)):
+            layer.append(cube(f"op_st_{i}", (-1.75, 3.88, 3.35), (1.75, 4.88, 5.55), "chain_metal", rot=(0, ang, 0), origin=(0, 4.35, 0)))
+
+    # === 22. TYPHON: Heavy Cobalt & Amber Storm-Titan Shield Ring + 4 Raised Tempest Pillars! ===
+    elif key == "typhon_4_defense":
+        _ring(layer, cube, "tp_r", 12, 3.35, 4.95, y_bot, y_mid + 0.14, "layer_primary")
+        for i in range(4):
+            ang = i * 90
+            layer.append(cube(f"tp_sp_{i}", (-0.85, y_bot + 0.08, 1.85), (0.85, y_mid, 3.65), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"tp_pl_{i}", (-2.15, 3.88, 2.75), (2.15, 5.02, 5.95), "layer_accent" if i % 2 == 0 else "layer_metal", rot=(-8, ang + 15, 0), origin=(0, 4.45, 0)))
+            layer.append(cube(f"tp_cr_{i}", (-1.15, 4.35, 4.35), (1.15, 5.18, 6.28), "layer_edge", rot=(-10, ang + 15, 0), origin=(0, 4.75, 0)))
     else:
         raise ValueError(f"Unknown defense model key: {key}")
 

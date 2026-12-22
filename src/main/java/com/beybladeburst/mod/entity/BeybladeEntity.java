@@ -1163,6 +1163,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             if (this.awakenedStrikeActive) {
                 selfOffense *= 1.28;
             }
+            if (selfSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
+                this.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, this.entityData.get(DATA_DEFENSE_SHIELD) + 15.0f));
+            }
             this.addResonance(20.0f);
             applyDefenseParryBonus(this, foe);
             this.announceNearby(Component.literal(
@@ -1173,6 +1176,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             if (foe.awakenedStrikeActive) {
                 foeOffense *= 1.28;
             }
+            if (foeSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
+                foe.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, foe.entityData.get(DATA_DEFENSE_SHIELD) + 15.0f));
+            }
             foe.addResonance(20.0f);
             applyDefenseParryBonus(foe, this);
             foe.announceNearby(Component.literal(
@@ -1180,9 +1186,32 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         }
 
-        double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale * foeOffense * selfDefense
+        // ATTACK FIRST-STRIKE MOMENTUM: Early high-RPM Attack hits pack +12% burst/knockback threat against Stamina!
+        double selfFirstStrike = (selfSpec.type() == BeybladeCatalog.BeybladeType.ATTACK
+                && this.spinTicks <= 100
+                && this.entityData.get(DATA_STAMINA) / Math.max(1.0f, this.maxStamina) > 0.78f) ? 1.12 : 1.0;
+        double foeFirstStrike = (foeSpec.type() == BeybladeCatalog.BeybladeType.ATTACK
+                && foe.spinTicks <= 100
+                && foe.entityData.get(DATA_STAMINA) / Math.max(1.0f, foe.maxStamina) > 0.78f) ? 1.12 : 1.0;
+
+        // STAMINA PASSIVE SPIN-EQUALIZATION: Stamina types naturally siphon spin from faster opponents (2x on opposite spin)!
+        float selfRatioNow = this.entityData.get(DATA_STAMINA) / Math.max(1.0f, this.maxStamina);
+        float foeRatioNow = foe.entityData.get(DATA_STAMINA) / Math.max(1.0f, foe.maxStamina);
+        boolean oppositeSpin = selfSpec.leftSpin() != foeSpec.leftSpin();
+        if (selfSpec.type() == BeybladeCatalog.BeybladeType.STAMINA && foeRatioNow > selfRatioNow) {
+            float siphon = oppositeSpin ? 9.0f : 4.5f;
+            this.entityData.set(DATA_STAMINA, Math.min(this.maxStamina, this.entityData.get(DATA_STAMINA) + siphon));
+            foe.entityData.set(DATA_STAMINA, Math.max(5.0f, foe.entityData.get(DATA_STAMINA) - siphon * 0.55f));
+        }
+        if (foeSpec.type() == BeybladeCatalog.BeybladeType.STAMINA && selfRatioNow > foeRatioNow) {
+            float siphon = oppositeSpin ? 9.0f : 4.5f;
+            foe.entityData.set(DATA_STAMINA, Math.min(foe.maxStamina, foe.entityData.get(DATA_STAMINA) + siphon));
+            this.entityData.set(DATA_STAMINA, Math.max(5.0f, this.entityData.get(DATA_STAMINA) - siphon * 0.55f));
+        }
+
+        double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale * foeOffense * foeFirstStrike * selfDefense
                 / Math.max(0.75, 0.55 + selfSpec.weight() * 0.065 + selfSpec.defense() * 0.055);
-        double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * foeDefense
+        double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * selfFirstStrike * foeDefense
                 / Math.max(0.75, 0.55 + foeSpec.weight() * 0.065 + foeSpec.defense() * 0.055);
 
         double selfLift = computeClashLift(foe.activeSkill, foeCmd);

@@ -30,6 +30,7 @@ public final class BeybladePartRecipes {
             Map.entry("sieg_xcalibur_1_iron", List.of("xeno_xcalibur_magnum_impact")),
             Map.entry("nightmare_longinus_destroy", List.of("lost_longinus_nine_spiral")),
             Map.entry("shining_amaterios_3_destroy", List.of("amaterios_aero_assault")),
+            Map.entry("dragoon_fantom_gravity_variable", List.of("dragoon_storm_wing_xtreme")),
             Map.entry("tornado_wyvern_4glaive_atomic", List.of("wild_wyvern_vertical_orbit")),
             Map.entry("guardian_kerbeus_heavy_revolve", List.of("kaiser_kerbeus_limited_press")),
             Map.entry("shadow_orichalcum_aero_bite", List.of("orichalcum_outer_octa")),
@@ -63,7 +64,8 @@ public final class BeybladePartRecipes {
         if (beyId.contains("xcalibur")) return Items.GOLD_INGOT;
         if (beyId.contains("behemoth")) return Items.MAGMA_CREAM;
         if (beyId.contains("fenrir")) return Items.BONE;
-        if (beyId.contains("longinus")) return Items.PACKED_ICE;
+        if (beyId.contains("longinus") || beyId.contains("dragoon")) return Items.PACKED_ICE;
+        if (beyId.contains("ogre") || beyId.contains("tyros")) return Items.BLAZE_POWDER;
         if (beyId.contains("amaterios")) return beyId.contains("shadow") ? Items.OBSIDIAN : Items.GLOWSTONE_DUST;
         if (beyId.contains("nemesis")) return Items.OBSIDIAN;
         if (beyId.contains("kukulcan")) return Items.EMERALD;
@@ -77,7 +79,8 @@ public final class BeybladePartRecipes {
         if (beyId.contains("unicorn") || beyId.contains("jinnius") || beyId.contains("forneus") || beyId.contains("kraken")) return Items.PRISMARINE_SHARD;
         if (beyId.contains("evil_eye") || beyId.contains("bahamut")) return Items.REDSTONE;
         if (beyId.contains("phoenix")) return Items.BLAZE_POWDER;
-        if (beyId.contains("anubis") || beyId.contains("baldur") || beyId.contains("regulus") || beyId.contains("sphinx")) return Items.GOLD_INGOT;
+        if (beyId.contains("anubis") || beyId.contains("baldur") || beyId.contains("regulus") || beyId.contains("sphinx") || beyId.contains("orpheus")) return Items.GOLD_INGOT;
+        if (beyId.contains("typhon")) return Items.PRISMARINE_SHARD;
         if (beyId.contains("gargoyle")) return Items.OBSIDIAN;
         if (beyId.contains("orichalcum")) return beyId.contains("shadow") ? Items.OBSIDIAN : Items.DIAMOND;
         // Stamina lineages

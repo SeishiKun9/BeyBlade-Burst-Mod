@@ -356,6 +356,30 @@ def build_anime_attack_layer_cubes(spec: dict[str, Any], cube: Callable[..., dic
         for i, ang in enumerate((180, 240, 300)):
             layer.append(cube(f"de_ml_{i}", (-1.85, 3.16, 1.85), (1.85, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
             layer.append(cube(f"de_mc_{i}", (-1.42, 3.92, 2.15), (2.25, 4.92, 6.32), "layer_metal", rot=(-9, ang - 18, 0), origin=(0, 4.35, 0)))
+
+    # === DRAGOON STORM & DRAGOON FANTOM (Classic Gen-1 4-Dragon Left-Spin Uppercut Blades!) ===
+    elif key in ("dragoon_storm_wing_xtreme", "dragoon_fantom_gravity_variable"):
+        is_fantom = key == "dragoon_fantom_gravity_variable"
+        for i, ang in enumerate((0, 90, 180, 270)):
+            layer.append(cube(f"dg_lo_{i}", (-1.95, 3.16, 1.85), (1.95, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"dg_hd_{i}", (-2.25, 3.92, 2.15), (1.35, 4.94, 5.88 if is_fantom else 5.65), "layer_accent", rot=(-10, ang + 18, 0), origin=(0, 4.4, 0)))
+            layer.append(cube(f"dg_fg_{i}", (-3.05, 3.68, 3.95), (-0.95, 4.86, 6.52 if is_fantom else 6.28), "layer_edge", rot=(-12, ang + 32, 0), origin=(0, 4.35, 0)))
+
+    # === OGRE (Heavy Demon-Club 3-Horn Oni Smash Blades!) ===
+    elif key == "ogre_1_jaggy":
+        for i, ang in enumerate((0, 120, 240)):
+            layer.append(cube(f"og_lo_{i}", (-2.25, 3.16, 1.85), (2.25, 3.98, 5.15), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"og_cb_{i}", (-1.95, 3.92, 2.25), (1.95, 4.96, 5.85), "layer_accent", rot=(-8, ang - 10, 0), origin=(0, 4.4, 0)))
+            layer.append(cube(f"og_hn_{i}", (0.55, 3.82, 4.25), (2.35, 5.06, 6.52), "layer_edge", rot=(-12, ang - 24, 0), origin=(0, 4.45, 0)))
+
+    # === TYROS (Twin T-Rex Jaw Blades + Jagged Reptile Crests!) ===
+    elif key == "tyros_2_press":
+        for i, ang in enumerate((0, 180)):
+            layer.append(cube(f"ty_lo_{i}", (-2.95, 3.16, 1.85), (2.95, 3.98, 5.08), "layer_primary", rot=(0, ang, 0), origin=(0, 3.8, 0)))
+            layer.append(cube(f"ty_jw_{i}", (-2.35, 3.92, 2.15), (2.35, 4.96, 5.82), "layer_accent", rot=(-10, ang, 0), origin=(0, 4.4, 0)))
+            layer.append(cube(f"ty_fg_{i}", (-1.35, 3.85, 4.55), (1.35, 4.94, 6.45), "layer_metal", rot=(-14, ang, 0), origin=(0, 4.4, 0)))
+        for i, ang in enumerate((90, 270)):
+            layer.append(cube(f"ty_sp_{i}", (-1.25, 3.65, 2.85), (1.25, 4.86, 5.75), "layer_edge", rot=(-6, ang, 0), origin=(0, 4.25, 0)))
     else:
         raise ValueError(f"Unknown attack model key: {key}")
 

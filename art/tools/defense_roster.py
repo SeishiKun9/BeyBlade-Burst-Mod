@@ -365,6 +365,42 @@ DEFENSE_EMBLEM_GLYPHS: dict[str, list[str]] = {
         "................",
         "................",
     ],
+    "orpheus": [
+        "................",
+        "..EE..HHHH..EE..",
+        ".EHH..EHHE..HHE.",
+        ".EHE.APPPPA.EHE.",
+        ".EHE.APHHPA.EHE.",
+        "..EH.APPPPA.HE..",
+        "..EE.APHHPA.EE..",
+        "...E.APPPPA.E...",
+        "....AAEEEEAA....",
+        ".....AEEEEA.....",
+        "......AHHA......",
+        ".......EE.......",
+        "................",
+        "................",
+        "................",
+        "................",
+    ],
+    "typhon": [
+        "................",
+        "...EEEEEEEEEE...",
+        "..EHHHHHHHHHHE..",
+        ".EHH.AAAAAA.HHE.",
+        ".EH.APPPPPPA.HE.",
+        ".E..APPHHPPA..E.",
+        ".E..APPPPPPA..E.",
+        ".EH..APAAAPA.HE.",
+        "..EE..EHHHE.EE..",
+        "...EHH.EEE.HHE..",
+        "....EEHHHHHE....",
+        "......EEEE......",
+        "................",
+        "................",
+        "................",
+        "................",
+    ],
 }
 
 
@@ -686,6 +722,7 @@ ALL_DEFENSE_ROSTER: list[dict[str, Any]] = [
     {"id": "acid_anubis_yell_orbit", "display_name": "Acid Anubis Yell Orbit", "hasbro_name": "Atlas Anubion A2 Yell Orbit", "blader": "Akira Yamatoga", "series": "Beyblade Burst", "system": "dual_layer", "type": "defense", "spin": "right", "layer": "Acid Anubis", "disc": "yell", "frame": None, "driver": "orbit", "emblem": "anubis", "stats": {"attack": 3, "burst": 2, "defense": 9, "weight": 7, "agility": 3, "stamina": 6}, "palette": {"primary": "#2442B8", "accent": "#D82442", "edge": "#F6CC38", "metal": "#B8C0CE", "driver_body": "#1E3698", "driver_tip": "#F6CC38", "core": "#14225E", "highlight": "#FFF4B8"}},
     {"id": "baldur_bumper_bite", "display_name": "Baldur Bumper Bite", "hasbro_name": "Balderov B2 Bumper Bite", "blader": "Rare Dual Layer", "series": "Beyblade Burst", "system": "dual_layer", "type": "defense", "spin": "right", "layer": "Baldur", "disc": "bumper", "frame": None, "driver": "bite", "emblem": "baldur", "stats": {"health": 10, "attack": 4, "defense": 10, "stamina": 6, "speed": 3, "burst": 3, "weight": 8}, "palette": {"primary": "#E8B828", "accent": "#F6F8FC", "edge": "#2878E8", "metal": "#C6CEDB", "driver_body": "#D8A620", "driver_tip": "#3082F0", "core": "#7A5A10", "highlight": "#FFFFFF"}},
     {"id": "draciel_shield_central_press", "display_name": "Draciel Shield Central Press", "hasbro_name": "Draciel Shield Central Press", "blader": "Max Tate (Burst Remake)", "series": "Beyblade Burst", "system": "dual_layer", "type": "defense", "spin": "right", "layer": "Draciel Shield", "disc": "central", "frame": None, "driver": "press", "emblem": "draciel", "stats": {"health": 9, "attack": 4, "defense": 10, "stamina": 6, "speed": 3, "burst": 3, "weight": 8}, "palette": {"primary": "#168E58", "accent": "#28C884", "edge": "#DCE8F4", "eye": "#F6C832", "metal": "#BCC6D4", "driver_body": "#147246", "driver_tip": "#E4EEF8", "core": "#0E4A30", "highlight": "#FFFFFF"}},
+    {"id": "orpheus_armed_defense", "display_name": "Orpheus Armed Defense", "hasbro_name": "Orpheus O2 Armed Defense", "blader": "Dual Layer Defense", "series": "Beyblade Burst", "system": "dual_layer", "type": "defense", "spin": "right", "layer": "Orpheus", "disc": "armed", "frame": None, "driver": "defense", "emblem": "orpheus", "stats": {"health": 9, "attack": 4, "defense": 9, "stamina": 6, "speed": 4, "burst": 3, "weight": 7}, "palette": {"primary": "#D8A622", "accent": "#2884E0", "edge": "#F8E050", "eye": "#38DCFF", "metal": "#C2CAD8", "driver_body": "#B88A1C", "driver_tip": "#3090F0", "core": "#6A4C10", "highlight": "#FFFFFF"}},
 
     # === SEASON 2 EVOLUTION / GOD LAYER (8) ===
     {"id": "kreis_satan_2glaive_loop", "display_name": "Kreis Satan 2Glaive Loop", "hasbro_name": "Kinetic Satomb S3 2Glaive Loop", "blader": "Silas Karlisle", "series": "Beyblade Burst Evolution", "system": "god_layer", "type": "defense", "spin": "right", "layer": "Kreis Satan", "disc": "2", "frame": "glaive", "driver": "loop", "emblem": "satan", "stats": {"attack": 3, "burst": 3, "defense": 10, "weight": 8, "agility": 3, "stamina": 7}, "palette": {"primary": "#1E1C28", "accent": "#4CF030", "edge": "#9838F0", "frame": "#48E42E", "metal": "#B4BCC8", "driver_body": "#242230", "driver_tip": "#52F438", "core": "#12101A", "highlight": "#D8FFA8"}},
@@ -708,5 +745,6 @@ ALL_DEFENSE_ROSTER: list[dict[str, Any]] = [
     {"id": "kraken_11_prevail", "display_name": "Kraken 11 Prevail", "hasbro_name": "Kraken K4 11 Prevail-S", "blader": "Turbo Defense", "series": "Beyblade Burst Turbo", "system": "cho_z", "type": "defense", "spin": "right", "layer": "Kraken", "disc": "11", "frame": None, "driver": "prevail", "emblem": "kraken", "metal_edge": True, "stats": {"health": 11, "attack": 4, "defense": 11, "stamina": 7, "speed": 4, "burst": 4, "weight": 11}, "palette": {"primary": "#146C8C", "accent": "#20B8CC", "edge": "#E8F4FF", "eye": "#FFE248", "layer_metal": "#B8CCE0", "metal": "#B0C2D6", "driver_body": "#125672", "driver_tip": "#30CCE0", "core": "#0C364C", "highlight": "#FFFFFF"}},
     {"id": "sphinx_4_keep", "display_name": "Sphinx 4 Keep", "hasbro_name": "Sphinx S4 4 Keep-S", "blader": "Turbo Defense", "series": "Beyblade Burst Turbo", "system": "cho_z", "type": "defense", "spin": "right", "layer": "Sphinx", "disc": "4", "frame": None, "driver": "keep", "emblem": "sphinx", "metal_edge": True, "stats": {"health": 11, "attack": 4, "defense": 11, "stamina": 7, "speed": 4, "burst": 4, "weight": 11}, "palette": {"primary": "#D8A424", "accent": "#1E52B8", "edge": "#F8D84A", "eye": "#38D4FF", "layer_metal": "#DCD4B4", "metal": "#C6C0A8", "driver_body": "#B8881C", "driver_tip": "#2460CC", "core": "#6A4A0E", "highlight": "#FFF8C8"}},
     {"id": "morrigna_7_defense", "display_name": "Morrigna 7 Defense", "hasbro_name": "Morrigna M4 7 Defense-S", "blader": "Turbo Defense", "series": "Beyblade Burst Turbo", "system": "cho_z", "type": "defense", "spin": "right", "layer": "Morrigna", "disc": "7", "frame": None, "driver": "defense", "emblem": "morrigna", "metal_edge": True, "stats": {"health": 10, "attack": 5, "defense": 11, "stamina": 7, "speed": 5, "burst": 4, "weight": 11}, "palette": {"primary": "#261838", "accent": "#8A24C8", "edge": "#E62248", "eye": "#FF3858", "layer_metal": "#B4A8C8", "metal": "#A89EBC", "driver_body": "#361C4C", "driver_tip": "#E62248", "core": "#160E22", "highlight": "#FFD0E0"}},
+    {"id": "typhon_4_defense", "display_name": "Typhon 4 Defense", "hasbro_name": "Typhon T4 4 Defense-S", "blader": "Turbo Defense", "series": "Beyblade Burst Turbo", "system": "cho_z", "type": "defense", "spin": "right", "layer": "Typhon", "disc": "4", "frame": None, "driver": "defense", "emblem": "typhon", "metal_edge": True, "stats": {"health": 11, "attack": 4, "defense": 11, "stamina": 7, "speed": 4, "burst": 4, "weight": 11}, "palette": {"primary": "#1C48A8", "accent": "#EE8A1E", "edge": "#F8D844", "eye": "#FF3C28", "layer_metal": "#C8D4E4", "metal": "#B4C0D0", "driver_body": "#183C8C", "driver_tip": "#F49A24", "core": "#102860", "highlight": "#FFF8C8"}},
 ]
 
