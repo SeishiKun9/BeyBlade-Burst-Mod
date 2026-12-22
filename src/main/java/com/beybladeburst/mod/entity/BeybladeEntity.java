@@ -264,10 +264,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         float curSta = this.entityData.get(DATA_STAMINA);
         if (cmd == BeybladeCommandPayload.CMD_ATTACK) {
+            // Fast real-time strike: sharp telegraph, 0.70s active dash, 1.15s cooldown
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_ATTACK);
-            this.entityData.set(DATA_CMD_COOLDOWN, 38);
-            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 7.0f));
-            this.commandTicks = 22;
+            this.entityData.set(DATA_CMD_COOLDOWN, 23);
+            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 9.0f));
+            this.commandTicks = 14;
             this.knockbackTicks = 0;
 
             BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
@@ -278,38 +279,38 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             } else {
                 dashDir = new Vec3(-rx * 0.78 + tx * 0.62, 0.0, -rz * 0.78 + tz * 0.62).normalize();
             }
-            this.setDeltaMovement(dashDir.scale(0.32 + getSpec().attack() * 0.012));
+            this.setDeltaMovement(dashDir.scale(0.35 + getSpec().attack() * 0.013));
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.16, 0.08, 0.16, 0.04);
-                sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 8, 0.14, 0.08, 0.14, 0.12);
-                sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.85f, 1.55f);
+                sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), 12, 0.18, 0.08, 0.18, 0.05);
+                sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.14, 0.08, 0.14, 0.14);
+                sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9f, 1.6f);
             }
         } else if (cmd == BeybladeCommandPayload.CMD_DEFEND) {
+            // Tight prediction Counter-Guard window (0.60s active, 1.2s cooldown): punishes predicted ATTACKs hard!
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_DEFEND);
-            this.entityData.set(DATA_CMD_COOLDOWN, 38);
-            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 5.0f));
-            this.commandTicks = 26;
+            this.entityData.set(DATA_CMD_COOLDOWN, 24);
+            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 8.0f));
+            this.commandTicks = 12;
             this.knockbackTicks = 0;
 
-            // Anchor inward toward center pit with steady guard stance
-            this.setDeltaMovement(new Vec3(-rx * 0.12 + tx * 0.06, 0.0, -rz * 0.12 + tz * 0.06));
+            this.setDeltaMovement(new Vec3(-rx * 0.10 + tx * 0.05, 0.0, -rz * 0.10 + tz * 0.05));
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.22, this.getZ(), 12, 0.24, 0.06, 0.24, 0.02);
-                sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.85f, 1.25f);
+                sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.22, this.getZ(), 14, 0.26, 0.05, 0.26, 0.02);
+                sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.9f, 1.35f);
             }
         } else if (cmd == BeybladeCommandPayload.CMD_EVADE) {
+            // Razor-sharp 0.45s dodge window (1.1s cooldown): perfect read resets cooldown for an instant counter-attack!
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_EVADE);
-            this.entityData.set(DATA_CMD_COOLDOWN, 34);
-            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 6.0f));
-            this.commandTicks = 18;
-            this.evadeDodgeTicks = 12;
+            this.entityData.set(DATA_CMD_COOLDOWN, 22);
+            this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - 7.0f));
+            this.commandTicks = 11;
+            this.evadeDodgeTicks = 9;
             this.knockbackTicks = 0;
 
-            // High-speed sideways Tornado Ridge sidestep pulling safely inside the rim
-            this.setDeltaMovement(new Vec3(tx * 0.35 - rx * 0.08, 0.0, tz * 0.35 - rz * 0.08));
+            this.setDeltaMovement(new Vec3(tx * 0.38 - rx * 0.10, 0.0, tz * 0.38 - rz * 0.10));
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.15, this.getZ(), 10, 0.18, 0.06, 0.18, 0.04);
-                sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.65f, 1.75f);
+                sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.15, this.getZ(), 12, 0.18, 0.06, 0.18, 0.05);
+                sl.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.7f, 1.85f);
             }
         }
     }
@@ -681,12 +682,26 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
         BeybladeEntity foe = others.getFirst();
-        // EVADE brief dodge window cleanly avoids an incoming clash!
+        // Real-time PERFECT EVADE prediction: dodging right as an opponent strikes drains their whiff & resets your cooldown to punish!
         if (this.evadeDodgeTicks > 0 || foe.evadeDodgeTicks > 0) {
-            this.clashCooldown = 6;
-            foe.clashCooldown = 6;
+            BeybladeEntity evader = this.evadeDodgeTicks > 0 ? this : foe;
+            BeybladeEntity whiffer = evader == this ? foe : this;
+            this.clashCooldown = 7;
+            foe.clashCooldown = 7;
+
+            if (whiffer.getActiveCommand() == BeybladeCommandPayload.CMD_ATTACK) {
+                // Punish the whiffed attack rush & grant instant counter-attack window to the evader!
+                whiffer.entityData.set(DATA_STAMINA, Math.max(1.0f, whiffer.entityData.get(DATA_STAMINA) - 14.0f));
+                whiffer.entityData.set(DATA_ACTIVE_CMD, 0);
+                whiffer.commandTicks = 0;
+                evader.entityData.set(DATA_CMD_COOLDOWN, Math.min(evader.entityData.get(DATA_CMD_COOLDOWN), 4));
+                evader.announceNearby(Component.literal(
+                        "★ PERFECT EVADE! " + evader.getOwnerName() + " dodged " + whiffer.getOwnerName() + "'s Attack!"
+                ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            }
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.2, this.getZ(), 6, 0.15, 0.05, 0.15, 0.04);
+                sl.sendParticles(ParticleTypes.CLOUD, evader.getX(), evader.getY() + 0.2, evader.getZ(), 10, 0.2, 0.06, 0.2, 0.05);
+                sl.playSound(null, evader.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7f, 1.9f);
             }
             return;
         }
@@ -698,15 +713,23 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         Vec3 sep = this.position().subtract(foe.position());
         Vec3 dir = sep.horizontalDistanceSqr() > 1e-4 ? new Vec3(sep.x, 0.0, sep.z).normalize() : new Vec3(1.0, 0.0, 0.0);
 
-        double selfOffense = selfCmd == BeybladeCommandPayload.CMD_ATTACK ? 1.65 : 1.0;
-        double foeOffense = foeCmd == BeybladeCommandPayload.CMD_ATTACK ? 1.65 : 1.0;
-        double selfDefense = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.30 : 1.0;
-        double foeDefense = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.30 : 1.0;
-        // Guard counter reflects recoil back onto an attacking opponent
-        if (selfCmd == BeybladeCommandPayload.CMD_DEFEND && foeCmd == BeybladeCommandPayload.CMD_ATTACK) {
-            selfOffense = 1.45;
-        } else if (foeCmd == BeybladeCommandPayload.CMD_DEFEND && selfCmd == BeybladeCommandPayload.CMD_ATTACK) {
-            foeOffense = 1.45;
+        double selfOffense = selfCmd == BeybladeCommandPayload.CMD_ATTACK ? 1.75 : 1.0;
+        double foeOffense = foeCmd == BeybladeCommandPayload.CMD_ATTACK ? 1.75 : 1.0;
+        double selfDefense = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.22 : 1.0;
+        double foeDefense = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 0.22 : 1.0;
+
+        boolean selfCounterGuard = selfCmd == BeybladeCommandPayload.CMD_DEFEND && foeCmd == BeybladeCommandPayload.CMD_ATTACK;
+        boolean foeCounterGuard = foeCmd == BeybladeCommandPayload.CMD_DEFEND && selfCmd == BeybladeCommandPayload.CMD_ATTACK;
+        if (selfCounterGuard) {
+            selfOffense = 1.85;
+            this.announceNearby(Component.literal(
+                    "★ COUNTER GUARD! " + this.ownerName + " parried " + foe.ownerName + "'s Attack!"
+            ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        } else if (foeCounterGuard) {
+            foeOffense = 1.85;
+            foe.announceNearby(Component.literal(
+                    "★ COUNTER GUARD! " + foe.ownerName + " parried " + this.ownerName + "'s Attack!"
+            ).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         }
 
         double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale * foeOffense * selfDefense
@@ -716,14 +739,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         this.setDeltaMovement(dir.scale(knockSelf).add(0.0, 0.07, 0.0));
         foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, 0.07, 0.0));
-        this.knockbackTicks = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 6 : 20;
-        foe.knockbackTicks = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 6 : 20;
+        this.knockbackTicks = selfCmd == BeybladeCommandPayload.CMD_DEFEND ? 4 : 20;
+        foe.knockbackTicks = foeCmd == BeybladeCommandPayload.CMD_DEFEND ? 4 : 20;
 
         this.lastAttackerLabel = foe.getOwnerName() + "'s " + foeSpec.displayName();
         foe.lastAttackerLabel = this.getOwnerName() + "'s " + selfSpec.displayName();
 
-        this.applyClashImpact(foeSpec, foeCmd == BeybladeCommandPayload.CMD_ATTACK, selfCmd == BeybladeCommandPayload.CMD_DEFEND, stadiumPos, mode);
-        foe.applyClashImpact(selfSpec, selfCmd == BeybladeCommandPayload.CMD_ATTACK, foeCmd == BeybladeCommandPayload.CMD_DEFEND, stadiumPos, mode);
+        this.applyClashImpact(foeSpec, foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND, stadiumPos, mode);
+        foe.applyClashImpact(selfSpec, selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND, stadiumPos, mode);
 
         this.clashCooldown = 8;
         foe.clashCooldown = 8;

@@ -248,8 +248,8 @@ public final class BladerBattleController {
                 0xFF28B85C, 0xFF66FF88, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown);
 
         String footer = mode == BeystadiumBlock.StadiumMode.TRAINING
-                ? "Press [SHIFT] to Stop Training & Recall"
-                : "Battle Controls Locked — Command Your Beyblade!";
+                ? "Real-Time Controls — Press [SHIFT] to Stop & Recall"
+                : "Real-Time Prediction — Read & Counter Your Opponent!";
         int fw = font.width(footer);
         gg.drawString(font, footer, (sw - fw) / 2, cardY + cardH + 2, 0xFFB8C2D8, false);
     }
@@ -274,7 +274,7 @@ public final class BladerBattleController {
         gg.renderOutline(x, y, w, h, border);
 
         if (cooldownTicks > 0 && !active) {
-            float cdFrac = Math.min(1.0f, cooldownTicks / 38.0f);
+            float cdFrac = Math.min(1.0f, cooldownTicks / 24.0f);
             int cdH = Math.round((h - 2) * cdFrac);
             gg.fill(x + 1, y + h - 1 - cdH, x + w - 1, y + h - 1, 0x88080A10);
         }
