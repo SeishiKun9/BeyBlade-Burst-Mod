@@ -201,9 +201,9 @@ public final class BladerBattleController {
         if (event.isAttack()) {
             triggerSlotInput(bey, 0);
         } else if (event.isUseItem()) {
-            // Right-click always cancels sub-menu & triggers immediate real-time Defend
+            // Right-click always cancels sub-menu & triggers immediate real-time Just-Parry Guard (independent reaction CD!)
             activeMenu = MENU_ROOT;
-            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_DEFEND, (byte) 0));
+            PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_DEFEND, (byte) -1));
         }
     }
 
@@ -284,7 +284,9 @@ public final class BladerBattleController {
         BeystadiumBlock.StadiumMode mode = getModeForBey(mc, bey);
         int activeCmd = bey.getActiveCommand();
         int cooldown = bey.getCommandCooldown();
-        int maxCd = Math.max(22, bey.getCommandMaxCooldown());
+        int maxCd = Math.max(20, bey.getCommandMaxCooldown());
+        int reactCd = bey.getReactCooldown();
+        int reactMaxCd = Math.max(12, bey.getReactMaxCooldown());
 
         // Live Health, Defense Shield, and Stamina values synced from server!
         float maxHp = bey.getBeyMaxHealth();
@@ -317,12 +319,24 @@ public final class BladerBattleController {
             float foeStaRatio = Math.max(0.0f, Math.min(1.0f, foe.getStamina() / Math.max(1.0f, foe.getMaxStamina())));
             int foeCmd = foe.getActiveCommand();
             int foeSkillIdx = foe.getActiveSkillIndex();
+            int foeTiming = foe.getTimingState();
             String telegraph = null;
             int teleColor = 0xFFFFD866;
-            if (foeCmd == BeybladeCommandPayload.CMD_ATTACK) {
+            int borderColor = 0xFFAA3030;
+            if (foeTiming == BeybladeEntity.TIMING_STAGGER) {
+                telegraph = "🎯 PUNISH WINDOW!! STRIKE NOW [1]!";
+                teleColor = 0xFF78FF88;
+                borderColor = 0xFF44DD66;
+            } else if (foeTiming == BeybladeEntity.TIMING_WINDUP) {
                 BeybladeCatalog.BeybladeSkill fsk = foeSkillIdx >= 0 ? foeSpec.getAttackSkill(foeSkillIdx) : null;
-                telegraph = "⚠ INCOMING: " + (fsk != null ? fsk.name().toUpperCase() : "ATTACK") + "!! [2=PARRY / 3=EVADE]";
+                telegraph = "⚡ WIND-UP: " + (fsk != null ? fsk.name().toUpperCase() : "STRIKE") + "!! [RMB=JUST PARRY | SPACE=EVADE]";
+                teleColor = 0xFFFFE044;
+                borderColor = 0xFFFFCC22;
+            } else if (foeCmd == BeybladeCommandPayload.CMD_ATTACK) {
+                BeybladeCatalog.BeybladeSkill fsk = foeSkillIdx >= 0 ? foeSpec.getAttackSkill(foeSkillIdx) : null;
+                telegraph = "⚠ STRIKING: " + (fsk != null ? fsk.name().toUpperCase() : "ATTACK") + "!! [RMB=PARRY | SPACE=EVADE]";
                 teleColor = 0xFFFF5555;
+                borderColor = 0xFFFF4444;
             } else if (foeCmd == BeybladeCommandPayload.CMD_DEFEND) {
                 BeybladeCatalog.BeybladeSkill fsk = foeSkillIdx >= 0 ? foeSpec.getDefendSkill(foeSkillIdx) : null;
                 telegraph = "🛡 GUARDING: " + (fsk != null ? fsk.name().toUpperCase() : "COUNTER GUARD");
@@ -339,7 +353,7 @@ public final class BladerBattleController {
             int bx = (sw - bossW) / 2;
             int by = 8;
             int boxH = telegraph != null ? 39 : 28;
-            McUiHelper.drawHudFrame(gg, bx - 4, by - 3, bossW + 8, boxH, foeCmd == BeybladeCommandPayload.CMD_ATTACK ? 0xFFFF4444 : 0xFFAA3030);
+            McUiHelper.drawHudFrame(gg, bx - 4, by - 3, bossW + 8, boxH, borderColor);
             gg.drawString(font, foeTitle, (sw - font.width(foeTitle)) / 2, by, 0xFFFF8080, true);
             McUiHelper.drawMinecraftBar(gg, bx, by + 10, bossW, 6, foeHpRatio, 0xFFD42828, 0xFFFF7A7A, foeSpec.burstResistanceClicks());
             McUiHelper.drawMinecraftBar(gg, bx, by + 17, bossW, 4, foeStaRatio, 0xFF56C838, 0xFFA6FF78, 1);
@@ -361,6 +375,16 @@ public final class BladerBattleController {
             int cx = (sw - cw) / 2;
             McUiHelper.drawHudFrame(gg, cx, topCursorY, cw, 15, calloutColor);
             gg.drawString(font, callout, cx + 7, topCursorY + 4, calloutColor, true);
+            topCursorY += 18;
+        }
+
+        // Real-Time Ring-Out Danger alert: press [SPACE] at the last second for TORNADO RIDGE RECOVERY!
+        if (bey.getTimingState() == BeybladeEntity.TIMING_RIDGE_DANGER && reactCd == 0) {
+            String warn = "🌀 RING-OUT DANGER! PRESS [SPACE] FOR RIDGE RECOVERY!";
+            int ww = font.width(warn) + 14;
+            int wx = (sw - ww) / 2;
+            McUiHelper.drawHudFrame(gg, wx, topCursorY, ww, 15, 0xFF44EEFF);
+            gg.drawString(font, warn, wx + 7, topCursorY + 4, 0xFF88FFFF, true);
         }
 
         // Bottom Minecraft Hotbar-Styled Battle Dock + Dedicated HEALTH / DEFENSE / STAMINA / RESONANCE Status Panel!
@@ -465,7 +489,9 @@ public final class BladerBattleController {
             gg.drawString(font, footer, (sw - font.width(footer)) / 2, cardY + cardH + 3, 0xFF98EEFF, true);
         } else {
             String atkHint = spec.type().hasAttackSkills() ? "[1] Skills >" : "[1]";
-            String defHint = spec.type().hasDefendSkills() ? "[2] Skills >" : "[2 / RMB]";
+            String defHint = spec.type().hasDefendSkills() ? "[2] Skills / RMB" : "[2 / RMB] Parry";
+            int defCdShown = spec.type().hasDefendSkills() ? cooldown : reactCd;
+            int defMaxShown = spec.type().hasDefendSkills() ? maxCd : reactMaxCd;
             drawCommandCard(gg, font, startX, cardY, cardW, cardH, "ATTACK", atkHint,
                     spec.type().hasAttackSkills() ? auraPrimary : 0xFFB84444,
                     spec.type().hasAttackSkills() ? auraSecondary : 0xFFFF9878,
@@ -473,9 +499,9 @@ public final class BladerBattleController {
             drawCommandCard(gg, font, startX + cardW + gap, cardY, cardW, cardH, "DEFEND", defHint,
                     spec.type().hasDefendSkills() ? auraPrimary : 0xFF3E84CC,
                     spec.type().hasDefendSkills() ? auraSecondary : 0xFF88E0FF,
-                    activeCmd == BeybladeCommandPayload.CMD_DEFEND, cooldown, maxCd);
+                    activeCmd == BeybladeCommandPayload.CMD_DEFEND, defCdShown, defMaxShown);
             drawCommandCard(gg, font, startX + (cardW + gap) * 2, cardY, cardW, cardH, "EVADE", "[3 / SPACE]",
-                    0xFF3EA84E, 0xFF88FF98, activeCmd == BeybladeCommandPayload.CMD_EVADE, cooldown, maxCd);
+                    0xFF3EA84E, 0xFF88FF98, activeCmd == BeybladeCommandPayload.CMD_EVADE, reactCd, reactMaxCd);
 
             String skillsPrompt;
             if (spec.type().hasAttackSkills() && spec.type().hasDefendSkills()) {
