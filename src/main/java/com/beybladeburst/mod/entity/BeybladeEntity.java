@@ -124,18 +124,46 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_STAMINA, 0.0f);
         this.setDeltaMovement(Vec3.ZERO);
 
-        var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
-        if (itemHolder != null && player != null) {
-            ItemStack returned = itemHolder.get().getDefaultInstance();
-            if (!player.getAbilities().instabuild || !player.getInventory().contains(returned)) {
-                if (!player.addItem(returned)) {
-                    this.spawnAtLocation(returned);
-                }
-            }
-        }
         announceNearby(Component.literal(
                 String.format("[Training Stopped] %s spun for %.1fs (%d%% stamina remaining).", getSpec().displayName(), seconds, pct)
         ).withStyle(ChatFormatting.GREEN));
+        returnToOwnerOrDrop(player);
+    }
+
+    /**
+     * Ends the winning Beyblade's spin cleanly after a PvP round finishes so it returns to its owner too.
+     */
+    public void finishAfterVictory() {
+        this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
+        this.entityData.set(DATA_STAMINA, 0.0f);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.stoppedTicks = 0;
+    }
+
+    private void returnToOwnerOrDrop(Player fallback) {
+        var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
+        if (itemHolder == null) {
+            this.discard();
+            return;
+        }
+        ItemStack returned = itemHolder.get().getDefaultInstance();
+        Player target = null;
+        if (this.ownerUuid != null && this.level() instanceof ServerLevel sl) {
+            target = sl.getServer().getPlayerList().getPlayer(this.ownerUuid);
+        }
+        if (target == null) {
+            target = fallback;
+        }
+        if (target != null && target.isAlive()) {
+            if (!target.getAbilities().instabuild || !target.getInventory().contains(returned)) {
+                if (!target.addItem(returned)) {
+                    target.drop(returned, false);
+                }
+            }
+            target.level().playSound(null, target.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.45f, 1.35f);
+        } else {
+            this.spawnAtLocation(returned);
+        }
         this.discard();
     }
 
@@ -247,12 +275,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             stoppedTicks++;
             this.setDeltaMovement(vel);
             this.move(MoverType.SELF, this.getDeltaMovement());
-            if (stoppedTicks > 400) {
-                var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
-                if (itemHolder != null) {
-                    this.spawnAtLocation(itemHolder.get().getDefaultInstance());
-                }
-                this.discard();
+            // Brief 1.5s pause to show the Burst/Stop finish, then automatically return straight to the owner!
+            if (stoppedTicks >= 30) {
+                returnToOwnerOrDrop(null);
             }
             return;
         }
@@ -451,6 +476,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     "[PVP] " + finishTitle + " (+" + points + " pt" + (points > 1 ? "s" : "") + ")! "
                             + winnerLabel + " defeats " + selfLabel + "!"
             ).withStyle(color, ChatFormatting.BOLD));
+            if (winner != null) {
+                winner.finishAfterVictory();
+            }
         } else {
             double seconds = spinTicks / 20.0;
             announceNearby(Component.literal(
