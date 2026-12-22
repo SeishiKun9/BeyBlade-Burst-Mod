@@ -1,0 +1,332 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.beyblade.idle": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "root": {
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.beyblade.launch": {
+      "loop": false,
+      "animation_length": 0.35,
+      "bones": {
+        "root": {
+          "position": {
+            "0.0": [
+              0,
+              6,
+              0
+            ],
+            "0.2": [
+              0,
+              0,
+              0
+            ],
+            "0.28": [
+              0,
+              0.6,
+              0
+            ],
+            "0.35": [
+              0,
+              0,
+              0
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              8,
+              0,
+              0
+            ],
+            "0.35": [
+              0,
+              -360,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.beyblade.spin_right": {
+      "loop": true,
+      "animation_length": 0.25,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.25": [
+              0,
+              -360,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.beyblade.spin_left": {
+      "loop": true,
+      "animation_length": 0.25,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.25": [
+              0,
+              360,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.beyblade.wobble": {
+      "loop": true,
+      "animation_length": 0.6,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": [
+              12,
+              0,
+              0
+            ],
+            "0.15": [
+              0,
+              -180,
+              12
+            ],
+            "0.3": [
+              -12,
+              -360,
+              0
+            ],
+            "0.45": [
+              0,
+              -540,
+              -12
+            ],
+            "0.6": [
+              12,
+              -720,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.beyblade.hit_recoil": {
+      "loop": false,
+      "animation_length": 0.25,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.08": [
+              -16,
+              -90,
+              10
+            ],
+            "0.25": [
+              0,
+              -270,
+              0
+            ]
+          },
+          "position": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.08": [
+              0,
+              1.2,
+              0
+            ],
+            "0.25": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "top_layer": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.08": [
+              0,
+              18,
+              0
+            ],
+            "0.25": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.beyblade.burst_split": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 0.5,
+      "bones": {
+        "top_layer": {
+          "position": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.2": [
+              3.5,
+              5.0,
+              -2.0
+            ],
+            "0.5": [
+              6.5,
+              -2.5,
+              -3.5
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.5": [
+              72,
+              220,
+              -48
+            ]
+          }
+        },
+        "weight_disc": {
+          "position": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.2": [
+              -3.0,
+              2.5,
+              2.5
+            ],
+            "0.5": [
+              -5.5,
+              -1.8,
+              4.0
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.5": [
+              -55,
+              -180,
+              40
+            ]
+          }
+        },
+        "performance_tip": {
+          "position": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.25": [
+              1.0,
+              1.0,
+              2.5
+            ],
+            "0.5": [
+              2.0,
+              -0.3,
+              4.5
+            ]
+          },
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.5": [
+              85,
+              90,
+              20
+            ]
+          }
+        }
+      }
+    },
+    "animation.beyblade.stop": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 0.4,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": [
+              14,
+              0,
+              0
+            ],
+            "0.4": [
+              68,
+              25,
+              0
+            ]
+          },
+          "position": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.4": [
+              0,
+              0.8,
+              0
+            ]
+          }
+        }
+      }
+    }
+  }
+}
