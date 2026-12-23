@@ -347,8 +347,6 @@ def export_wbba_stadium() -> None:
 
     (ART_TEX / "stadium").mkdir(parents=True, exist_ok=True)
     (ART_TEX / "stadium" / "wbba_beystadium.png").write_bytes(st_png)
-    (STAGING / "textures" / "block").mkdir(parents=True, exist_ok=True)
-    (STAGING / "textures" / "block" / "wbba_beystadium.png").write_bytes(st_png)
     (MOD_ASSETS / "textures" / "block").mkdir(parents=True, exist_ok=True)
     (MOD_ASSETS / "textures" / "block" / "wbba_beystadium.png").write_bytes(st_png)
     (MOD_ASSETS / "textures" / "item").mkdir(parents=True, exist_ok=True)
@@ -600,8 +598,6 @@ def export_brawl_stadium() -> None:
 
     (ART_TEX / "stadium").mkdir(parents=True, exist_ok=True)
     (ART_TEX / "stadium" / "wbba_brawl_stadium.png").write_bytes(st_png)
-    (STAGING / "textures" / "block").mkdir(parents=True, exist_ok=True)
-    (STAGING / "textures" / "block" / "wbba_brawl_stadium.png").write_bytes(st_png)
     (MOD_ASSETS / "textures" / "block").mkdir(parents=True, exist_ok=True)
     (MOD_ASSETS / "textures" / "block" / "wbba_brawl_stadium.png").write_bytes(st_png)
     (MOD_ASSETS / "textures" / "item").mkdir(parents=True, exist_ok=True)
@@ -1515,12 +1511,78 @@ def export_blader_npc_skins() -> None:
         (out_dir / f"blader_npc_{idx}.png").write_bytes(png)
 
 
+def export_referee_npc_skin() -> None:
+    """Paint a crisp 64x64 WBBA Arena Referee skin (classic black-and-white vertical stripes + gold whistle)."""
+    grid = [[(0, 0, 0, 0) for _ in range(64)] for _ in range(64)]
+    white = hex_rgba("#F4F6FA")
+    black = hex_rgba("#1B1E26")
+    slacks = hex_rgba("#222632")
+    skin = hex_rgba("#ECC09A")
+    skin_sh = hex_rgba("#CFA27E")
+    hair = hex_rgba("#2A2624")
+    gold = hex_rgba("#FFD438")
+    red = hex_rgba("#E02838")
+    blue = hex_rgba("#246CE8")
+
+    def rect(x0: int, y0: int, w: int, h: int, rgba: tuple[int, int, int, int]) -> None:
+        for yy in range(y0, y0 + h):
+            for xx in range(x0, x0 + w):
+                if 0 <= xx < 64 and 0 <= yy < 64:
+                    grid[yy][xx] = rgba
+
+    # HEAD
+    rect(8, 0, 8, 8, hair)
+    rect(16, 0, 8, 8, skin_sh)
+    rect(0, 8, 8, 8, hair)
+    rect(16, 8, 8, 8, hair)
+    rect(24, 8, 8, 8, hair)
+    rect(8, 8, 8, 8, skin)
+    rect(8, 8, 8, 2, hair)
+    rect(0, 12, 4, 4, skin)
+    rect(20, 12, 4, 4, skin)
+    grid[12][9] = white; grid[12][10] = black
+    grid[12][13] = black; grid[12][14] = white
+    grid[14][11] = skin_sh; grid[14][12] = skin_sh
+
+    # TORSO — classic black-and-white vertical referee stripes + gold whistle lanyard!
+    rect(20, 16, 8, 4, black)
+    rect(28, 16, 8, 4, slacks)
+    for xx in range(16, 40):
+        stripe = white if (xx % 2 == 0) else black
+        rect(xx, 20, 1, 11, stripe)
+    rect(20, 20, 8, 1, black)       # collar
+    rect(23, 21, 2, 3, gold)        # whistle lanyard + gold whistle!
+    rect(20, 30, 8, 2, black)       # belt
+    rect(23, 30, 2, 2, gold)        # buckle
+
+    # LEGS — formal referee dark slacks + polished black shoes
+    for lx, ly in ((0, 16), (16, 48)):
+        rect(lx + 4, ly, 4, 4, slacks)
+        rect(lx + 8, ly, 4, 4, black)
+        rect(lx, ly + 4, 16, 9, slacks)
+        rect(lx, ly + 13, 16, 3, black)
+
+    # ARMS — striped short sleeves + WBBA red/blue armband + forearms
+    for ax, ay, band_col in ((40, 16, red), (32, 48, blue)):
+        rect(ax + 4, ay, 4, 4, black)
+        rect(ax + 8, ay, 4, 4, skin_sh)
+        for xx in range(ax, ax + 16):
+            rect(xx, ay + 4, 1, 5, white if (xx % 2 == 0) else black)
+        rect(ax, ay + 8, 16, 2, band_col)
+        rect(ax, ay + 10, 16, 6, skin)
+
+    out_dir = MOD_ASSETS / "textures" / "entity"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "referee_npc.png").write_bytes(encode_png(64, 64, grid))
+
+
 def main() -> None:
     export_wbba_stadium()
     export_brawl_stadium()
     export_launchers()
     export_workbench_and_parts()
     export_blader_npc_skins()
+    export_referee_npc_skin()
     for st_name in ("wbba_beystadium", "wbba_brawl_stadium"):
         st_model = json.loads((MOD_ASSETS / "models" / "block" / f"{st_name}.json").read_text(encoding="utf-8"))
         for el in st_model["elements"]:

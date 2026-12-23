@@ -1892,6 +1892,64 @@ def make_shared_animations() -> dict[str, Any]:
                     },
                 },
             },
+            # === REAL-TIME TIMING, STAMINA SPIN-STEAL & BALANCE MODE-SHIFT ANIME ANIMATIONS ===
+            "animation.beyblade.windup_coil": {
+                "loop": True,
+                "animation_length": 0.20,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [-10, 0, 0], "0.10": [-14, -180, 0], "0.20": [-10, -360, 0]},
+                        "position": {"0.0": [0, -0.45, 0], "0.10": [0, -0.65, 0], "0.20": [0, -0.45, 0]},
+                    },
+                    "top_layer": {
+                        "position": {"0.0": [0, 0.35, 0], "0.10": [0, 0.75, 0], "0.20": [0, 0.35, 0]},
+                    },
+                },
+            },
+            "animation.beyblade.just_parry": {
+                "loop": False,
+                "animation_length": 0.25,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [0, 0, 0], "0.10": [0, -480, 0], "0.25": [0, -1080, 0]},
+                        "position": {"0.0": [0, -0.4, 0], "0.10": [0, 0.9, 0], "0.25": [0, 0.0, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0.1, 0], "0.10": [0, 0.85, 0], "0.25": [0, 0.2, 0]}},
+                },
+            },
+            "animation.beyblade.stagger_tilt": {
+                "loop": True,
+                "animation_length": 0.36,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [22, 0, 16], "0.12": [-18, -120, 22], "0.24": [-22, -240, -18], "0.36": [22, -360, 16]},
+                        "position": {"0.0": [0, 0.2, 0], "0.18": [0, 0.6, 0], "0.36": [0, 0.2, 0]},
+                    },
+                },
+            },
+            "animation.beyblade.skill_spin_steal": {
+                "loop": True,
+                "animation_length": 0.26,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [4, 0, -10], "0.13": [-4, 480, 10], "0.26": [4, 960, -10]},
+                        "position": {"0.0": [0, 0.15, 0], "0.13": [0, 0.45, 0], "0.26": [0, 0.15, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0.2, 0], "0.13": [0, 0.5, 0], "0.26": [0, 0.2, 0]}},
+                },
+            },
+            "animation.beyblade.skill_balance_shift": {
+                "loop": True,
+                "animation_length": 0.32,
+                "bones": {
+                    "root": {
+                        "rotation": {"0.0": [10, 0, -12], "0.16": [-10, -540, 12], "0.32": [10, -1080, -12]},
+                        "position": {"0.0": [0, 0.0, 0], "0.16": [0, 1.1, 0], "0.32": [0, 0.2, 0]},
+                    },
+                    "top_layer": {"position": {"0.0": [0, 0.2, 0], "0.16": [0, 0.75, 0], "0.32": [0, 0.2, 0]}},
+                    "weight_disc": {"position": {"0.0": [0, 0.0, 0], "0.16": [0, 0.35, 0], "0.32": [0, 0.0, 0]}},
+                },
+            },
         },
     }
 
@@ -1979,9 +2037,6 @@ def validate_outputs(catalog: list[dict[str, Any]], anim_data: dict[str, Any]) -
 def main() -> None:
     for d in (
         ART_TEX,
-        STAGING / "geo",
-        STAGING / "animations",
-        STAGING / "textures" / "entity",
         MOD_ASSETS / "geo",
         MOD_ASSETS / "animations",
         MOD_ASSETS / "textures" / "entity",
@@ -2002,6 +2057,8 @@ def main() -> None:
         "entity.beybladeburst.beyblade": "Beyblade",
         "entity.beybladeburst.blader_npc": "Arena Blader NPC",
         "item.beybladeburst.blader_npc_spawn_egg": "Arena Blader NPC Spawn Egg",
+        "entity.beybladeburst.referee_npc": "WBBA Arena Referee",
+        "item.beybladeburst.referee_npc_spawn_egg": "WBBA Arena Referee Spawn Egg",
         "block.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
         "item.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
         "block.beybladeburst.wbba_brawl_stadium": "WBBA 6-Player Brawl Stadium",
@@ -2074,8 +2131,6 @@ def main() -> None:
 
         (bb_dir / f"{mid}.bbmodel").write_text(bb_json, encoding="utf-8")
         (ART_TEX / "beyblades" / f"{mid}.png").write_bytes(png_bytes)
-        (STAGING / "textures" / "entity" / f"{mid}.png").write_bytes(png_bytes)
-        (STAGING / "geo" / f"{mid}.geo.json").write_text(geo_json, encoding="utf-8")
 
         (MOD_ASSETS / "textures" / "entity" / f"{mid}.png").write_bytes(png_bytes)
         (MOD_ASSETS / "textures" / "item" / f"{mid}.png").write_bytes(icon_bytes)
@@ -2104,19 +2159,15 @@ def main() -> None:
     sl_gen.export_launchers()
     sl_gen.export_workbench_and_parts()
     sl_gen.export_blader_npc_skins()
+    sl_gen.export_referee_npc_skin()
 
     anim_data = make_shared_animations()
     anim_json = json.dumps(anim_data, indent=2)
-    (STAGING / "animations" / "beyblade_attack.animation.json").write_text(anim_json, encoding="utf-8")
     (MOD_ASSETS / "animations" / "beyblade_attack.animation.json").write_text(anim_json, encoding="utf-8")
     (MOD_ASSETS / "lang" / "en_us.json").write_text(json.dumps(lang, indent=2), encoding="utf-8")
-    (STAGING / "attack_catalog.json").write_text(
-        json.dumps({"mod_id": MOD_ID, "count": len(catalog), "stadium": "wbba_beystadium", "beyblades": catalog}, indent=2),
-        encoding="utf-8",
-    )
 
     validate_outputs(catalog, anim_data)
-    print(f"Upgraded all {len(catalog)} anime-accurate Attack Beyblades + WBBA Standard Beystadium!")
+    print(f"Generated all {len(catalog)} Beyblades + 2 Stadiums + 6 Launchers + Workbenches + Arena NPCs!")
 
 
 if __name__ == "__main__":

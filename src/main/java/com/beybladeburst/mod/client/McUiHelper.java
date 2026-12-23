@@ -67,13 +67,26 @@ public final class McUiHelper {
     }
 
     /**
-     * Draws a Minecraft-style dark hotbar/HUD plate with stone-beveled edges.
+     * Draws a sleek Minecraft-style dark obsidian HUD plate with colored top trim & subtle corner bevels.
      */
     public static void drawHudFrame(GuiGraphics gg, int x, int y, int w, int h, int borderHighlight) {
-        gg.fill(x, y, x + w, y + h, 0xCC1B1B1B);
-        gg.renderOutline(x, y, w, h, 0xFF0A0A0A);
-        gg.fill(x + 1, y + 1, x + w - 1, y + 2, borderHighlight);
-        gg.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0xFF101010);
+        gg.fill(x + 1, y, x + w - 1, y + h, 0xD8151820);
+        gg.fill(x, y + 1, x + w, y + h - 1, 0xD8151820);
+        gg.renderOutline(x, y, w, h, 0xFF0A0C10);
+        gg.fill(x + 1, y + 1, x + w - 1, y + 3, borderHighlight);
+        gg.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0xFF282D3A);
+    }
+
+    /**
+     * Draws a crisp compact status pill badge (for Type, Spin L/R, Mode, or Center King tags).
+     */
+    public static int drawBadge(GuiGraphics gg, net.minecraft.client.gui.Font font, int x, int y, String text, int accentRgb, int textColor) {
+        int w = font.width(text) + 6;
+        gg.fill(x, y, x + w, y + 10, 0xEE1D222E);
+        gg.fill(x, y, x + 2, y + 10, 0xFF000000 | (accentRgb & 0x00FFFFFF));
+        gg.renderOutline(x, y, w, 10, 0xFF090B10);
+        gg.drawString(font, text, x + 4, y + 1, textColor, true);
+        return w;
     }
 
     /**

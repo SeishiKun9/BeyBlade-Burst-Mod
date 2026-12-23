@@ -401,33 +401,37 @@ public final class BladerBattleController {
         int statusH = 44;
         int statusY = cardY - statusH - 3;
 
-        // Outer Minecraft-style stone/obsidian hotbar & status frame (glows gold when Resonance 100% Awakened!)
-        McUiHelper.drawHudFrame(gg, startX - 5, statusY - 4, totalW + 10, statusH + cardH + 20, awakenedReady ? 0xFFFFCC33 : 0xFF7A7A7A);
+        // Outer sleek tournament HUD frame (glows gold at 100% Resonance, otherwise uses Beyblade's signature anime aura!)
+        McUiHelper.drawHudFrame(gg, startX - 6, statusY - 5, totalW + 12, statusH + cardH + 22, awakenedReady ? 0xFFFFD838 : auraPrimary);
 
-        // Header line: Mode + King-of-Center Stage badge + Training live timer + Beyblade Name
+        // Header strip: Spin Chip [L/R] + Mode/Center Chip + Beyblade Name!
+        int spinAccent = bey.isLeftSpin() ? 0xFFAA44FF : 0xFFFFB830;
+        int chipW = McUiHelper.drawBadge(gg, font, startX, statusY - 1, bey.isLeftSpin() ? "L" : "R", spinAccent, 0xFFFFFFFF);
         String modeLabel;
         int modeColor;
         String typeBadge = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
-                ? ("BAL[" + bey.getBalanceMode().shortTag() + "]")
+                ? ("BAL:" + bey.getBalanceMode().shortTag())
                 : spec.type().label().toUpperCase();
         if (mode == BeystadiumBlock.StadiumMode.TRAINING) {
             modeLabel = String.format("TRAINING %.1fs • %s", bey.tickCount / 20.0, typeBadge);
             modeColor = 0xFF66EE66;
         } else if (bey.isCenterKing()) {
-            modeLabel = "👑 CENTER KING (DEFEND!)";
+            modeLabel = "👑 CENTER KING";
             modeColor = 0xFFFFD844;
         } else if (bey.isCenterContender()) {
-            modeLabel = "⚔ STEAL CENTER! [1]";
+            modeLabel = "⚔ STEAL CENTER [1]";
             modeColor = 0xFFFF9844;
         } else {
-            modeLabel = (mode == BeystadiumBlock.StadiumMode.PVP ? (allFoes.size() > 1 ? "BRAWL" : "PVP") : "TRAINING")
-                    + " • " + typeBadge;
-            modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF6464 : 0xFF66EE66;
+            modeLabel = (allFoes.size() > 1 ? "BRAWL" : "PVP") + " • " + typeBadge;
+            modeColor = spec.type() == BeybladeCatalog.BeybladeType.BALANCE ? 0xFFE288FF : 0xFFFF7A7A;
         }
-        gg.drawString(font, modeLabel, startX, statusY, modeColor, true);
+        McUiHelper.drawBadge(gg, font, startX + chipW + 3, statusY - 1, modeLabel, modeColor, modeColor);
 
         String beyTitle = spec.displayName();
-        gg.drawString(font, beyTitle, startX + totalW - font.width(beyTitle), statusY, 0xFFFFFFA0, true);
+        while (font.width(beyTitle) > totalW - chipW - font.width(modeLabel) - 18 && beyTitle.length() > 6) {
+            beyTitle = beyTitle.substring(0, beyTitle.length() - 2) + ".";
+        }
+        gg.drawString(font, beyTitle, startX + totalW - font.width(beyTitle), statusY, 0xFFFFFFA8, true);
 
         // 3 Dedicated Minecraft-Style Beyblade Status Bars: HEALTH | DEFENSE | STAMINA!
         int colW = (totalW - 10) / 3;

@@ -6,6 +6,7 @@ import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.block.BeystadiumPartBlock;
 import com.beybladeburst.mod.block.BrawlStadiumPartBlock;
 import com.beybladeburst.mod.entity.BladerNpcEntity;
+import com.beybladeburst.mod.entity.RefereeNpcEntity;
 import com.beybladeburst.mod.registry.ModBlocks;
 import com.beybladeburst.mod.registry.ModEntities;
 import com.beybladeburst.mod.registry.ModStructures;
@@ -40,6 +41,19 @@ public class WbbaBattleArenaPiece extends StructurePiece {
 
     private record StadiumSlot(int x, int z, boolean brawl) {}
     private record NpcStation(int sx, int sz, int standX, int standZ, String name, int variant, String beyId, int delay) {}
+    private record RefereeStation(int sx, int sz, int standX, int standZ, boolean brawl) {}
+
+    // 8 WBBA Referees (1 per Stadium — stationed cleanly in the clipped octagonal corners right beside each court!)
+    private static final List<RefereeStation> REFEREE_STATIONS = List.of(
+            new RefereeStation(9, 11, 4, 16, true),
+            new RefereeStation(23, 11, 18, 16, true),
+            new RefereeStation(37, 11, 32, 16, true),
+            new RefereeStation(9, 24, 6, 27, false),
+            new RefereeStation(23, 24, 20, 27, false),
+            new RefereeStation(37, 24, 34, 27, false),
+            new RefereeStation(10, 35, 13, 38, false),
+            new RefereeStation(36, 35, 33, 38, false)
+    );
 
     // 3x 1v6 Brawl Stadiums (11x11) + 5x 1v1 Stadiums (7x7) — zero overlap, generous 3-4 block walkways!
     private static final List<StadiumSlot> STADIUMS = List.of(
@@ -313,6 +327,29 @@ public class WbbaBattleArenaPiece extends StructurePiece {
                 npc.moveTo(standWorld.getX() + 0.5, standWorld.getY(), standWorld.getZ() + 0.5, 0.0f, 0.0f);
                 npc.configureForArena(stadiumWorld, standWorld, st.name(), st.variant(), st.beyId(), st.delay());
                 level.addFreshEntityWithPassengers(npc);
+            }
+        }
+
+        // 7. Spawn 8 WBBA Referees (1 per Stadium — offers PvNPC vs. Pure PVP confirmation GUI!)
+        for (RefereeStation ref : REFEREE_STATIONS) {
+            BlockPos standWorld = new BlockPos(
+                    this.boundingBox.minX() + ref.standX(),
+                    this.boundingBox.minY() + 2,
+                    this.boundingBox.minZ() + ref.standZ()
+            );
+            if (!chunkBox.isInside(standWorld)) {
+                continue;
+            }
+            BlockPos stadiumWorld = new BlockPos(
+                    this.boundingBox.minX() + ref.sx(),
+                    this.boundingBox.minY() + 2,
+                    this.boundingBox.minZ() + ref.sz()
+            );
+            RefereeNpcEntity referee = ModEntities.REFEREE_NPC.get().create(level.getLevel());
+            if (referee != null) {
+                referee.moveTo(standWorld.getX() + 0.5, standWorld.getY(), standWorld.getZ() + 0.5, 0.0f, 0.0f);
+                referee.configureForStadium(stadiumWorld, standWorld, ref.brawl());
+                level.addFreshEntityWithPassengers(referee);
             }
         }
     }

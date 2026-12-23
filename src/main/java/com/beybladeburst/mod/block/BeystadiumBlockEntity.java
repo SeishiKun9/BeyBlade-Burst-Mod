@@ -28,6 +28,7 @@ public class BeystadiumBlockEntity extends BlockEntity {
     private String bladerB = "";
     private int scoreB = 0;
     private int botRosterIndex = 0;
+    private boolean purePvpMode = false;
 
     // Runtime authoritative single-occupant Center Stage holder (never >1 Beyblade on Center Stage!)
     private UUID centerKingUuid = null;
@@ -59,6 +60,15 @@ public class BeystadiumBlockEntity extends BlockEntity {
 
     public UUID getCenterKingUuid() {
         return centerKingUuid;
+    }
+
+    public boolean isPurePvpMode() {
+        return purePvpMode;
+    }
+
+    public void setPurePvpMode(boolean purePvpMode) {
+        this.purePvpMode = purePvpMode;
+        setChanged();
     }
 
     /**
@@ -197,6 +207,7 @@ public class BeystadiumBlockEntity extends BlockEntity {
         tag.putString("BladerB", bladerB);
         tag.putInt("ScoreB", scoreB);
         tag.putInt("BotIdx", botRosterIndex);
+        tag.putBoolean("PurePvp", purePvpMode);
     }
 
     @Override
@@ -207,5 +218,6 @@ public class BeystadiumBlockEntity extends BlockEntity {
         this.bladerB = tag.getString("BladerB");
         this.scoreB = tag.getInt("ScoreB");
         this.botRosterIndex = tag.getInt("BotIdx");
+        this.purePvpMode = tag.getBoolean("PurePvp");
     }
 }

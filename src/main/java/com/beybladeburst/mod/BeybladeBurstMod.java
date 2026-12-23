@@ -1,8 +1,10 @@
 package com.beybladeburst.mod;
 
 import com.beybladeburst.mod.entity.BladerNpcEntity;
+import com.beybladeburst.mod.entity.RefereeNpcEntity;
 import com.beybladeburst.mod.network.BeybladeCommandPayload;
 import com.beybladeburst.mod.network.LauncherWorkbenchPayload;
+import com.beybladeburst.mod.network.RefereeChoicePayload;
 import com.beybladeburst.mod.network.WorkbenchCraftPayload;
 import com.beybladeburst.mod.registry.ModBlockEntities;
 import com.beybladeburst.mod.registry.ModBlocks;
@@ -36,6 +38,7 @@ public final class BeybladeBurstMod {
 
     private void onEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.BLADER_NPC.get(), BladerNpcEntity.createAttributes().build());
+        event.put(ModEntities.REFEREE_NPC.get(), RefereeNpcEntity.createAttributes().build());
     }
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
@@ -54,6 +57,11 @@ public final class BeybladeBurstMod {
                 LauncherWorkbenchPayload.TYPE,
                 LauncherWorkbenchPayload.STREAM_CODEC,
                 LauncherWorkbenchPayload::handleOnServer
+        );
+        registrar.playToServer(
+                RefereeChoicePayload.TYPE,
+                RefereeChoicePayload.STREAM_CODEC,
+                RefereeChoicePayload::handleOnServer
         );
     }
 }

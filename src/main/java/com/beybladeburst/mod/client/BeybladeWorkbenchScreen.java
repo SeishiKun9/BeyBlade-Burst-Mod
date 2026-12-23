@@ -269,19 +269,22 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             rx += step;
         }
 
-        // Selected Beyblade 5-Stat Readout Strip (HP / ATK / DEF / STA / SPD)
-        McUiHelper.drawRecessedBox(gg, x + 8, y + 113, imageWidth - 16, 12, 0xFF2C2C2C);
-        int sx = x + 13;
+        // Selected Beyblade 5-Stat Readout Strip (cleanly spaced columns, zero clipping!)
+        McUiHelper.drawRecessedBox(gg, x + 8, y + 113, imageWidth - 16, 12, 0xFF20242E);
+        int sx = x + 12;
         int sy = y + 115;
-        gg.drawString(this.font, "HP:" + selSpec.health(), sx, sy, 0xFFFF6666, true);
-        gg.drawString(this.font, "ATK:" + selSpec.attack(), sx + 40, sy, 0xFFFFBB44, true);
-        gg.drawString(this.font, "DEF:" + selSpec.defense(), sx + 86, sy, 0xFF55DDFF, true);
-        gg.drawString(this.font, "STA:" + selSpec.stamina(), sx + 132, sy, 0xFF66EE66, true);
-        gg.drawString(this.font, "SPD:" + selSpec.speed(), sx + 177, sy, 0xFFFFFF66, true);
+        gg.drawString(this.font, "HP:" + selSpec.health(), sx, sy, 0xFFFF6E6E, true);
+        gg.drawString(this.font, "ATK:" + selSpec.attack(), sx + 38, sy, 0xFFFFBB44, true);
+        gg.drawString(this.font, "DEF:" + selSpec.defense(), sx + 82, sy, 0xFF55DDFF, true);
+        gg.drawString(this.font, "STA:" + selSpec.stamina(), sx + 126, sy, 0xFF66EE66, true);
+        gg.drawString(this.font, "SPD:" + selSpec.speed(), sx + 170, sy, 0xFFFFFF66, true);
 
-        // Crafting Table assembly hint bar above player inventory
-        String hint = "Assemble Head + Body + Driver in a Crafting Table";
-        gg.drawString(this.font, hint, x + (imageWidth - this.font.width(hint)) / 2, y + 126, McUiHelper.TEXT_DARK, false);
+        // Crafting Table assembly hint bar (shows Shift+RMB Mode Change tip for Balance types!)
+        String hint = selSpec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                ? "Balance Type: Shift+RMB to Mode Change! Assemble in Crafting Table"
+                : "Assemble Head + Body + Driver in a Crafting Table";
+        int hintColor = selSpec.type() == BeybladeCatalog.BeybladeType.BALANCE ? 0xFF6A1B9A : McUiHelper.TEXT_DARK;
+        gg.drawString(this.font, trimToWidth(hint, imageWidth - 14), x + (imageWidth - Math.min(imageWidth - 14, this.font.width(hint))) / 2, y + 126, hintColor, false);
 
         // Centered Authentic Vanilla Player Inventory slots
         int invX = x + 36;

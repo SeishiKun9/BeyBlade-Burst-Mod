@@ -1,6 +1,7 @@
 package com.beybladeburst.mod.entity;
 
 import com.beybladeburst.mod.block.BeystadiumBlock;
+import com.beybladeburst.mod.block.BeystadiumBlockEntity;
 import com.beybladeburst.mod.item.LauncherItem;
 import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModEntities;
@@ -146,8 +147,17 @@ public class BladerNpcEntity extends PathfinderMob {
         equipBladerGear(true);
     }
 
+    public BlockPos getHomeStadiumPos() {
+        return homeStadiumPos;
+    }
+
     public void pauseForPlayerChallenge(int ticks) {
         this.pausedTicks = Math.max(this.pausedTicks, ticks);
+    }
+
+    public void resumeArenaBattles(int delayTicks) {
+        this.pausedTicks = 0;
+        this.battleCooldown = Math.max(5, delayTicks);
     }
 
     private void equipBladerGear(boolean loadedOnLauncher) {
@@ -216,6 +226,11 @@ public class BladerNpcEntity extends PathfinderMob {
             stState = this.level().getBlockState(this.homeStadiumPos);
         }
         if (stState.getValue(BeystadiumBlock.MODE) != BeystadiumBlock.StadiumMode.PVP) {
+            return;
+        }
+        // Respect WBBA Referee PURE PVP mode: stay stepped back until Referee switches back to PvNPC!
+        if (this.level().getBlockEntity(this.homeStadiumPos) instanceof BeystadiumBlockEntity stBe && stBe.isPurePvpMode()) {
+            this.getLookControl().setLookAt(this.homeStadiumPos.getX() + 0.5, this.homeStadiumPos.getY() + 0.6, this.homeStadiumPos.getZ() + 0.5, 25.0f, 25.0f);
             return;
         }
 

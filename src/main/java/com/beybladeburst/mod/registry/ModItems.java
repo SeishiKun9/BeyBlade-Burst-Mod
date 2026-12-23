@@ -33,6 +33,11 @@ public final class ModItems {
             () -> new DeferredSpawnEggItem(ModEntities.BLADER_NPC, 0x1D5CE0, 0xFFD438, new Item.Properties())
     );
 
+    public static final DeferredItem<DeferredSpawnEggItem> REFEREE_NPC_SPAWN_EGG = ITEMS.register(
+            "referee_npc_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.REFEREE_NPC, 0x1B1D24, 0xF4F6FA, new Item.Properties())
+    );
+
     public static final DeferredItem<BlockItem> BEYBLADE_WORKBENCH =
             ITEMS.registerSimpleBlockItem("beyblade_workbench", ModBlocks.BEYBLADE_WORKBENCH);
 
@@ -104,6 +109,7 @@ public final class ModItems {
                         output.accept(WBBA_BEYSTADIUM.get());
                         output.accept(WBBA_BRAWL_STADIUM.get());
                         output.accept(BLADER_NPC_SPAWN_EGG.get());
+                        output.accept(REFEREE_NPC_SPAWN_EGG.get());
                     })
                     .build());
 
