@@ -213,22 +213,22 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         int hpBonus = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
                 ? (mode == BeybladeCatalog.BalanceMode.ATTACK ? 0 : 1)
                 : 0;
-        this.maxStamina = (220.0f + Math.max(1, spec.stamina() + staBonus) * 60.0f + spec.weight() * 10.0f) * powerMultiplier;
-        this.maxHealth = 100.0f + Math.max(1, spec.health() + hpBonus) * 18.0f;
+        this.maxStamina = (480.0f + Math.max(1, spec.stamina() + staBonus) * 115.0f + spec.weight() * 22.0f) * powerMultiplier;
+        this.maxHealth = 240.0f + Math.max(1, spec.health() + hpBonus) * 38.0f;
         this.launchGradeScale = gradeScale;
         this.entityData.set(DATA_MAX_STAMINA, this.maxStamina);
         this.entityData.set(DATA_STAMINA, this.maxStamina);
         this.entityData.set(DATA_MAX_HEALTH, this.maxHealth);
         this.entityData.set(DATA_HEALTH, this.maxHealth);
         this.entityData.set(DATA_DEFENSE_SHIELD, 100.0f);
-        float startRes = gradeScale >= 1.30f ? 28.0f : (gradeScale >= 1.05f ? 12.0f : 0.0f);
+        float startRes = gradeScale >= 1.30f ? 24.0f : (gradeScale >= 1.05f ? 10.0f : 0.0f);
         this.entityData.set(DATA_RESONANCE, startRes);
         this.entityData.set(DATA_IS_BOT, false);
         this.entityData.set(DATA_CENTER_ROLE, CENTER_ROLE_NONE);
         this.entityData.set(DATA_CALLOUT_TEXT, "");
         this.entityData.set(DATA_CALLOUT_COLOR, 0xFFFFE066);
         this.entityData.set(DATA_REACT_COOLDOWN, 0);
-        this.entityData.set(DATA_REACT_MAX_COOLDOWN, 16);
+        this.entityData.set(DATA_REACT_MAX_COOLDOWN, 34);
         this.entityData.set(DATA_TIMING_STATE, TIMING_NONE);
         this.entityData.set(DATA_SPIN_STATE, STATE_LAUNCH);
         this.ownerUuid = owner != null ? owner.getUUID() : null;
@@ -236,7 +236,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_ACTIVE_CMD, 0);
         this.entityData.set(DATA_ACTIVE_SKILL, -1);
         this.entityData.set(DATA_CMD_COOLDOWN, 0);
-        this.entityData.set(DATA_CMD_MAX_COOLDOWN, 24);
+        this.entityData.set(DATA_CMD_MAX_COOLDOWN, 56);
         this.ownerName = owner != null ? owner.getName().getString() : "Blader";
         this.lastAttackerOwner = null;
         this.lastAttackerLabel = null;
@@ -267,10 +267,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         BeybladeCatalog.BalanceMode botMode = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
                 ? BeybladeCatalog.BalanceMode.byId(this.random.nextInt(3))
                 : BeybladeCatalog.BalanceMode.ATTACK;
-        initializeLaunch(spec, initialVel, 1.45f, 1.05f, null, botMode);
+        initializeLaunch(spec, initialVel, 1.38f, 1.00f, null, botMode);
         this.ownerName = botLabel;
         this.entityData.set(DATA_IS_BOT, true);
-        this.botAiTicks = 22;
+        this.botAiTicks = 48;
     }
 
     /**
@@ -605,8 +605,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         if (cmd == BeybladeCommandPayload.CMD_ATTACK) {
             BeybladeCatalog.BeybladeSkill skill = spec.type().hasAttackSkills() ? spec.getAttackSkill(skillIndex) : null;
-            int cd = skill != null ? skill.cooldownTicks() : 22;
-            int active = (skill != null ? skill.activeTicks() : 14) + (skill != null ? 5 : 0);
+            // Proper tactical cooldowns (Tier 1 ~2.6s, Tier 2 ~3.6s, Tier 3 Ultimate ~4.8s; AI Bots 1.35x slower!)
+            int baseCd = skill != null ? Math.round(skill.cooldownTicks() * 2.25f) + (skillIndex * 10) : 42;
+            int cd = isAiBot() ? Math.round(baseCd * 1.35f) : baseCd;
+            int active = (skill != null ? skill.activeTicks() : 14) + (skill != null ? 7 : 0);
             float cost = skill != null ? skill.staminaCost() : 9.0f;
             float gain = skill != null ? skill.staminaGain() : 0.0f;
             float baseDash = skill != null ? skill.dashSpeed() : (0.33f + spec.attack() * 0.012f);
@@ -616,7 +618,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             if (awakened) {
                 this.entityData.set(DATA_RESONANCE, 0.0f);
                 this.resonanceAnnounced = false;
-                gain += this.maxStamina * 0.14f;
+                gain += this.maxStamina * 0.12f;
                 speed *= 1.15f;
             }
             this.awakenedStrikeActive = awakened;
@@ -628,7 +630,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.entityData.set(DATA_STAMINA, Math.min(this.maxStamina, Math.max(1.0f, curSta - cost + gain)));
             this.commandTicks = active;
             this.skillElapsedTicks = 0;
-            this.windupTicks = skill != null ? 5 : 2;
+            // Crisp 7-tick (0.35s) readable wind-up telegraph so real-time parrying & dodging feels fair!
+            this.windupTicks = skill != null ? 7 : 3;
             this.defendJustTicks = 0;
             this.evadeDodgeTicks = 0;
             this.staggerTicks = 0;
@@ -684,8 +687,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
         } else if (cmd == BeybladeCommandPayload.CMD_DEFEND) {
             BeybladeCatalog.BeybladeSkill skill = isNamedDefendSkill ? spec.getDefendSkill(skillIndex) : null;
-            int cd = skill != null ? skill.cooldownTicks() : 16;
-            int active = skill != null ? skill.activeTicks() : 13;
+            int baseCd = skill != null ? Math.round(skill.cooldownTicks() * 2.25f) + (skillIndex * 10) : 34;
+            int cd = isAiBot() ? Math.round(baseCd * 1.35f) : baseCd;
+            int active = skill != null ? skill.activeTicks() : 14;
             float cost = skill != null ? skill.staminaCost() : 7.0f;
             float gain = skill != null ? skill.staminaGain() : 0.0f;
 
@@ -693,7 +697,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             if (awakenedDef) {
                 this.entityData.set(DATA_RESONANCE, 0.0f);
                 this.resonanceAnnounced = false;
-                gain += this.maxStamina * 0.14f;
+                gain += this.maxStamina * 0.12f;
                 active += 5;
             }
             this.awakenedStrikeActive = awakenedDef;
@@ -712,8 +716,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.skillElapsedTicks = 0;
             this.windupTicks = 0;
             this.evadeDodgeTicks = 0;
-            // Tight 6-tick (0.30s) real-time JUST PARRY window right on guard activation!
-            this.defendJustTicks = 6;
+            // Responsive 8-tick (0.40s) real-time JUST PARRY window right on guard activation!
+            this.defendJustTicks = 8;
             this.knockbackTicks = 0;
 
             // Refill Defense Shield on guard activation & tighten burst lock on BAHAMUT_LOCK!
@@ -747,7 +751,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         } else if (cmd == BeybladeCommandPayload.CMD_EVADE) {
             double innerR = BeystadiumBlock.getInnerDishRadius(this.level(), stadiumPos);
             boolean ridgeRecovery = this.knockbackTicks > 0 && dist > innerR * 0.64;
-            int evadeCd = Math.max(12, 18 - (spec.speed() / 3));
+            int baseEvadeCd = Math.max(26, 36 - (spec.speed() / 2));
+            int evadeCd = isAiBot() ? Math.round(baseEvadeCd * 1.35f) : baseEvadeCd;
             double evadeBurst = (ridgeRecovery ? 0.34 : 0.26) + spec.speed() * 0.015;
             this.activeSkill = null;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_EVADE);
@@ -755,11 +760,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.entityData.set(DATA_REACT_COOLDOWN, evadeCd);
             this.entityData.set(DATA_REACT_MAX_COOLDOWN, evadeCd);
             this.entityData.set(DATA_STAMINA, Math.max(1.0f, curSta - (ridgeRecovery ? 14.0f : 7.0f)));
-            this.commandTicks = 10;
+            this.commandTicks = 11;
             this.windupTicks = 0;
             this.defendJustTicks = 0;
-            // Tight 6-tick (0.30s) real-time JUST EVADE window!
-            this.evadeDodgeTicks = 6;
+            // Responsive 8-tick (0.40s) real-time JUST EVADE window!
+            this.evadeDodgeTicks = 8;
             this.knockbackTicks = 0;
 
             if (ridgeRecovery) {
@@ -988,15 +993,15 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             setCenterRole(CENTER_ROLE_NONE);
         }
 
-        // King of Center Stage enjoys spin conservation & balance recovery; rival Defense/Stamina must steal the spot!
+        // King of Center Stage enjoys spin conservation & balance recovery; tuned for thrilling 35-75s anime duels!
         BeybladeCatalog.BeybladeType effType = getEffectiveType();
         boolean holdingCenter = isCenterKing();
         float drainRate;
         if (holdingCenter) {
-            drainRate = effType == BeybladeCatalog.BeybladeType.STAMINA ? 0.74f
-                    : (effType == BeybladeCatalog.BeybladeType.DEFENSE ? 0.80f : 0.88f);
+            drainRate = effType == BeybladeCatalog.BeybladeType.STAMINA ? 0.56f
+                    : (effType == BeybladeCatalog.BeybladeType.DEFENSE ? 0.62f : 0.68f);
         } else {
-            drainRate = effType == BeybladeCatalog.BeybladeType.STAMINA ? 0.84f : 1.0f;
+            drainRate = effType == BeybladeCatalog.BeybladeType.STAMINA ? 0.64f : 0.76f;
         }
         float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - drainRate);
         this.entityData.set(DATA_STAMINA, stamina);
@@ -1473,10 +1478,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 whiffer.entityData.set(DATA_ACTIVE_CMD, 0);
                 whiffer.commandTicks = 0;
                 whiffer.windupTicks = 0;
-                whiffer.staggerTicks = 22;
+                whiffer.staggerTicks = 26;
                 whiffer.knockbackTicks = 4;
-                evader.entityData.set(DATA_CMD_COOLDOWN, 0);
-                evader.addResonance(26.0f);
+                evader.entityData.set(DATA_CMD_COOLDOWN, evader.entityData.get(DATA_CMD_COOLDOWN) / 2);
+                evader.addResonance(22.0f);
                 evader.showMoveCallout("⚡ JUST EVADE!! PUNISH WINDOW OPEN!", 0xFF78FF88, 36);
             }
             if (this.level() instanceof ServerLevel sl) {
@@ -1667,10 +1672,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         double selfCenterStealBoost = (this.isCenterContender() && foe.isCenterKing()) ? 1.16 : 1.0;
         double foeCenterStealBoost = (foe.isCenterContender() && this.isCenterKing()) ? 1.16 : 1.0;
 
-        double knockSelf = (0.24 + foe.effectiveAttack() * 0.032) * foe.launchGradeScale * foeOffense * foeFirstStrike * foeCenterStealBoost * selfDefense
-                / Math.max(0.75, 0.55 + selfSpec.weight() * 0.065 + this.effectiveDefense() * 0.055);
-        double knockFoe = (0.24 + this.effectiveAttack() * 0.032) * this.launchGradeScale * selfOffense * selfFirstStrike * selfCenterStealBoost * foeDefense
-                / Math.max(0.75, 0.55 + foeSpec.weight() * 0.065 + foe.effectiveDefense() * 0.055);
+        double knockSelf = (0.20 + foe.effectiveAttack() * 0.026) * foe.launchGradeScale * foeOffense * foeFirstStrike * foeCenterStealBoost * selfDefense
+                / Math.max(0.75, 0.58 + selfSpec.weight() * 0.065 + this.effectiveDefense() * 0.055);
+        double knockFoe = (0.20 + this.effectiveAttack() * 0.026) * this.launchGradeScale * selfOffense * selfFirstStrike * selfCenterStealBoost * foeDefense
+                / Math.max(0.75, 0.58 + foeSpec.weight() * 0.065 + foe.effectiveDefense() * 0.055);
 
         double selfLift = computeClashLift(foe.activeSkill, foeCmd);
         double foeLift = computeClashLift(this.activeSkill, selfCmd);
@@ -1699,8 +1704,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.applyClashImpact(foeSpec, foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed, selfJustParry, foeExtraBurst, stadiumPos, mode);
         foe.applyClashImpact(selfSpec, selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed, foeJustParry, selfExtraBurst, stadiumPos, mode);
 
-        this.clashCooldown = 8;
-        foe.clashCooldown = 8;
+        this.clashCooldown = 15;
+        foe.clashCooldown = 15;
 
         if (this.level() instanceof ServerLevel serverLevel) {
             Vec3 mid = this.position().lerp(foe.position(), 0.5).add(0.0, 0.2, 0.0);
@@ -1970,54 +1975,55 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         int foeCmd = foe.getActiveCommand();
         double foeDist = Math.hypot(foe.getX() - this.getX(), foe.getZ() - this.getZ());
 
-        // Reactively Counter-Guard or Evade when the player unleashes an Attack skill nearby!
-        if (foeCmd == BeybladeCommandPayload.CMD_ATTACK && foeDist < 2.8) {
+        // Fair, human-paced AI reaction window: bots NEVER 100% input-read players!
+        if (foeCmd == BeybladeCommandPayload.CMD_ATTACK && foeDist < 2.8 && this.entityData.get(DATA_REACT_COOLDOWN) == 0) {
             int roll = this.random.nextInt(100);
-            if (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
-                byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
-                executeBladerCommand(null, BeybladeCommandPayload.CMD_DEFEND, slot);
-            } else if (roll < 42) {
+            if (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE) {
+                if (roll < 38) {
+                    byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
+                    executeBladerCommand(null, BeybladeCommandPayload.CMD_DEFEND, slot);
+                }
+            } else if (roll < 20) {
                 executeBladerCommand(null, BeybladeCommandPayload.CMD_EVADE, (byte) 0);
-            } else if (roll < 74) {
-                executeBladerCommand(null, BeybladeCommandPayload.CMD_DEFEND, (byte) 0);
-            } else {
-                // Counter-clash head-on with own Attack Skill!
+            } else if (roll < 34) {
+                executeBladerCommand(null, BeybladeCommandPayload.CMD_DEFEND, (byte) -1);
+            } else if (roll < 46) {
+                // Occasional dramatic head-on Clash Lock!
                 executeBladerCommand(null, BeybladeCommandPayload.CMD_ATTACK, (byte) this.random.nextInt(3));
             }
-            this.botAiTicks = 16 + this.random.nextInt(12);
+            this.botAiTicks = 36 + this.random.nextInt(26);
             return;
         }
 
-        // Proactive skill usage based on effective Beyblade type (including Balance Mode!), King-of-Center role & Resonance!
+        // Proactive skill usage with fair 2.2s - 3.6s pacing between moves so players can read & counter!
         BeybladeCatalog.BeybladeType aiType = getEffectiveType();
         if (aiType == BeybladeCatalog.BeybladeType.DEFENSE) {
-            if (isCenterContender() && this.random.nextInt(100) < 55) {
+            if (isCenterContender() && this.random.nextInt(100) < 48) {
                 executeBladerCommand(null, BeybladeCommandPayload.CMD_ATTACK, (byte) (spec.type().hasAttackSkills() ? this.random.nextInt(3) : 0));
-                this.botAiTicks = 18 + this.random.nextInt(12);
+                this.botAiTicks = 44 + this.random.nextInt(28);
             } else if (foeDist < 2.4 || this.getResonance() >= 100.0f) {
                 byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
                 executeBladerCommand(null, BeybladeCommandPayload.CMD_DEFEND, slot);
-                this.botAiTicks = 20 + this.random.nextInt(14);
+                this.botAiTicks = 46 + this.random.nextInt(28);
             } else {
-                this.botAiTicks = 8;
+                this.botAiTicks = 18;
             }
         } else if (aiType == BeybladeCatalog.BeybladeType.STAMINA) {
             byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
             byte cmd;
             if (isCenterContender()) {
-                // Contender Stamina Bot favors Steal Attack to pry the Center King off the spot!
-                cmd = this.random.nextInt(100) < 70 ? BeybladeCommandPayload.CMD_ATTACK : BeybladeCommandPayload.CMD_DEFEND;
+                cmd = this.random.nextInt(100) < 65 ? BeybladeCommandPayload.CMD_ATTACK : BeybladeCommandPayload.CMD_DEFEND;
             } else {
                 cmd = (foeDist < 1.6 || this.random.nextBoolean())
                         ? BeybladeCommandPayload.CMD_DEFEND
                         : BeybladeCommandPayload.CMD_ATTACK;
             }
             executeBladerCommand(null, cmd, slot);
-            this.botAiTicks = 18 + this.random.nextInt(12);
+            this.botAiTicks = 44 + this.random.nextInt(28);
         } else {
             byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
             executeBladerCommand(null, BeybladeCommandPayload.CMD_ATTACK, slot);
-            this.botAiTicks = 18 + this.random.nextInt(14);
+            this.botAiTicks = 42 + this.random.nextInt(28);
         }
     }
 
@@ -2351,23 +2357,23 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         float guardMult = justParried ? 0.06f
                 : (defenderGuarding ? (self.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.22f : 0.35f) : passiveShieldMit);
 
-        float staDmg = (16.0f + attacker.attack() * 3.2f) * (attackerBoosted ? 1.32f : 1.0f) * guardMult;
+        float staDmg = (9.0f + attacker.attack() * 1.85f) * (attackerBoosted ? 1.25f : 1.0f) * guardMult;
         float nextStamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - staDmg);
         this.entityData.set(DATA_STAMINA, nextStamina);
 
         // Drain Defense Shield on heavy hits (Just Parry preserves shield; High Defense resists guard break!)
         float shieldDrain = justParried ? 0.0f
-                : (((10.0f + attacker.attack() * 1.4f) * (attackerBoosted ? 1.25f : 1.0f) * (defenderGuarding ? 0.65f : 1.0f))
-                        / (1.0f + self.defense() * 0.05f));
+                : (((7.5f + attacker.attack() * 1.05f) * (attackerBoosted ? 1.20f : 1.0f) * (defenderGuarding ? 0.60f : 1.0f))
+                        / (1.0f + this.effectiveDefense() * 0.06f));
         this.entityData.set(DATA_DEFENSE_SHIELD, Math.max(0.0f, this.entityData.get(DATA_DEFENSE_SHIELD) - shieldDrain));
 
-        // Deterministic Health (Structural Burst Integrity) damage -> Burst Finish at 0 HP!
+        // Deterministic Health (Structural Burst Integrity) damage tuned for thrilling 8-14 clash anime battles!
         float hpDmg = justParried ? 1.0f
                 : (defenderGuarding
-                        ? (4.0f + attacker.attack() * 0.6f) * (self.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.45f : 0.75f)
-                        : ((14.0f + attacker.attack() * 2.2f + attacker.burst() * 2.0f + extraBurstClicks * 16.0f)
-                                * (attackerBoosted ? 1.25f : 1.0f)
-                                / (1.0f + self.defense() * 0.06f)));
+                        ? (3.0f + attacker.attack() * 0.45f) * (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.45f : 0.72f)
+                        : ((9.5f + attacker.attack() * 1.45f + attacker.burst() * 1.20f + extraBurstClicks * 10.5f)
+                                * (attackerBoosted ? 1.22f : 1.0f)
+                                / (1.0f + this.effectiveDefense() * 0.07f)));
         float nextHealth = Math.max(0.0f, this.entityData.get(DATA_HEALTH) - hpDmg);
         this.entityData.set(DATA_HEALTH, nextHealth);
         syncBurstClicksFromHealth(self, nextHealth);

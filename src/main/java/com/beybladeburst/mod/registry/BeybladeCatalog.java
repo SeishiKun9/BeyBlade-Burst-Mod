@@ -278,17 +278,16 @@ public final class BeybladeCatalog {
                         int secondaryTrailRgb,
                         List<BeybladeSkill> attackSkills,
                         List<BeybladeSkill> defendSkills) {
-                /** Max structural HP driven directly by the balanced Health stat. */
+                /** Max structural HP driven directly by the balanced Health stat (tuned for thrilling multi-clash anime duels). */
                 public float maxHealthPoints() {
-                        return 100.0f + health * 18.0f;
+                        return 240.0f + health * 38.0f;
                 }
 
                 /**
-                 * Max spin duration in ticks driven directly by the balanced Stamina stat (with
-                 * modest weight carry).
+                 * Max spin duration in ticks driven directly by the balanced Stamina stat (tuned for long-lasting battles).
                  */
                 public float maxStaminaTicks() {
-                        return 220.0f + stamina * 60.0f + weight * 10.0f;
+                        return 480.0f + stamina * 115.0f + weight * 22.0f;
                 }
 
                 /** Burst lock tooth segments driven by Health + Defense. */
