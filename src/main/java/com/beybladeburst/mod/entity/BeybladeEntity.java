@@ -259,6 +259,25 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.awakenedStrikeActive = false;
         this.resonanceAnnounced = false;
         this.setDeltaMovement(initialVel);
+
+        // Anime Launch Rip-Blast ring VFX on touchdown (brighter on GREAT/PERFECT rips!)
+        if (this.level() instanceof ServerLevel sl) {
+            int ringPts = gradeScale >= 1.15f ? 14 : 8;
+            double rad = gradeScale >= 1.15f ? 0.52 : 0.36;
+            for (int i = 0; i < ringPts; i++) {
+                double ang = (Math.PI * 2.0 * i) / ringPts;
+                sl.sendParticles(
+                        gradeScale >= 1.15f ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.CLOUD,
+                        this.getX() + Math.cos(ang) * rad,
+                        this.getY() + 0.14,
+                        this.getZ() + Math.sin(ang) * rad,
+                        1, 0.03, 0.02, 0.03, 0.06
+                );
+            }
+            if (gradeScale >= 1.15f) {
+                sl.sendParticles(ParticleTypes.FLASH, this.getX(), this.getY() + 0.22, this.getZ(), 1, 0, 0, 0, 0);
+            }
+        }
     }
 
     /**
@@ -1010,6 +1029,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         if (state == STATE_BURST || state == STATE_STOP) {
             stoppedTicks++;
+            if (this.calloutTicks > 0) {
+                this.calloutTicks--;
+                if (this.calloutTicks == 0) {
+                    this.entityData.set(DATA_CALLOUT_TEXT, "");
+                }
+            }
             if (stadiumPos != null) {
                 double d = Math.hypot(this.getX() - (stadiumPos.getX() + 0.5), this.getZ() - (stadiumPos.getZ() + 0.5));
                 double floorY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(this.level(), stadiumPos, d);
@@ -1469,6 +1494,92 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
     }
 
+    private boolean isSimultaneousRingOut(BlockPos stadiumPos) {
+        if (stadiumPos == null || this.knockbackTicks <= 0) {
+            return false;
+        }
+        double innerR = BeystadiumBlock.getInnerDishRadius(this.level(), stadiumPos);
+        double dx = this.getX() - (stadiumPos.getX() + 0.5);
+        double dz = this.getZ() - (stadiumPos.getZ() + 0.5);
+        double dist = Math.hypot(dx, dz);
+        if (dist < innerR * 0.72) {
+            return false;
+        }
+        Vec3 v = this.getDeltaMovement();
+        double outward = (v.x * dx + v.z * dz) / Math.max(0.05, dist);
+        float hpRat = this.entityData.get(DATA_HEALTH) / Math.max(1.0f, this.maxHealth);
+        float staRat = this.entityData.get(DATA_STAMINA) / Math.max(1.0f, this.maxStamina);
+        boolean vuln = hpRat <= 0.48f || staRat <= 0.40f || this.entityData.get(DATA_DEFENSE_SHIELD) <= 18.0f;
+        return vuln && outward > 0.28 && BeystadiumBlock.isInRingOutPocket(this.level(), stadiumPos, dx, dz);
+    }
+
+    private void announceTie(
+            BeystadiumBlock.StadiumMode mode,
+            BlockPos stadiumPos,
+            BeybladeEntity rival,
+            String tieReason
+    ) {
+        String labelA = this.ownerName + "'s " + this.getSpec().displayName();
+        String labelB = rival != null ? (rival.ownerName + "'s " + rival.getSpec().displayName()) : "Opponent";
+
+        this.showMoveCallout("⚖ " + tieReason + " — TIE!!", 0xFFFFE044, 46);
+        if (rival != null) {
+            rival.showMoveCallout("⚖ " + tieReason + " — TIE!!", 0xFFFFE044, 46);
+        }
+
+        if (this.level() instanceof ServerLevel sl) {
+            double mx = rival != null ? (this.getX() + rival.getX()) * 0.5 : this.getX();
+            double my = this.getY() + 0.30;
+            double mz = rival != null ? (this.getZ() + rival.getZ()) * 0.5 : this.getZ();
+            spawnClashShockwaveRing(sl, mx, my, mz, 0.72, true);
+            sl.sendParticles(ParticleTypes.FLASH, mx, my + 0.1, mz, 1, 0, 0, 0, 0);
+            sl.playSound(null, this.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.95f, 1.15f);
+            sl.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.NEUTRAL, 0.55f, 1.45f);
+        }
+
+        if (mode != BeystadiumBlock.StadiumMode.PVP) {
+            return;
+        }
+        BeystadiumBlock stadium = BeystadiumBlock.getStadiumAt(this.level(), stadiumPos);
+        boolean isBrawl = stadium != null && stadium.isBrawlArena();
+        List<BeybladeEntity> remaining = findActiveBeysInStadium(stadiumPos).stream()
+                .filter(b -> b != this && b != rival)
+                .toList();
+
+        if (isBrawl && remaining.size() >= 2) {
+            announceNearby(Component.literal(
+                    "[BRAWL] ⚖ " + tieReason + "! " + labelA + " & " + labelB
+                            + " eliminated SIMULTANEOUSLY! (" + remaining.size() + " Bladers remain!)"
+            ).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+            return;
+        }
+        if (isBrawl && remaining.size() == 1) {
+            BeybladeEntity champ = remaining.getFirst();
+            String champLabel = champ.getOwnerName() + "'s " + champ.getSpec().displayName();
+            announceNearby(Component.literal(
+                    "[BRAWL] ⚖ " + tieReason + "! Both " + labelA + " & " + labelB + " are OUT!"
+            ).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+            announceNearby(Component.literal(
+                    "🏆 BRAWL CHAMPION: " + champLabel + " IS THE LAST BLADER STANDING!!"
+            ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            if (stadiumPos != null && this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, stadiumPos.getX() + 0.5, stadiumPos.getY() + 1.0, stadiumPos.getZ() + 0.5, 50, 1.8, 0.7, 1.8, 0.22);
+                sl.playSound(null, stadiumPos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
+            }
+            champ.finishAfterVictory();
+            return;
+        }
+
+        announceNearby(Component.literal(
+                (isBrawl ? "[BRAWL] " : "[PVP] ") + "⚖ SIMULTANEOUS FINISH (" + tieReason + ") — DRAW / TIE! "
+                        + labelA + " vs " + labelB + " (0 pts — REMATCH!)"
+        ).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        if (!isBrawl && stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+            String scoreLine = stBe.recordTie(this.ownerName, rival != null ? rival.ownerName : "Blader 2");
+            announceNearby(Component.literal("▸ " + scoreLine).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+    }
+
     private void announceFinish(
             BeystadiumBlock.StadiumMode mode,
             BlockPos stadiumPos,
@@ -1478,6 +1589,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     ) {
         String selfLabel = ownerName + "'s " + getSpec().displayName();
         if (mode == BeystadiumBlock.StadiumMode.PVP) {
+            if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe
+                    && stBe.wasRoundRecentlyResolved(this.level())) {
+                return;
+            }
             BeystadiumBlock stadium = BeystadiumBlock.getStadiumAt(this.level(), stadiumPos);
             boolean isBrawl = stadium != null && stadium.isBrawlArena();
             List<BeybladeEntity> remaining = findActiveBeysInStadium(stadiumPos).stream()
@@ -1503,6 +1618,24 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
 
             BeybladeEntity winner = remaining.isEmpty() ? null : remaining.getFirst();
+
+            // Simultaneous Finish / TIE detection: if the last rival is also spinning out or flying into a pocket at the same instant -> DRAW!
+            if (winner != null && "SURVIVOR FINISH".equals(finishTitle) && winner.getStamina() <= 10.0f) {
+                winner.entityData.set(DATA_SPIN_STATE, STATE_STOP);
+                winner.entityData.set(DATA_STAMINA, 0.0f);
+                winner.stoppedTicks = 0;
+                winner.setDeltaMovement(Vec3.ZERO);
+                announceTie(mode, stadiumPos, winner, "SIMULTANEOUS SPIN-OUT");
+                return;
+            }
+            if (winner != null && "RING-OUT FINISH".equals(finishTitle) && winner.isSimultaneousRingOut(stadiumPos)) {
+                winner.entityData.set(DATA_SPIN_STATE, STATE_STOP);
+                winner.entityData.set(DATA_STAMINA, 0.0f);
+                winner.stoppedTicks = 0;
+                winner.setDeltaMovement(Vec3.ZERO);
+                announceTie(mode, stadiumPos, winner, "DOUBLE RING-OUT");
+                return;
+            }
             String winnerLabel = winner != null
                     ? winner.getOwnerName() + "'s " + winner.getSpec().displayName()
                     : (lastAttackerLabel != null ? lastAttackerLabel : "Opponent");
@@ -1810,21 +1943,51 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         int selfExtraBurst = ((this.activeSkill != null && (selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard)) ? this.activeSkill.extraBurstClicks() : (selfCounterGuard ? 1 : 0))
                 + (this.awakenedStrikeActive ? 1 : 0) + (foeGuardCrushed ? 1 : 0) + (selfJustParry || selfCounterHit ? 1 : 0);
 
-        this.applyClashImpact(foeSpec, foe.effectiveAttack(), foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed, selfJustParry, foeExtraBurst, stadiumPos, mode);
-        foe.applyClashImpact(selfSpec, this.effectiveAttack(), selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed, foeJustParry, selfExtraBurst, stadiumPos, mode);
+        boolean selfBursted = this.applyClashImpact(foeSpec, foe.effectiveAttack(), foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed, selfJustParry, foeExtraBurst, stadiumPos, mode);
+        boolean foeBursted = foe.applyClashImpact(selfSpec, this.effectiveAttack(), selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed, foeJustParry, selfExtraBurst, stadiumPos, mode);
 
         this.clashCooldown = 12;
         foe.clashCooldown = 12;
 
         if (this.level() instanceof ServerLevel serverLevel) {
             Vec3 mid = this.position().lerp(foe.position(), 0.5).add(0.0, 0.2, 0.0);
-            serverLevel.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, clashLock ? 20 : 12, 0.20, 0.12, 0.20, 0.16);
-            if (clashLock || selfGuardCrushed || foeGuardCrushed) {
-                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 16, 0.24, 0.12, 0.24, 0.18);
+            boolean megaHit = clashLock || selfGuardCrushed || foeGuardCrushed || selfJustParry || foeJustParry
+                    || selfCounterHit || foeCounterHit || this.awakenedStrikeActive || foe.awakenedStrikeActive;
+            serverLevel.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, megaHit ? 22 : 12, 0.20, 0.12, 0.20, 0.16);
+            if (megaHit) {
+                spawnClashShockwaveRing(serverLevel, mid.x, mid.y, mid.z, clashLock ? 0.68 : 0.52, true);
+                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 18, 0.24, 0.12, 0.24, 0.18);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.NEUTRAL, 0.55f, 1.75f);
             } else {
+                spawnClashShockwaveRing(serverLevel, mid.x, mid.y, mid.z, 0.36, false);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.NEUTRAL, 0.48f, 1.6f);
             }
+        }
+
+        // Resolve Burst Finishes atomically so a Double Burst properly awards a SIMULTANEOUS TIE instead of double-scoring!
+        if (selfBursted && foeBursted) {
+            this.announceTie(mode, stadiumPos, foe, "DOUBLE BURST");
+        } else if (selfBursted) {
+            this.announceFinish(mode, stadiumPos, "BURST FINISH", 2, ChatFormatting.GOLD);
+        } else if (foeBursted) {
+            foe.announceFinish(mode, stadiumPos, "BURST FINISH", 2, ChatFormatting.GOLD);
+        }
+    }
+
+    private static void spawnClashShockwaveRing(ServerLevel sl, double cx, double cy, double cz, double radius, boolean intense) {
+        int points = intense ? 14 : 8;
+        for (int i = 0; i < points; i++) {
+            double ang = (Math.PI * 2.0 * i) / points;
+            double ox = Math.cos(ang) * radius;
+            double oz = Math.sin(ang) * radius;
+            sl.sendParticles(
+                    intense ? ((i & 1) == 0 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.FLAME) : ParticleTypes.CRIT,
+                    cx + ox, cy, cz + oz,
+                    1, 0.02, 0.02, 0.02, 0.04
+            );
+        }
+        if (intense) {
+            sl.sendParticles(ParticleTypes.END_ROD, cx, cy + 0.08, cz, 6, 0.22, 0.12, 0.22, 0.10);
         }
     }
 
@@ -2272,8 +2435,15 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 thief.entityData.set(DATA_STAMINA, Math.min(thief.maxStamina, thief.entityData.get(DATA_STAMINA) + stolen));
                 thief.addResonance(8.0f);
                 if (thief.level() instanceof ServerLevel sl) {
-                    Vec3 mid = thief.position().lerp(target.position(), 0.5).add(0.0, 0.22, 0.0);
-                    sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, mid.x, mid.y, mid.z, 8, 0.22, 0.10, 0.22, 0.06);
+                    // Visible glowing Spin-Steal energy siphon stream flowing from target -> thief!
+                    for (int i = 0; i < 8; i++) {
+                        double t = i / 7.0;
+                        double sx = target.getX() + (thief.getX() - target.getX()) * t;
+                        double sy = target.getY() + 0.18 + Math.sin(t * Math.PI) * 0.24;
+                        double sz = target.getZ() + (thief.getZ() - target.getZ()) * t;
+                        sl.sendParticles((i & 1) == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.END_ROD, sx, sy, sz, 1, 0.03, 0.03, 0.03, 0.02);
+                    }
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, thief.getX(), thief.getY() + 0.22, thief.getZ(), 6, 0.18, 0.10, 0.18, 0.06);
                     sl.playSound(null, thief.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65f, 1.55f);
                 }
                 if (stolen >= 10.0f) {
@@ -2342,6 +2512,34 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             double a = this.tickCount * 0.65;
             this.level().addParticle(goldRing, this.getX() + Math.cos(a) * 0.44, this.getY() + 0.08, this.getZ() + Math.sin(a) * 0.44, 0.0, 0.01, 0.0);
             this.level().addParticle(goldRing, this.getX() - Math.cos(a) * 0.44, this.getY() + 0.08, this.getZ() - Math.sin(a) * 0.44, 0.0, 0.01, 0.0);
+        }
+
+        // Resonance 100% Awakening Spirit Spire: rising golden + signature helix pillar!
+        if (getResonance() >= 100.0f && this.tickCount % 2 == 0) {
+            double spinDir = isLeftSpin() ? -1.0 : 1.0;
+            double a = this.tickCount * 0.95 * spinDir;
+            double h = (this.tickCount % 12) * 0.075;
+            DustParticleOptions spirit = new DustParticleOptions(c1, 1.25f);
+            this.level().addParticle(spirit, this.getX() + Math.cos(a) * 0.36, this.getY() + 0.14 + h, this.getZ() + Math.sin(a) * 0.36, 0.0, 0.04, 0.0);
+            this.level().addParticle(ParticleTypes.END_ROD, this.getX() - Math.cos(a) * 0.32, this.getY() + 0.18 + h * 0.85, this.getZ() - Math.sin(a) * 0.32, 0.0, 0.045, 0.0);
+        }
+
+        // Burst-Danger Warning Sparks: red/orange lock-stress sparks when HP <= 32% (final click!)
+        float hpRatio = getBeyHealth() / Math.max(1.0f, getBeyMaxHealth());
+        if (hpRatio <= 0.32f && this.tickCount % 3 == 0) {
+            DustParticleOptions warn = new DustParticleOptions(new Vector3f(1.0f, 0.22f, 0.12f), 1.15f);
+            double wa = this.tickCount * 1.3;
+            this.level().addParticle(warn, this.getX() + Math.cos(wa) * 0.34, this.getY() + 0.22, this.getZ() + Math.sin(wa) * 0.34, 0.0, 0.03, 0.0);
+            if (this.tickCount % 6 == 0) {
+                this.level().addParticle(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), (Math.cos(wa)) * 0.04, 0.05, (Math.sin(wa)) * 0.04);
+            }
+        }
+
+        // High-RPM Driver friction sparks & directional orbital spin wisps on the stadium floor!
+        if (ratio > 0.55f && moved > 0.06 && this.tickCount % 3 == 0) {
+            double spinDir = isLeftSpin() ? -1.0 : 1.0;
+            double sa = this.tickCount * 1.1 * spinDir;
+            this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getY() + 0.05, this.getZ(), -Math.cos(sa) * 0.04, 0.03, -Math.sin(sa) * 0.04);
         }
 
         if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
@@ -2451,7 +2649,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
     }
 
-    private void applyClashImpact(
+    private boolean applyClashImpact(
             BeybladeCatalog.BeybladeSpec attacker,
             int attackerEffectiveAtk,
             boolean attackerBoosted,
@@ -2508,10 +2706,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BREAK, SoundSource.NEUTRAL, 0.95f, 1.20f);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_BREAK, SoundSource.NEUTRAL, 0.65f, 1.45f);
             }
-            announceFinish(mode, stadiumPos, "BURST FINISH", 2, ChatFormatting.GOLD);
+            return true;
         } else {
             this.recoilTicks = 5;
             this.entityData.set(DATA_SPIN_STATE, STATE_RECOIL);
+            return false;
         }
     }
 

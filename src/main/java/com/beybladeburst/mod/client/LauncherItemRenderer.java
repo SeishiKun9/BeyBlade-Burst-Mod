@@ -35,7 +35,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Custom 3D item renderer for all 26 Beyblades and all 5 Beyblade Launchers:
+ * Custom 3D item renderer for all 109 Beyblades, modular 3D parts (Head/Body/Driver), and all 6 Launchers:
  * - Standalone Beyblade items render in full 3D in hand, hotbar, ground, and item frames.
  * - Loaded Launchers render both the 3D Launcher AND the exact loaded 3D Beyblade locked onto the prongs underneath,
  *   leveling the launcher horizontally when the Blader locks into the two-handed third-person launching stance.

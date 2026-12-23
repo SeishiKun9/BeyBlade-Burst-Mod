@@ -34,6 +34,7 @@ public class BeystadiumBlockEntity extends BlockEntity {
     private UUID centerKingUuid = null;
     private String centerKingLabel = "";
     private long lastCenterResolveTick = -1L;
+    private long lastRoundFinishTick = -100L;
 
     public record MatchScoreResult(String summary, boolean matchWon, String championName) {}
 
@@ -158,10 +159,43 @@ public class BeystadiumBlockEntity extends BlockEntity {
         }
     }
 
+    public boolean wasRoundRecentlyResolved(Level level) {
+        return level != null && (level.getGameTime() - lastRoundFinishTick) <= 10L;
+    }
+
+    /**
+     * Records a Simultaneous Finish / TIE (0 points awarded; preserves the Best-of-3 scoreboard for a rematch!).
+     */
+    public String recordTie(String blader1, String blader2) {
+        String p1 = (blader1 == null || blader1.isBlank()) ? "Blader 1" : blader1;
+        String p2 = (blader2 == null || blader2.isBlank()) ? "Blader 2" : blader2;
+        if (this.level != null) {
+            this.lastRoundFinishTick = this.level.getGameTime();
+        }
+        if (bladerA.isEmpty()) {
+            bladerA = p1;
+            bladerB = p2;
+            scoreA = 0;
+            scoreB = 0;
+        } else if (bladerB.isEmpty() && !bladerA.equals(p2)) {
+            bladerB = p2;
+        }
+        setChanged();
+        return "WBBA Score: " + bladerA + " " + scoreA + " - " + scoreB + " " + bladerB + " (TIE — 0 pts, REMATCH!)";
+    }
+
     /**
      * Records round points (+2 Burst Finish, +1 Ring-Out / Survivor) and checks for a First-to-3 Match Winner.
      */
     public MatchScoreResult recordRoundWin(String winnerName, String loserName, int points) {
+        if (this.level != null) {
+            long now = this.level.getGameTime();
+            if (now - this.lastRoundFinishTick <= 10L) {
+                String line = bladerA + " " + scoreA + " - " + scoreB + " " + bladerB;
+                return new MatchScoreResult("WBBA Score: " + line + " (First to " + TARGET_POINTS + " pts)", false, "");
+            }
+            this.lastRoundFinishTick = now;
+        }
         String w = (winnerName == null || winnerName.isBlank()) ? "Blader 1" : winnerName;
         String l = (loserName == null || loserName.isBlank()) ? "Blader 2" : loserName;
 
