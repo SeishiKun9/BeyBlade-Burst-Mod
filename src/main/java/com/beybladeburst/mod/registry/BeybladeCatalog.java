@@ -1,27 +1,27 @@
 package com.beybladeburst.mod.registry;
 
+import net.minecraft.ChatFormatting;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Authoritative catalog of all 55 Beyblades (31 Attack + 24 Defense, plus
- * Stamina-type profile ready)
+ * Authoritative catalog of all 109 Beyblades (35 Attack + 32 Defense + 24 Stamina + 18 Balance)
  * across Burst S1, Evolution (God), and Turbo (Cho-Z).
  *
  * Balanced 5-Stat Archetype Matrix (equal total budget per era):
- * - ATTACK : High Attack Power & Speed | Average Health | Average-to-Low
- * Defense & Stamina
- * - DEFENSE: High Health & Defense | Average Stamina | Average-to-Low Attack
- * Power & Speed
- * - STAMINA: High Health & Stamina | Average Speed | Average-to-Low Attack
- * Power & Defense
+ * - ATTACK : High Attack Power & Speed | Average Health | Average-to-Low Defense & Stamina
+ * - DEFENSE: High Health & Defense | Average Stamina | Average-to-Low Attack Power & Speed
+ * - STAMINA: High Health & Stamina | Average Speed | Average-to-Low Attack Power & Defense
+ * - BALANCE: Well-rounded across all 5 stats + Shift+Right-Click Mode Change (Attack / Defense / Stamina)!
  */
 public final class BeybladeCatalog {
         public enum BeybladeType {
                 ATTACK("Attack", true, false),
                 STAMINA("Stamina", true, true),
-                DEFENSE("Defense", false, true);
+                DEFENSE("Defense", false, true),
+                BALANCE("Balance", true, true);
 
                 private final String label;
                 private final boolean hasAttackSkills;
@@ -44,6 +44,74 @@ public final class BeybladeCatalog {
                 public boolean hasDefendSkills() {
                         return hasDefendSkills;
                 }
+        }
+
+        /**
+         * Mode-Change state for Balance-type Beyblades toggled via Shift + Right-Click on the Beyblade item.
+         */
+        public enum BalanceMode {
+                ATTACK(0, "Attack Mode", "ATK", ChatFormatting.RED),
+                DEFENSE(1, "Defense Mode", "DEF", ChatFormatting.AQUA),
+                STAMINA(2, "Stamina Mode", "STA", ChatFormatting.GREEN);
+
+                private final int id;
+                private final String label;
+                private final String shortTag;
+                private final ChatFormatting color;
+
+                BalanceMode(int id, String label, String shortTag, ChatFormatting color) {
+                        this.id = id;
+                        this.label = label;
+                        this.shortTag = shortTag;
+                        this.color = color;
+                }
+
+                public int id() {
+                        return id;
+                }
+
+                public String label() {
+                        return label;
+                }
+
+                public String shortTag() {
+                        return shortTag;
+                }
+
+                public ChatFormatting color() {
+                        return color;
+                }
+
+                public BalanceMode next() {
+                        return switch (this) {
+                                case ATTACK -> DEFENSE;
+                                case DEFENSE -> STAMINA;
+                                case STAMINA -> ATTACK;
+                        };
+                }
+
+                public BeybladeType asEffectiveType() {
+                        return switch (this) {
+                                case ATTACK -> BeybladeType.ATTACK;
+                                case DEFENSE -> BeybladeType.DEFENSE;
+                                case STAMINA -> BeybladeType.STAMINA;
+                        };
+                }
+
+                public static BalanceMode byId(int id) {
+                        return switch (Math.floorMod(id, 3)) {
+                                case 1 -> DEFENSE;
+                                case 2 -> STAMINA;
+                                default -> ATTACK;
+                        };
+                }
+        }
+
+        /** Dual-spin Balance Beyblades (Legend / Requiem / Cho-Z Spriggan) switch to Left-Spin in Stamina Mode! */
+        public static boolean isDualSpinBalance(String id) {
+                return id.equals("legend_spriggan_7_merge")
+                        || id.equals("spriggan_requiem_0_zeta")
+                        || id.equals("cho_z_spriggan_0wall_zeta_dash");
         }
 
         /**
@@ -299,6 +367,24 @@ public final class BeybladeCatalog {
         }
 
         /**
+         * Balance Type builder:
+         * Well-rounded across all 5 stats (within 2 pts spread) + Mode Change via Shift+Right-Click!
+         */
+        private static BeybladeSpec bal(
+                        String id, String name, String series, String sys, boolean left,
+                        int hp, int atk, int def, int sta, int spd, int bst, int wgt,
+                        int c1, int c2,
+                        BeybladeSkill a1, BeybladeSkill a2, BeybladeSkill a3,
+                        BeybladeSkill d1, BeybladeSkill d2, BeybladeSkill d3) {
+                return validated(new BeybladeSpec(
+                                id, name, series, sys, BeybladeType.BALANCE, left,
+                                hp, atk, def, sta, spd, bst, wgt,
+                                c1, c2,
+                                List.of(a1, a2, a3),
+                                List.of(d1, d2, d3)));
+        }
+
+        /**
          * Enforces the strict type-balance invariant across every Beyblade in the
          * catalog so no type drifts out of spec.
          */
@@ -323,6 +409,14 @@ public final class BeybladeCatalog {
                                                 || s.speed() <= s.attack() || s.speed() <= s.defense()) {
                                         throw new IllegalStateException(
                                                         "Unbalanced STAMINA stats on " + s.id() + ": " + s);
+                                }
+                        }
+                        case BALANCE -> {
+                                int max = Math.max(s.health(), Math.max(Math.max(s.attack(), s.defense()), Math.max(s.stamina(), s.speed())));
+                                int min = Math.min(s.health(), Math.min(Math.min(s.attack(), s.defense()), Math.min(s.stamina(), s.speed())));
+                                if (max - min > 2) {
+                                        throw new IllegalStateException(
+                                                        "Unbalanced BALANCE stats on " + s.id() + ": " + s);
                                 }
                         }
                 }
@@ -1045,7 +1139,181 @@ public final class BeybladeCatalog {
                                         BeybladeSkill.spinSteal("Multi-Head Siphon", 0.40f, 1.36f, 25f, 30),
                                         BeybladeSkill.spinStealGuard("Survive Coil", 1.56f, 18f, 22),
                                         BeybladeSkill.spinStealGuard("Regenerate Spin", 1.70f, 22f, 26),
-                                        BeybladeSkill.spinStealGuard("Hydra Endurance", 1.84f, 27f, 30)));
+                                        BeybladeSkill.spinStealGuard("Hydra Endurance", 1.84f, 27f, 30)),
+
+                        // =====================================================================
+                        // BALANCE: Burst Season 1 — Single Layer (3) [All 5 stats balanced 5-7]
+                        // =====================================================================
+                        bal("spriggan_spread_fusion", "Spriggan Spread Fusion", "Beyblade Burst", "Single Layer", false,
+                                        6, 6, 6, 6, 6, 5, 5, 0xE62838, 0xFFD438,
+                                        BeybladeSkill.rush("Counter Launch", 0.33f, 1.45f, 7f),
+                                        BeybladeSkill.flashWhip("Upper Launch", 0.37f, 1.70f, 1, 10f, 26),
+                                        BeybladeSkill.saber("Counter Break", 0.41f, 1.95f, 1, 14f, 31),
+                                        BeybladeSkill.chainFortress("Fusion Guard", 1.55f, 7f, 22),
+                                        BeybladeSkill.rollerParry("Spread Deflect", 1.68f, 10f, 10f, 26),
+                                        BeybladeSkill.spinStealGuard("Balanced Counter", 1.80f, 12f, 30)),
+
+                        bal("neptune_armed_zephyr", "Neptune Armed Zephyr", "Beyblade Burst", "Single Layer", false,
+                                        6, 6, 6, 6, 6, 5, 5, 0x18A4E8, 0xFFE048,
+                                        BeybladeSkill.rush("Tidal Rush", 0.33f, 1.42f, 7f),
+                                        BeybladeSkill.scythe("Wave Slash", 0.36f, 1.66f, 1, 10f, 26),
+                                        BeybladeSkill.flashWhip("Oceanic Surge", 0.40f, 1.90f, 1, 14f, 31),
+                                        BeybladeSkill.cycloneWall("Armed Tide", 1.56f, 0, 7f, 22),
+                                        BeybladeSkill.rollerParry("Zephyr Drift", 1.68f, 10f, 10f, 26),
+                                        BeybladeSkill.suctionAnchor("Sea Anchor", 1.80f, 12f, 30)),
+
+                        bal("dranzer_spiral_spread_trans", "Dranzer Spiral Spread Trans", "Beyblade Burst", "Single Layer", false,
+                                        6, 7, 5, 6, 6, 5, 5, 0xD82430, 0x2868F0,
+                                        BeybladeSkill.rush("Flame Rush", 0.34f, 1.46f, 7f),
+                                        BeybladeSkill.flashWhip("Spiral Fire", 0.38f, 1.72f, 1, 10f, 26),
+                                        BeybladeSkill.meteor("Flame Saber", 0.42f, 1.96f, 1, 14f, 31),
+                                        BeybladeSkill.rollerParry("Trans Shift", 1.55f, 10f, 7f, 22),
+                                        BeybladeSkill.cycloneWall("Phoenix Wing", 1.68f, 0, 10f, 26),
+                                        BeybladeSkill.spinStealGuard("Blazing Balance", 1.82f, 12f, 30)),
+
+                        // =====================================================================
+                        // BALANCE: Burst Season 1 — Dual Layer (5) [All 5 stats balanced 6-8]
+                        // =====================================================================
+                        bal("storm_spriggan_knuckle_unite", "Storm Spriggan Knuckle Unite", "Beyblade Burst", "Dual Layer", false,
+                                        7, 7, 6, 6, 7, 6, 7, 0xEE2234, 0xFFD840,
+                                        BeybladeSkill.rush("Upper Launch", 0.35f, 1.52f, 7f),
+                                        BeybladeSkill.flashWhip("Counter Break", 0.39f, 1.78f, 1, 11f, 26),
+                                        BeybladeSkill.saber("True Counter Break", 0.43f, 2.04f, 1, 15f, 32),
+                                        BeybladeSkill.chainFortress("Unite Guard", 1.62f, 8f, 22),
+                                        BeybladeSkill.rollerParry("Knuckle Deflect", 1.76f, 12f, 11f, 26),
+                                        BeybladeSkill.suctionAnchor("Crimson Counter", 1.90f, 14f, 30)),
+
+                        bal("nova_neptune_vertical_trans", "Nova Neptune Vertical Trans", "Beyblade Burst", "Dual Layer", false,
+                                        7, 6, 7, 7, 6, 5, 7, 0x16B4F0, 0xFFE44C,
+                                        BeybladeSkill.rush("Nova Current", 0.34f, 1.48f, 7f),
+                                        BeybladeSkill.scythe("Riptide Cut", 0.38f, 1.74f, 1, 10f, 26),
+                                        BeybladeSkill.meteor("Tsunami Strike", 0.41f, 1.98f, 1, 15f, 31),
+                                        BeybladeSkill.cycloneWall("Vertical Wave", 1.62f, 0, 8f, 22),
+                                        BeybladeSkill.rollerParry("Trans Orbit", 1.75f, 12f, 11f, 26),
+                                        BeybladeSkill.spinStealGuard("Abyssal Balance", 1.88f, 14f, 30)),
+
+                        bal("gigant_gaia_quarter_fusion", "Gigant Gaia Quarter Fusion", "Beyblade Burst", "Dual Layer", false,
+                                        7, 7, 7, 6, 6, 5, 7, 0x28B848, 0xF4C830,
+                                        BeybladeSkill.quake("Terra Smash", 0.34f, 1.52f, 0, 7f, 23),
+                                        BeybladeSkill.saber("Gaia Cleave", 0.38f, 1.78f, 1, 11f, 27),
+                                        BeybladeSkill.quake("Titan Tectonic", 0.42f, 2.02f, 1, 15f, 32),
+                                        BeybladeSkill.chainFortress("Quarter Weight", 1.64f, 8f, 22),
+                                        BeybladeSkill.suctionAnchor("Earth Anchor", 1.78f, 11f, 26),
+                                        BeybladeSkill.bahamutLock("Gigant Bastion", 1.90f, 1, 14f, 31)),
+
+                        bal("inferno_ifrit_magnum_liner", "Inferno Ifrit Magnum Liner", "Beyblade Burst", "Dual Layer", false,
+                                        7, 7, 6, 6, 7, 6, 7, 0xF45814, 0xFFE034,
+                                        BeybladeSkill.rush("Ember Liner", 0.35f, 1.50f, 7f),
+                                        BeybladeSkill.flashWhip("Inferno Flare", 0.39f, 1.76f, 1, 11f, 26),
+                                        BeybladeSkill.meteor("Magnum Blaze", 0.43f, 2.02f, 1, 15f, 32),
+                                        BeybladeSkill.cycloneWall("Heat Shield", 1.60f, 0, 8f, 22),
+                                        BeybladeSkill.rollerParry("Liner Glide", 1.74f, 12f, 11f, 26),
+                                        BeybladeSkill.spinStealGuard("Volcanic Cycle", 1.88f, 14f, 30)),
+
+                        bal("driger_slash_heavy_fusion", "Driger Slash Heavy Fusion", "Beyblade Burst", "Dual Layer", false,
+                                        7, 7, 6, 6, 7, 6, 7, 0xE8EEF8, 0x3298FF,
+                                        BeybladeSkill.scythe("Tiger Claw", 0.35f, 1.50f, 0, 7f, 23),
+                                        BeybladeSkill.flashWhip("Vulcan Claw", 0.39f, 1.76f, 1, 11f, 26),
+                                        BeybladeSkill.saber("White Tiger Slash", 0.43f, 2.02f, 1, 15f, 32),
+                                        BeybladeSkill.rollerParry("Fusion Agility", 1.60f, 12f, 8f, 22),
+                                        BeybladeSkill.chainFortress("Heavy Stance", 1.74f, 11f, 26),
+                                        BeybladeSkill.suctionAnchor("Predator Lock", 1.88f, 14f, 30)),
+
+                        // =====================================================================
+                        // BALANCE: Beyblade Burst Evolution — God Layer (4) [Balanced 7-9]
+                        // =====================================================================
+                        bal("alter_chronos_6meteor_trans", "Alter Chronos 6Meteor Trans", "Beyblade Burst Evolution", "God Layer", false,
+                                        7, 8, 7, 7, 8, 6, 8, 0xD82850, 0xF8D034,
+                                        BeybladeSkill.rush("Acrobat Strike", 0.36f, 1.56f, 7f),
+                                        BeybladeSkill.meteor("Chronos Shift", 0.40f, 1.84f, 1, 11f, 26),
+                                        BeybladeSkill.flashWhip("Tightrope Dive", 0.44f, 2.10f, 1, 16f, 32),
+                                        BeybladeSkill.rollerParry("Time Shift", 1.66f, 14f, 8f, 22),
+                                        BeybladeSkill.spinStealGuard("Stamina Balance", 1.80f, 18f, 26),
+                                        BeybladeSkill.suctionAnchor("Chrono Lock", 1.94f, 14f, 30)),
+
+                        bal("legend_spriggan_7_merge", "Legend Spriggan 7 Merge", "Beyblade Burst Evolution", "God Layer", false,
+                                        8, 8, 7, 7, 7, 7, 9, 0xE61C2C, 0xFFD430,
+                                        BeybladeSkill.saber("Axe Launch", 0.37f, 1.60f, 1, 8f, 23),
+                                        BeybladeSkill.flashWhip("Upper Counter", 0.41f, 1.88f, 1, 12f, 27),
+                                        BeybladeSkill.saber("Legend Counter Break", 0.45f, 2.16f, 2, 16f, 33),
+                                        BeybladeSkill.chainFortress("Merge Grip", 1.70f, 8f, 22),
+                                        BeybladeSkill.spinStealGuard("Dual-Spin Siphon", 1.84f, 20f, 26),
+                                        BeybladeSkill.bahamutLock("Red Eye Guard", 1.98f, 1, 14f, 31)),
+
+                        bal("spriggan_requiem_0_zeta", "Spriggan Requiem 0 Zeta", "Beyblade Burst Evolution", "God Layer", false,
+                                        8, 8, 8, 7, 7, 7, 10, 0xCC1828, 0xFFE038,
+                                        BeybladeSkill.flashWhip("Requiem Whip", 0.38f, 1.65f, 1, 8f, 23),
+                                        BeybladeSkill.saber("Requiem Slash", 0.42f, 1.95f, 1, 12f, 27),
+                                        BeybladeSkill.dragonSpiral("Requiem Spin", 0.46f, 2.24f, 2, 17f, 33),
+                                        BeybladeSkill.spinStealGuard("Rubber Spin Steal", 1.76f, 22f, 22),
+                                        BeybladeSkill.rollerParry("Zeta Tri-Guard", 1.90f, 16f, 11f, 26),
+                                        BeybladeSkill.bahamutLock("Absolute Requiem", 2.06f, 1, 15f, 31)),
+
+                        bal("dranzer_flame_yell_zeta", "Dranzer Flame Yell Zeta", "Beyblade Burst Evolution", "God Layer", false,
+                                        8, 8, 7, 7, 7, 6, 8, 0xE02028, 0x3894FF,
+                                        BeybladeSkill.flashWhip("Spiral Flame", 0.37f, 1.58f, 1, 8f, 23),
+                                        BeybladeSkill.meteor("Blazing Gig", 0.41f, 1.86f, 1, 12f, 27),
+                                        BeybladeSkill.saber("Volcano Emission", 0.45f, 2.14f, 2, 16f, 32),
+                                        BeybladeSkill.cycloneWall("Flame Wing", 1.68f, 0, 8f, 22),
+                                        BeybladeSkill.rollerParry("Zeta Adaptation", 1.82f, 15f, 11f, 26),
+                                        BeybladeSkill.spinStealGuard("Phoenix Renewal", 1.96f, 18f, 30)),
+
+                        // =====================================================================
+                        // BALANCE: Beyblade Burst Turbo — Cho-Z Layer (6) [Balanced 7-9]
+                        // =====================================================================
+                        bal("z_achilles_11_xtend", "Z Achilles 11 Xtend", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        8, 9, 8, 7, 8, 7, 10, 0xE81C2E, 0x2674F4,
+                                        BeybladeSkill.saber("Z Dive", 0.38f, 1.64f, 1, 8f, 23),
+                                        BeybladeSkill.flashWhip("Z Slash", 0.42f, 1.94f, 1, 12f, 27),
+                                        BeybladeSkill.saber("Z Breaker", 0.46f, 2.24f, 2, 17f, 33),
+                                        BeybladeSkill.chainFortress("Achilles Shield", 1.74f, 8f, 22),
+                                        BeybladeSkill.cycloneWall("Xtend Guard", 1.88f, 1, 11f, 26),
+                                        BeybladeSkill.bahamutLock("Heroic Counter", 2.04f, 1, 15f, 31)),
+
+                        bal("hell_salamander_12_operate", "Hell Salamander 12 Operate", "Beyblade Burst Turbo", "Cho-Z Layer", true,
+                                        8, 8, 9, 8, 7, 7, 11, 0x8E1858, 0xFF3850,
+                                        BeybladeSkill.scythe("Crimson Slash", 0.37f, 1.62f, 1, 8f, 23),
+                                        BeybladeSkill.dragonSpiral("Hell Fire", 0.41f, 1.90f, 1, 12f, 27),
+                                        BeybladeSkill.scythe("Suoh Barrage", 0.45f, 2.20f, 2, 16f, 33),
+                                        BeybladeSkill.cycloneWall("Ten-Blade Wall", 1.78f, 1, 8f, 22),
+                                        BeybladeSkill.rollerParry("Operate Shift", 1.92f, 16f, 11f, 26),
+                                        BeybladeSkill.armorBurst("Cruel Guard", 2.08f, 1, 15f, 31)),
+
+                        bal("dead_hades_11turn_zephyr_dash", "Dead Hades 11Turn Zephyr'", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        9, 9, 8, 7, 8, 7, 12, 0x2A2238, 0xD82478,
+                                        BeybladeSkill.quake("Dead Stinger", 0.38f, 1.66f, 1, 8f, 23),
+                                        BeybladeSkill.saber("Underworld Slash", 0.42f, 1.96f, 1, 12f, 27),
+                                        BeybladeSkill.meteor("Dead Gravity", 0.46f, 2.26f, 2, 17f, 33),
+                                        BeybladeSkill.chainFortress("Six-Blade Hex", 1.76f, 8f, 22),
+                                        BeybladeSkill.suctionAnchor("Gravity Well", 1.90f, 11f, 26),
+                                        BeybladeSkill.armorBurst("Hades Shockwave", 2.08f, 1, 15f, 31)),
+
+                        bal("cho_z_spriggan_0wall_zeta_dash", "Cho-Z Spriggan 0Wall Zeta'", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        9, 8, 8, 8, 8, 8, 12, 0xEE1828, 0xFFE438,
+                                        BeybladeSkill.flashWhip("Cho-Z Whip", 0.39f, 1.68f, 1, 8f, 22),
+                                        BeybladeSkill.saber("Cho-Z Counter Break", 0.43f, 2.00f, 1, 12f, 26),
+                                        BeybladeSkill.reboot("Turbo Spriggan Slash", 0.47f, 2.30f, 18f, 32),
+                                        BeybladeSkill.spinStealGuard("Wall Spin Steal", 1.80f, 24f, 22),
+                                        BeybladeSkill.rollerParry("Zeta' Tri-Parry", 1.96f, 18f, 11f, 26),
+                                        BeybladeSkill.bahamutLock("Cho-Z Burst Stopper", 2.14f, 1, 15f, 31)),
+
+                        bal("cho_z_achilles_00_dimension", "Cho-Z Achilles 00 Dimension", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        9, 9, 8, 7, 8, 8, 12, 0xF01C30, 0x2478FF,
+                                        BeybladeSkill.saber("Cho-Z Sword", 0.39f, 1.68f, 1, 8f, 22),
+                                        BeybladeSkill.flashWhip("Cho-Z Shield Breaker", 0.43f, 2.00f, 1, 12f, 26),
+                                        BeybladeSkill.reboot("Cho-Z Breaker", 0.47f, 2.32f, 18f, 32),
+                                        BeybladeSkill.chainFortress("Cho-Z Shield", 1.80f, 8f, 22),
+                                        BeybladeSkill.rollerParry("Dimension Shift", 1.94f, 16f, 11f, 26),
+                                        BeybladeSkill.bahamutLock("Resonance Awakening", 2.14f, 1, 15f, 31)),
+
+                        bal("driger_fang_0_xtend", "Driger Fang 0 Xtend", "Beyblade Burst Turbo", "Cho-Z Layer", false,
+                                        8, 8, 8, 8, 8, 7, 10, 0xEEF4FC, 0x24A8FF,
+                                        BeybladeSkill.scythe("Fang Slash", 0.38f, 1.62f, 1, 8f, 23),
+                                        BeybladeSkill.flashWhip("Metal Tiger Claw", 0.42f, 1.92f, 1, 12f, 27),
+                                        BeybladeSkill.saber("Ultimate Vulcan Fang", 0.46f, 2.22f, 2, 16f, 32),
+                                        BeybladeSkill.rollerParry("Xtend Guard", 1.74f, 16f, 8f, 22),
+                                        BeybladeSkill.cycloneWall("White Tiger Wall", 1.88f, 1, 11f, 26),
+                                        BeybladeSkill.spinStealGuard("Balanced Predator", 2.02f, 20f, 30)));
 
         public static final Map<String, BeybladeSpec> BY_ID = buildMap();
 

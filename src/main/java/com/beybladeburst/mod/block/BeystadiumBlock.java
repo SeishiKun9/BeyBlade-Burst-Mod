@@ -106,7 +106,11 @@ public class BeystadiumBlock extends Block implements EntityBlock {
             "cho_z_valkyrie_zenith_evolution",
             "perfect_phoenix_0_atomic",
             "air_knight_12expand_eternal",
-            "buster_xcalibur_1dash_sword"
+            "buster_xcalibur_1dash_sword",
+            "spriggan_requiem_0_zeta",
+            "cho_z_spriggan_0wall_zeta_dash",
+            "cho_z_achilles_00_dimension",
+            "hell_salamander_12_operate"
     );
 
     private static final VoxelShape CENTER_PIT_SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 2.8, 16.0);

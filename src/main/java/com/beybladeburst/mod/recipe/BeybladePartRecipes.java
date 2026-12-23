@@ -38,6 +38,9 @@ public final class BeybladePartRecipes {
             Map.entry("galaxy_zeus_4meteor_planet", List.of("zillion_zeus_infinity_weight")),
             Map.entry("deep_chaos_4flow_bearing", List.of("chaos_oval_gyro")),
             Map.entry("screw_trident_8bump_wedge", List.of("trident_heavy_claw")),
+            Map.entry("legend_spriggan_7_merge", List.of("storm_spriggan_knuckle_unite")),
+            Map.entry("spriggan_requiem_0_zeta", List.of("legend_spriggan_7_merge")),
+            Map.entry("dranzer_flame_yell_zeta", List.of("dranzer_spiral_spread_trans")),
 
             // === Turbo (Cho-Z) upgrading from Evolution (God) ===
             Map.entry("winning_valkyrie_12_volcanic", List.of("strike_god_valkyrie_6vortex_ultimate_reboot")),
@@ -50,7 +53,10 @@ public final class BeybladePartRecipes {
             Map.entry("dead_phoenix_0_atomic", List.of("revive_phoenix_10_friction")),
             Map.entry("perfect_phoenix_0_atomic", List.of("revive_phoenix_10_friction", "dead_phoenix_0_atomic")),
             Map.entry("crash_ragnaruk_11reach_wedge", List.of("blaze_ragnaruk_4cross_flugel")),
-            Map.entry("geist_fafnir_8dash_absorb", List.of("drain_fafnir_8_nothing"))
+            Map.entry("geist_fafnir_8dash_absorb", List.of("drain_fafnir_8_nothing")),
+            Map.entry("cho_z_spriggan_0wall_zeta_dash", List.of("spriggan_requiem_0_zeta")),
+            Map.entry("cho_z_achilles_00_dimension", List.of("z_achilles_11_xtend")),
+            Map.entry("driger_fang_0_xtend", List.of("driger_slash_heavy_fusion"))
     );
 
     /**
@@ -90,6 +96,16 @@ public final class BeybladePartRecipes {
         if (beyId.contains("yggdrasil") || beyId.contains("jormungandr") || beyId.contains("air_knight") || beyId.contains("hyrus")) return Items.EMERALD;
         if (beyId.contains("trident") || beyId.contains("horusood")) return Items.PRISMARINE_SHARD;
         if (beyId.contains("wolborg")) return Items.PACKED_ICE;
+        // Balance lineages
+        if (beyId.contains("spriggan")) return Items.REDSTONE;
+        if (beyId.contains("achilles")) return Items.LAPIS_LAZULI;
+        if (beyId.contains("salamander") || beyId.contains("dranzer")) return Items.BLAZE_POWDER;
+        if (beyId.contains("hades")) return Items.OBSIDIAN;
+        if (beyId.contains("chronos")) return Items.AMETHYST_SHARD;
+        if (beyId.contains("neptune")) return Items.PRISMARINE_SHARD;
+        if (beyId.contains("gaia")) return Items.EMERALD;
+        if (beyId.contains("ifrit")) return Items.MAGMA_CREAM;
+        if (beyId.contains("driger")) return Items.QUARTZ;
         return Items.GOLD_INGOT;
     }
 

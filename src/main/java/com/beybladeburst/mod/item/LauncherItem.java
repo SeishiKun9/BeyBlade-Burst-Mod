@@ -78,6 +78,7 @@ public class LauncherItem extends Item {
     }
 
     private static final String TAG_LOADED_BEY = "LoadedBeyblade";
+    private static final String TAG_LOADED_MODE = "LoadedBalanceMode";
     private static final String TAG_DYE_NAME = "LauncherDyeName";
     private static final int MAX_USE_TICKS = 72000;
 
@@ -124,10 +125,26 @@ public class LauncherItem extends Item {
         CustomData.update(DataComponents.CUSTOM_DATA, launcherStack, tag -> {
             if (beyId == null || beyId.isEmpty()) {
                 tag.remove(TAG_LOADED_BEY);
+                tag.remove(TAG_LOADED_MODE);
             } else {
                 tag.putString(TAG_LOADED_BEY, beyId);
             }
         });
+    }
+
+    public static BeybladeCatalog.BalanceMode getLoadedBalanceMode(ItemStack launcherStack) {
+        CustomData data = launcherStack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) {
+            return BeybladeCatalog.BalanceMode.ATTACK;
+        }
+        CompoundTag tag = data.copyTag();
+        return tag.contains(TAG_LOADED_MODE)
+                ? BeybladeCatalog.BalanceMode.byId(tag.getInt(TAG_LOADED_MODE))
+                : BeybladeCatalog.BalanceMode.ATTACK;
+    }
+
+    public static void setLoadedBalanceMode(ItemStack launcherStack, BeybladeCatalog.BalanceMode mode) {
+        CustomData.update(DataComponents.CUSTOM_DATA, launcherStack, tag -> tag.putInt(TAG_LOADED_MODE, mode.id()));
     }
 
     public static void applyDyeColor(ItemStack launcherStack, DyeColor color) {
@@ -166,8 +183,11 @@ public class LauncherItem extends Item {
         String loadedId = getLoadedBeybladeId(stack);
         if (loadedId != null) {
             BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.getOrDefault(loadedId);
+            String modeSuffix = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                    ? " - " + getLoadedBalanceMode(stack).shortTag()
+                    : "";
             return base.copy().append(
-                    Component.literal(" [" + spec.displayName() + "]").withStyle(ChatFormatting.GOLD)
+                    Component.literal(" [" + spec.displayName() + modeSuffix + "]").withStyle(ChatFormatting.GOLD)
             );
         }
         return base;
@@ -272,7 +292,8 @@ public class LauncherItem extends Item {
         }
 
         float effectivePower = powerMultiplier * grade.powerScale();
-        boolean launched = beyHolder.get().launchFromLoadedLauncher(level, player, effectivePower, grade);
+        BeybladeCatalog.BalanceMode loadedMode = getLoadedBalanceMode(stack);
+        boolean launched = beyHolder.get().launchFromLoadedLauncher(level, player, effectivePower, grade, loadedMode);
         if (launched && !level.isClientSide) {
             setLoadedBeybladeId(stack, null);
             if (swordClang) {
@@ -313,21 +334,29 @@ public class LauncherItem extends Item {
             BeybladeCatalog.BeybladeSpec spec
     ) {
         setLoadedBeybladeId(launcher, spec.id());
+        BeybladeCatalog.BalanceMode mode = BeybladeItem.getBalanceMode(offhand);
+        if (spec.type() == BeybladeCatalog.BeybladeType.BALANCE) {
+            setLoadedBalanceMode(launcher, mode);
+        }
         offhand.shrink(1);
         level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.65f, 1.65f);
+        String modeTag = spec.type() == BeybladeCatalog.BeybladeType.BALANCE ? (" [" + mode.label() + "]") : "";
         player.displayClientMessage(
-                Component.literal("Loaded " + spec.displayName() + "! Hold Shift + Right-Click & release on LET IT RIP!")
+                Component.literal("Loaded " + spec.displayName() + modeTag + "! Hold Shift + Right-Click & release on LET IT RIP!")
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 true
         );
     }
 
-    private void returnBeybladeToInventory(Player player, String beyId) {
+    private void returnBeybladeToInventory(Player player, String beyId, BeybladeCatalog.BalanceMode mode) {
         var beyHolder = ModItems.BEYBLADES.get(beyId);
         if (beyHolder == null) {
             return;
         }
         ItemStack returned = beyHolder.get().getDefaultInstance();
+        if (beyHolder.get().getSpec().type() == BeybladeCatalog.BeybladeType.BALANCE) {
+            BeybladeItem.setBalanceMode(returned, mode);
+        }
         if (player.getAbilities().instabuild && player.getInventory().contains(returned)) {
             return;
         }
@@ -377,7 +406,7 @@ public class LauncherItem extends Item {
 
             if (!level.isClientSide) {
                 if (loadedId != null) {
-                    returnBeybladeToInventory(player, loadedId);
+                    returnBeybladeToInventory(player, loadedId, getLoadedBalanceMode(launcher));
                 }
                 snapBeybladeOntoLauncher(level, player, launcher, otherHand, spec);
             }
@@ -386,8 +415,9 @@ public class LauncherItem extends Item {
 
         if (loadedId != null && otherHand.isEmpty()) {
             if (!level.isClientSide) {
+                BeybladeCatalog.BalanceMode prevMode = getLoadedBalanceMode(launcher);
                 setLoadedBeybladeId(launcher, null);
-                returnBeybladeToInventory(player, loadedId);
+                returnBeybladeToInventory(player, loadedId, prevMode);
                 level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.55f, 1.4f);
                 player.displayClientMessage(Component.literal("Unloaded Beyblade from Launcher.").withStyle(ChatFormatting.GRAY), true);
             }

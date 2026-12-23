@@ -61,7 +61,11 @@ public class BladerNpcEntity extends PathfinderMob {
             "geist_fafnir_8dash_absorb",
             "buster_xcalibur_1dash_sword",
             "revive_phoenix_10_friction",
-            "air_knight_12expand_eternal"
+            "air_knight_12expand_eternal",
+            "spriggan_requiem_0_zeta",
+            "cho_z_achilles_00_dimension",
+            "cho_z_spriggan_0wall_zeta_dash",
+            "hell_salamander_12_operate"
     );
 
     private static final List<String> DEFAULT_NPC_NAMES = List.of(

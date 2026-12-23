@@ -6,7 +6,9 @@ import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -28,6 +31,7 @@ import java.util.List;
  * then launches via timed Hold Shift + Right-Click release.
  */
 public class BeybladeItem extends Item {
+    private static final String TAG_BALANCE_MODE = "BalanceMode";
     private final BeybladeCatalog.BeybladeSpec spec;
 
     public BeybladeItem(BeybladeCatalog.BeybladeSpec spec, Properties properties) {
@@ -39,6 +43,40 @@ public class BeybladeItem extends Item {
         return spec;
     }
 
+    public static BeybladeCatalog.BalanceMode getBalanceMode(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) {
+            return BeybladeCatalog.BalanceMode.ATTACK;
+        }
+        CompoundTag tag = data.copyTag();
+        return tag.contains(TAG_BALANCE_MODE)
+                ? BeybladeCatalog.BalanceMode.byId(tag.getInt(TAG_BALANCE_MODE))
+                : BeybladeCatalog.BalanceMode.ATTACK;
+    }
+
+    public static void setBalanceMode(ItemStack stack, BeybladeCatalog.BalanceMode mode) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_BALANCE_MODE, mode.id()));
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        Component base = super.getName(stack);
+        if (spec.type() == BeybladeCatalog.BeybladeType.BALANCE) {
+            BeybladeCatalog.BalanceMode mode = getBalanceMode(stack);
+            return base.copy().append(Component.literal(" [" + mode.label() + "]").withStyle(mode.color()));
+        }
+        return base;
+    }
+
+    public boolean launchFromLoadedLauncher(
+            Level level,
+            Player player,
+            float powerMultiplier,
+            LauncherItem.LaunchGrade grade
+    ) {
+        return launchFromLoadedLauncher(level, player, powerMultiplier, grade, BeybladeCatalog.BalanceMode.ATTACK);
+    }
+
     /**
      * Server-authoritative launch invoked ONLY by a loaded LauncherItem on timed Shift + Right-Click release.
      * Drops the Beyblade cleanly onto the stadium bowl with proper orbital spin velocity scaled by LaunchGrade.
@@ -47,7 +85,8 @@ public class BeybladeItem extends Item {
             Level level,
             Player player,
             float powerMultiplier,
-            LauncherItem.LaunchGrade grade
+            LauncherItem.LaunchGrade grade,
+            BeybladeCatalog.BalanceMode balanceMode
     ) {
         if (level.isClientSide) {
             return true;
@@ -137,15 +176,21 @@ public class BeybladeItem extends Item {
                 dist = maxDropRadius;
             }
 
-            boolean isDef = spec.type() == BeybladeCatalog.BeybladeType.DEFENSE;
-            boolean isSta = spec.type() == BeybladeCatalog.BeybladeType.STAMINA;
+            BeybladeCatalog.BeybladeType effType = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                    ? balanceMode.asEffectiveType()
+                    : spec.type();
+            boolean effLeftSpin = BeybladeCatalog.isDualSpinBalance(spec.id())
+                    ? (balanceMode == BeybladeCatalog.BalanceMode.STAMINA)
+                    : spec.leftSpin();
+            boolean isDef = effType == BeybladeCatalog.BeybladeType.DEFENSE;
+            boolean isSta = effType == BeybladeCatalog.BeybladeType.STAMINA;
             double dropY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(level, stadiumPos, dist) + (isDef ? 0.32 : (isSta ? 0.36 : 0.45));
             spawnPos = new Vec3(cx + relX, dropY, cz + relZ);
 
             // Launch cleanly along the bowl's tangential orbit (Defense -> Center Stage, Stamina -> smooth inner orbit, Attack -> high-speed track!)
             double rx = relX / dist;
             double rz = relZ / dist;
-            double spinSign = spec.leftSpin() ? -1.0 : 1.0;
+            double spinSign = effLeftSpin ? -1.0 : 1.0;
             double tx = -rz * spinSign;
             double tz = rx * spinSign;
 
@@ -160,7 +205,7 @@ public class BeybladeItem extends Item {
         }
 
         entity.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
-        entity.initializeLaunch(spec, initialVel, powerMultiplier, grade.powerScale(), player);
+        entity.initializeLaunch(spec, initialVel, powerMultiplier, grade.powerScale(), player, balanceMode);
         level.addFreshEntity(entity);
 
         float pitch = grade == LauncherItem.LaunchGrade.PERFECT ? 1.65f : (grade == LauncherItem.LaunchGrade.WEAK ? 0.85f : 1.25f);
@@ -213,10 +258,42 @@ public class BeybladeItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack beyStack = player.getItemInHand(hand);
+        // SHIFT + RIGHT-CLICK on any Balance-type Beyblade switches Mode (Attack / Defense / Stamina)!
+        if (spec.type() == BeybladeCatalog.BeybladeType.BALANCE && player.isShiftKeyDown()) {
+            if (!level.isClientSide) {
+                BeybladeCatalog.BalanceMode nextMode = getBalanceMode(beyStack).next();
+                setBalanceMode(beyStack, nextMode);
+                float pitch = switch (nextMode) {
+                    case ATTACK -> 1.60f;
+                    case DEFENSE -> 1.10f;
+                    case STAMINA -> 1.38f;
+                };
+                level.playSound(null, player.blockPosition(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.7f, pitch);
+                if (level instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1.1, player.getZ(), 10, 0.25, 0.15, 0.25, 0.08);
+                }
+                String statHint = switch (nextMode) {
+                    case ATTACK -> "(+ATK / +SPD)";
+                    case DEFENSE -> "(+DEF / +HP • Center Stage)";
+                    case STAMINA -> BeybladeCatalog.isDualSpinBalance(spec.id())
+                            ? "(+STA / +HP • LEFT-SPIN STEAL!)"
+                            : "(+STA / +HP • Spin Conservation)";
+                };
+                player.displayClientMessage(
+                        Component.literal("⚙ " + spec.displayName() + " → " + nextMode.label().toUpperCase() + " " + statHint)
+                                .withStyle(nextMode.color(), ChatFormatting.BOLD),
+                        true
+                );
+            }
+            return InteractionResultHolder.sidedSuccess(beyStack, level.isClientSide);
+        }
+
         if (!level.isClientSide) {
+            String msg = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                    ? "Shift + Right-Click to Mode Change! Put in Offhand with a Launcher in Main Hand to battle."
+                    : "Hold a Launcher in Main Hand and put " + spec.displayName() + " in Offhand, then Hold Shift + Right-Click to launch!";
             player.displayClientMessage(
-                    Component.literal("Hold a Launcher in Main Hand and put " + spec.displayName() + " in Offhand, then Hold Shift + Right-Click to launch!")
-                            .withStyle(ChatFormatting.RED),
+                    Component.literal(msg).withStyle(spec.type() == BeybladeCatalog.BeybladeType.BALANCE ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.RED),
                     true
             );
         }
@@ -226,8 +303,17 @@ public class BeybladeItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.literal(spec.series() + " • " + spec.systemLabel()).withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("Type: " + spec.type().label() + " | Spin: " + (spec.leftSpin() ? "Left" : "Right"))
-                .withStyle(spec.leftSpin() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD));
+        String spinText = BeybladeCatalog.isDualSpinBalance(spec.id())
+                ? "Dual-Spin (Right / Left)"
+                : (spec.leftSpin() ? "Left" : "Right");
+        tooltip.add(Component.literal("Type: " + spec.type().label() + " | Spin: " + spinText)
+                .withStyle(spec.type() == BeybladeCatalog.BeybladeType.BALANCE ? ChatFormatting.LIGHT_PURPLE
+                        : (spec.leftSpin() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GOLD)));
+        if (spec.type() == BeybladeCatalog.BeybladeType.BALANCE) {
+            BeybladeCatalog.BalanceMode mode = getBalanceMode(stack);
+            tooltip.add(Component.literal("Active Mode: " + mode.label() + " (Shift + Right-Click to Mode Change!)")
+                    .withStyle(mode.color(), ChatFormatting.BOLD));
+        }
         tooltip.add(Component.empty()
                 .append(Component.literal("HP " + spec.health()).withStyle(ChatFormatting.RED))
                 .append(Component.literal("  ATK " + spec.attack()).withStyle(ChatFormatting.GOLD))

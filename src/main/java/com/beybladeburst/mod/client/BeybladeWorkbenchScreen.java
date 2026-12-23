@@ -29,7 +29,7 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
     private record DisplayIngredient(ItemStack stack, int have, int need, int x, int y) {}
 
     private BeybladePartItem.PartKind activeTab = BeybladePartItem.PartKind.HEAD;
-    private int typeFilter = 0; // 0 = ALL, 1 = ATTACK, 2 = DEFENSE, 3 = STAMINA
+    private int typeFilter = 0; // 0 = ALL, 1 = ATTACK, 2 = DEFENSE, 3 = STAMINA, 4 = BALANCE
     private final List<Integer> filteredIndices = new ArrayList<>();
     private int selectedFiltered = 0;
     private int scrollOffset = 0;
@@ -52,7 +52,8 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             if (typeFilter == 0
                     || (typeFilter == 1 && spec.type() == BeybladeCatalog.BeybladeType.ATTACK)
                     || (typeFilter == 2 && spec.type() == BeybladeCatalog.BeybladeType.DEFENSE)
-                    || (typeFilter == 3 && spec.type() == BeybladeCatalog.BeybladeType.STAMINA)) {
+                    || (typeFilter == 3 && spec.type() == BeybladeCatalog.BeybladeType.STAMINA)
+                    || (typeFilter == 4 && spec.type() == BeybladeCatalog.BeybladeType.BALANCE)) {
                 filteredIndices.add(i);
             }
         }
@@ -101,12 +102,13 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             case 1 -> "ATK";
             case 2 -> "DEF";
             case 3 -> "STA";
+            case 4 -> "BAL";
             default -> "ALL";
         };
     }
 
     private void cycleFilter() {
-        typeFilter = (typeFilter + 1) % 4;
+        typeFilter = (typeFilter + 1) % 5;
         selectedFiltered = 0;
         scrollOffset = 0;
         rebuildFilter();
@@ -207,6 +209,7 @@ public class BeybladeWorkbenchScreen extends AbstractContainerScreen<BeybladeWor
             int typeColor = switch (spec.type()) {
                 case DEFENSE -> 0xFF2888D8;
                 case STAMINA -> 0xFF2CB844;
+                case BALANCE -> 0xFFC844E8;
                 default -> 0xFFD84828;
             };
             gg.fill(listX + 3, ry + 4, listX + 6, ry + 9, typeColor);

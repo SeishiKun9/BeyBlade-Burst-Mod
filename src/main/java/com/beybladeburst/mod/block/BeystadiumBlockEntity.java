@@ -111,8 +111,8 @@ public class BeystadiumBlockEntity extends BlockEntity {
                 }
                 double d = Math.hypot(b.getX() - cx, b.getZ() - cz);
                 if (d <= maxClaim) {
-                    boolean centerType = b.getSpec().type() == BeybladeCatalog.BeybladeType.DEFENSE
-                            || b.getSpec().type() == BeybladeCatalog.BeybladeType.STAMINA;
+                    boolean centerType = b.getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE
+                            || b.getEffectiveType() == BeybladeCatalog.BeybladeType.STAMINA;
                     double score = d - (centerType ? 0.22 : 0.0);
                     if (score < bestScore) {
                         bestScore = score;
@@ -139,8 +139,8 @@ public class BeystadiumBlockEntity extends BlockEntity {
         for (BeybladeEntity b : activeBeys) {
             if (currentKing != null && b == currentKing) {
                 b.setCenterRole(BeybladeEntity.CENTER_ROLE_KING);
-            } else if (currentKing != null && (b.getSpec().type() == BeybladeCatalog.BeybladeType.DEFENSE
-                    || b.getSpec().type() == BeybladeCatalog.BeybladeType.STAMINA)) {
+            } else if (currentKing != null && (b.getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE
+                    || b.getEffectiveType() == BeybladeCatalog.BeybladeType.STAMINA)) {
                 b.setCenterRole(BeybladeEntity.CENTER_ROLE_CONTENDER);
             } else {
                 b.setCenterRole(BeybladeEntity.CENTER_ROLE_NONE);

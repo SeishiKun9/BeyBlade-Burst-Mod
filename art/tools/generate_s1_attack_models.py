@@ -25,9 +25,14 @@ from stamina_roster import (
     ALL_STAMINA_ROSTER,
     STAMINA_EMBLEM_GLYPHS,
 )
+from balance_roster import (
+    ALL_BALANCE_ROSTER,
+    BALANCE_EMBLEM_GLYPHS,
+)
 from remodel_attack_layers import build_anime_attack_layer_cubes
 from remodel_defense_layers import build_anime_defense_layer_cubes
 from remodel_stamina_layers import build_anime_stamina_layer_cubes
+from remodel_balance_layers import build_anime_balance_layer_cubes
 from remodel_parts import build_anime_disc_cubes, build_anime_driver_cubes
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -567,6 +572,7 @@ EMBLEM_GLYPHS: dict[str, list[str]] = {
 }
 EMBLEM_GLYPHS.update(DEFENSE_EMBLEM_GLYPHS)
 EMBLEM_GLYPHS.update(STAMINA_EMBLEM_GLYPHS)
+EMBLEM_GLYPHS.update(BALANCE_EMBLEM_GLYPHS)
 
 
 def build_texture(spec: dict[str, Any]) -> bytes:
@@ -1932,7 +1938,7 @@ ALL_ATTACK_ROSTER: list[dict[str, Any]] = [
     {"id": "tyros_2_press", "display_name": "Tyros 2 Press", "hasbro_name": "Tyros T4 2 Press-S", "blader": "Turbo Attack", "series": "Beyblade Burst Turbo", "system": "cho_z", "spin": "right", "layer": "Tyros", "disc": "2", "frame": None, "driver": "press", "emblem": "tyros", "metal_edge": True, "stats": {"health": 8, "attack": 11, "defense": 5, "stamina": 4, "speed": 10, "burst": 10, "weight": 11}, "palette": {"primary": "#B81E30", "accent": "#38D438", "edge": "#F6D438", "eye": "#FFE638", "layer_metal": "#CCD4E0", "metal": "#B8C0CE", "driver_body": "#981828", "driver_tip": "#42DE40", "core": "#52101A", "highlight": "#FFFFFF"}},
 ]
 
-ALL_ROSTER = ALL_ATTACK_ROSTER + ALL_DEFENSE_ROSTER + ALL_STAMINA_ROSTER
+ALL_ROSTER = ALL_ATTACK_ROSTER + ALL_DEFENSE_ROSTER + ALL_STAMINA_ROSTER + ALL_BALANCE_ROSTER
 S1_ATTACK_ROSTER = ALL_ROSTER
 
 
@@ -1994,8 +2000,12 @@ def main() -> None:
         "itemGroup.beybladeburst.evolution": "Beyblade Burst Evolution",
         "itemGroup.beybladeburst.turbo": "Beyblade Burst Turbo",
         "entity.beybladeburst.beyblade": "Beyblade",
+        "entity.beybladeburst.blader_npc": "Arena Blader NPC",
+        "item.beybladeburst.blader_npc_spawn_egg": "Arena Blader NPC Spawn Egg",
         "block.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
         "item.beybladeburst.wbba_beystadium": "WBBA Standard Beystadium",
+        "block.beybladeburst.wbba_brawl_stadium": "WBBA 6-Player Brawl Stadium",
+        "item.beybladeburst.wbba_brawl_stadium": "WBBA 6-Player Brawl Stadium",
         "block.beybladeburst.beyblade_workbench": "Beyblade Workbench",
         "item.beybladeburst.beyblade_workbench": "Beyblade Workbench",
         "block.beybladeburst.bey_launcher_workbench": "Bey Launcher Workbench",
@@ -2015,6 +2025,8 @@ def main() -> None:
         "tooltip.beybladeburst.requires_launcher": "Place in Offhand while holding a Launcher in Main Hand to snap it on.",
         "tooltip.beybladeburst.stadium": "Anime WBBA Tournament Arena (Choose Training or PvP Mode).",
         "tooltip.beybladeburst.stadium_modes": "Right-click stadium to choose Training / PvP (or stop a Training test).",
+        "tooltip.beybladeburst.brawl_stadium": "Giant 11x11 6-Player Battle Royale Coliseum (6 Ring-Out Pockets, King of Center Stage!).",
+        "tooltip.beybladeburst.brawl_stadium_modes": "Right-click to pick Training / 6-Player Brawl; Shift+Empty-Hand adds up to 5 WBBA Bots!",
     }
 
     for spec in ALL_ROSTER:
@@ -2025,6 +2037,8 @@ def main() -> None:
             layer_cubes, emblem_cubes = build_anime_defense_layer_cubes(spec, cube)
         elif spec.get("type") == "stamina":
             layer_cubes, emblem_cubes = build_anime_stamina_layer_cubes(spec, cube)
+        elif spec.get("type") == "balance":
+            layer_cubes, emblem_cubes = build_anime_balance_layer_cubes(spec, cube)
         else:
             layer_cubes, emblem_cubes = build_anime_attack_layer_cubes(spec, cube)
         bones = {
@@ -2086,8 +2100,10 @@ def main() -> None:
     # Export Concave Octagonal WBBA Standard Beystadium + 4 3D Launchers
     import generate_stadium_and_launchers as sl_gen
     sl_gen.export_wbba_stadium()
+    sl_gen.export_brawl_stadium()
     sl_gen.export_launchers()
     sl_gen.export_workbench_and_parts()
+    sl_gen.export_blader_npc_skins()
 
     anim_data = make_shared_animations()
     anim_json = json.dumps(anim_data, indent=2)

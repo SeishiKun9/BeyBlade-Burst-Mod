@@ -2,6 +2,7 @@ package com.beybladeburst.mod.entity;
 
 import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.block.BeystadiumBlockEntity;
+import com.beybladeburst.mod.item.BeybladeItem;
 import com.beybladeburst.mod.network.BeybladeCommandPayload;
 import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModItems;
@@ -110,6 +111,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_TIMING_STATE =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_BALANCE_MODE =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().then("animation.beyblade.idle", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_LAUNCH = RawAnimation.begin().then("animation.beyblade.launch", Animation.LoopType.PLAY_ONCE);
@@ -179,10 +182,34 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             float gradeScale,
             Player owner
     ) {
+        initializeLaunch(spec, initialVel, powerMultiplier, gradeScale, owner, BeybladeCatalog.BalanceMode.ATTACK);
+    }
+
+    public void initializeLaunch(
+            BeybladeCatalog.BeybladeSpec spec,
+            Vec3 initialVel,
+            float powerMultiplier,
+            float gradeScale,
+            Player owner,
+            BeybladeCatalog.BalanceMode balanceMode
+    ) {
+        BeybladeCatalog.BalanceMode mode = balanceMode != null ? balanceMode : BeybladeCatalog.BalanceMode.ATTACK;
         this.entityData.set(DATA_BEYBLADE_ID, spec.id());
-        this.entityData.set(DATA_LEFT_SPIN, spec.leftSpin());
-        this.maxStamina = spec.maxStaminaTicks() * powerMultiplier;
-        this.maxHealth = spec.maxHealthPoints();
+        this.entityData.set(DATA_BALANCE_MODE, mode.id());
+        boolean effLeftSpin = BeybladeCatalog.isDualSpinBalance(spec.id())
+                ? (mode == BeybladeCatalog.BalanceMode.STAMINA)
+                : spec.leftSpin();
+        this.entityData.set(DATA_LEFT_SPIN, effLeftSpin);
+
+        // Apply Balance Mode shifts to live stamina & structural HP!
+        int staBonus = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                ? (mode == BeybladeCatalog.BalanceMode.STAMINA ? 2 : (mode == BeybladeCatalog.BalanceMode.ATTACK ? -1 : 0))
+                : 0;
+        int hpBonus = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                ? (mode == BeybladeCatalog.BalanceMode.ATTACK ? 0 : 1)
+                : 0;
+        this.maxStamina = (220.0f + Math.max(1, spec.stamina() + staBonus) * 60.0f + spec.weight() * 10.0f) * powerMultiplier;
+        this.maxHealth = 100.0f + Math.max(1, spec.health() + hpBonus) * 18.0f;
         this.launchGradeScale = gradeScale;
         this.entityData.set(DATA_MAX_STAMINA, this.maxStamina);
         this.entityData.set(DATA_STAMINA, this.maxStamina);
@@ -232,7 +259,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
      * Spawns a reactive WBBA AI Sparring Bot inside a PVP stadium for solo practice and Best-of-3 duels.
      */
     public void initializeBotLaunch(BeybladeCatalog.BeybladeSpec spec, Vec3 initialVel, String botLabel) {
-        initializeLaunch(spec, initialVel, 1.45f, 1.05f, null);
+        BeybladeCatalog.BalanceMode botMode = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                ? BeybladeCatalog.BalanceMode.byId(this.random.nextInt(3))
+                : BeybladeCatalog.BalanceMode.ATTACK;
+        initializeLaunch(spec, initialVel, 1.45f, 1.05f, null, botMode);
         this.ownerName = botLabel;
         this.entityData.set(DATA_IS_BOT, true);
         this.botAiTicks = 22;
@@ -310,6 +340,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
         ItemStack returned = itemHolder.get().getDefaultInstance();
+        if (getSpec().type() == BeybladeCatalog.BeybladeType.BALANCE) {
+            BeybladeItem.setBalanceMode(returned, getBalanceMode());
+        }
         Player target = null;
         if (this.ownerUuid != null && this.level() instanceof ServerLevel sl) {
             target = sl.getServer().getPlayerList().getPlayer(this.ownerUuid);
@@ -389,6 +422,46 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     public int getTimingState() {
         return this.entityData.get(DATA_TIMING_STATE);
+    }
+
+    public BeybladeCatalog.BalanceMode getBalanceMode() {
+        return BeybladeCatalog.BalanceMode.byId(this.entityData.get(DATA_BALANCE_MODE));
+    }
+
+    /** Effective combat archetype: Balance types dynamically act as Attack, Defense, or Stamina based on their Mode! */
+    public BeybladeCatalog.BeybladeType getEffectiveType() {
+        BeybladeCatalog.BeybladeSpec spec = getSpec();
+        return spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                ? getBalanceMode().asEffectiveType()
+                : spec.type();
+    }
+
+    public int effectiveAttack() {
+        BeybladeCatalog.BeybladeSpec spec = getSpec();
+        if (spec.type() != BeybladeCatalog.BeybladeType.BALANCE) return spec.attack();
+        return switch (getBalanceMode()) {
+            case ATTACK -> spec.attack() + 2;
+            case DEFENSE, STAMINA -> Math.max(1, spec.attack() - 1);
+        };
+    }
+
+    public int effectiveDefense() {
+        BeybladeCatalog.BeybladeSpec spec = getSpec();
+        if (spec.type() != BeybladeCatalog.BeybladeType.BALANCE) return spec.defense();
+        return switch (getBalanceMode()) {
+            case DEFENSE -> spec.defense() + 2;
+            case ATTACK, STAMINA -> Math.max(1, spec.defense() - 1);
+        };
+    }
+
+    public int effectiveSpeed() {
+        BeybladeCatalog.BeybladeSpec spec = getSpec();
+        if (spec.type() != BeybladeCatalog.BeybladeType.BALANCE) return spec.speed();
+        return switch (getBalanceMode()) {
+            case ATTACK -> spec.speed() + 2;
+            case DEFENSE -> Math.max(1, spec.speed() - 1);
+            case STAMINA -> spec.speed();
+        };
     }
 
     public int getBurstClicks() {
@@ -747,6 +820,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         builder.define(DATA_REACT_COOLDOWN, 0);
         builder.define(DATA_REACT_MAX_COOLDOWN, 16);
         builder.define(DATA_TIMING_STATE, TIMING_NONE);
+        builder.define(DATA_BALANCE_MODE, 0);
     }
 
     @Override
@@ -770,6 +844,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
             if (itemHolder != null) {
                 ItemStack stack = itemHolder.get().getDefaultInstance();
+                if (getSpec().type() == BeybladeCatalog.BeybladeType.BALANCE) {
+                    BeybladeItem.setBalanceMode(stack, getBalanceMode());
+                }
                 if (!player.addItem(stack)) {
                     this.spawnAtLocation(stack);
                 }
@@ -907,20 +984,21 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
 
         // King of Center Stage enjoys spin conservation & balance recovery; rival Defense/Stamina must steal the spot!
+        BeybladeCatalog.BeybladeType effType = getEffectiveType();
         boolean holdingCenter = isCenterKing();
         float drainRate;
         if (holdingCenter) {
-            drainRate = spec.type() == BeybladeCatalog.BeybladeType.STAMINA ? 0.74f
-                    : (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.80f : 0.88f);
+            drainRate = effType == BeybladeCatalog.BeybladeType.STAMINA ? 0.74f
+                    : (effType == BeybladeCatalog.BeybladeType.DEFENSE ? 0.80f : 0.88f);
         } else {
-            drainRate = spec.type() == BeybladeCatalog.BeybladeType.STAMINA ? 0.84f : 1.0f;
+            drainRate = effType == BeybladeCatalog.BeybladeType.STAMINA ? 0.84f : 1.0f;
         }
         float stamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - drainRate);
         this.entityData.set(DATA_STAMINA, stamina);
         this.spinTicks++;
 
-        // Smooth Defense Shield / Balance recovery scaled directly by the Defense stat (+ Center King bonus)
-        float shieldRegen = 0.18f + spec.defense() * 0.042f
+        // Smooth Defense Shield / Balance recovery scaled directly by effective Defense (+ Center King bonus)
+        float shieldRegen = 0.18f + effectiveDefense() * 0.042f
                 + (holdingCenter ? 0.22f : 0.0f);
         float curShield = this.entityData.get(DATA_DEFENSE_SHIELD);
         if (curShield < 100.0f) {
@@ -1054,8 +1132,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 } else if (activeCmd == BeybladeCommandPayload.CMD_DEFEND && this.activeSkill != null) {
                     // Execute authentic anime Defense Skill movement (center-lock anchor, roller barrier, armor shockwave, emperor drift!)
                     vel = applyDefenseSkillTrajectory(this.activeSkill, stadiumPos, vel, dist, rx, rz, tx, tz);
-                } else if (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
-                    // Defense-Type Logic: Only 1 Beyblade can hold Center Stage!
+                } else if (effType == BeybladeCatalog.BeybladeType.DEFENSE) {
+                    // Defense-Type (or Balance in Defense Mode): Only 1 Beyblade can hold Center Stage!
                     // If Center is vacant or owned by us -> lock dead center; if another Bey owns Center -> orbit Contender Ring & charge to STEAL!
                     boolean counterPatrol = isCounterDefenseStyle(spec.id());
                     boolean contender = isCenterContender();
@@ -1065,7 +1143,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     } else {
                         targetRadius = counterPatrol ? (0.30 + 0.22 * spinRatio) : (0.10 + 0.16 * spinRatio);
                     }
-                    double maxOrbit = (contender ? 0.125 : (counterPatrol ? 0.105 : 0.068)) + spec.speed() * 0.008;
+                    double maxOrbit = (contender ? 0.125 : (counterPatrol ? 0.105 : 0.068)) + effectiveSpeed() * 0.008;
                     double targetTan = maxOrbit * (0.25 + 0.75 * Math.sqrt(spinRatio));
 
                     if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
@@ -1108,10 +1186,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                             }
                         }
                     }
-                } else if (spec.type() == BeybladeCatalog.BeybladeType.STAMINA) {
-                    // Stamina-Type Logic: Smooth Center Stage holder OR Contender Ring spin-steal challenger if another Bey owns Center!
+                } else if (effType == BeybladeCatalog.BeybladeType.STAMINA) {
+                    // Stamina-Type (or Balance in Stamina Mode): Smooth Center Stage holder OR Contender Ring spin-steal challenger!
                     boolean contender = isCenterContender();
-                    double maxOrbit = ((contender ? 0.130 : 0.110) + spec.speed() * 0.009) * Math.max(0.80, Math.min(1.25, launchGradeScale));
+                    double maxOrbit = ((contender ? 0.130 : 0.110) + effectiveSpeed() * 0.009) * Math.max(0.80, Math.min(1.25, launchGradeScale));
                     double targetTan = maxOrbit * (0.22 + 0.78 * Math.sqrt(spinRatio));
                     double targetRadius = contender
                             ? (Math.min(innerDishRadius * 0.46, 1.38) + 0.22 * spinRatio)
@@ -1145,8 +1223,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                         }
                     }
                 } else {
-                    // Desired orbital speed & Attack-type flower-pattern target radius driven by High Speed!
-                    double maxOrbit = (0.140 + spec.speed() * 0.012) * Math.max(0.75, Math.min(1.30, launchGradeScale));
+                    // Desired orbital speed & Attack-type (or Balance in Attack Mode) flower-pattern target radius!
+                    double maxOrbit = (0.140 + effectiveSpeed() * 0.012) * Math.max(0.75, Math.min(1.30, launchGradeScale));
                     double targetTan = maxOrbit * (0.18 + 0.82 * Math.sqrt(spinRatio));
 
                     double baseRadius = innerDishRadius * (0.10 + 0.62 * spinRatio);
@@ -1428,7 +1506,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         foe.addResonance(14.0f);
 
         // Opposite-Spin Equalization (Left-Spin vs Right-Spin transfers subtle spin energy to the slower spinner!)
-        if (selfSpec.leftSpin() != foeSpec.leftSpin()) {
+        if (this.isLeftSpin() != foe.isLeftSpin()) {
             float selfRatio = this.getStamina() / Math.max(1.0f, this.maxStamina);
             float foeRatio = foe.getStamina() / Math.max(1.0f, foe.maxStamina);
             if (selfRatio + 0.08f < foeRatio) {
@@ -1557,24 +1635,24 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             applyDefenseParryBonus(foe, this);
         }
 
-        // ATTACK FIRST-STRIKE MOMENTUM: Early high-RPM Attack hits pack +12% burst/knockback threat against Stamina!
-        double selfFirstStrike = (selfSpec.type() == BeybladeCatalog.BeybladeType.ATTACK
+        // ATTACK FIRST-STRIKE MOMENTUM: Early high-RPM Attack hits pack +12% burst/knockback threat!
+        double selfFirstStrike = (this.getEffectiveType() == BeybladeCatalog.BeybladeType.ATTACK
                 && this.spinTicks <= 100
                 && this.entityData.get(DATA_STAMINA) / Math.max(1.0f, this.maxStamina) > 0.78f) ? 1.12 : 1.0;
-        double foeFirstStrike = (foeSpec.type() == BeybladeCatalog.BeybladeType.ATTACK
+        double foeFirstStrike = (foe.getEffectiveType() == BeybladeCatalog.BeybladeType.ATTACK
                 && foe.spinTicks <= 100
                 && foe.entityData.get(DATA_STAMINA) / Math.max(1.0f, foe.maxStamina) > 0.78f) ? 1.12 : 1.0;
 
-        // STAMINA PASSIVE SPIN-EQUALIZATION: Stamina types naturally siphon spin from faster opponents (2x on opposite spin)!
+        // STAMINA PASSIVE SPIN-EQUALIZATION: Stamina types (and Balance in Stamina Mode!) siphon spin from faster opponents!
         float selfRatioNow = this.entityData.get(DATA_STAMINA) / Math.max(1.0f, this.maxStamina);
         float foeRatioNow = foe.entityData.get(DATA_STAMINA) / Math.max(1.0f, foe.maxStamina);
-        boolean oppositeSpin = selfSpec.leftSpin() != foeSpec.leftSpin();
-        if (selfSpec.type() == BeybladeCatalog.BeybladeType.STAMINA && foeRatioNow > selfRatioNow) {
+        boolean oppositeSpin = this.isLeftSpin() != foe.isLeftSpin();
+        if (this.getEffectiveType() == BeybladeCatalog.BeybladeType.STAMINA && foeRatioNow > selfRatioNow) {
             float siphon = oppositeSpin ? 9.0f : 4.5f;
             this.entityData.set(DATA_STAMINA, Math.min(this.maxStamina, this.entityData.get(DATA_STAMINA) + siphon));
             foe.entityData.set(DATA_STAMINA, Math.max(5.0f, foe.entityData.get(DATA_STAMINA) - siphon * 0.55f));
         }
-        if (foeSpec.type() == BeybladeCatalog.BeybladeType.STAMINA && selfRatioNow > foeRatioNow) {
+        if (foe.getEffectiveType() == BeybladeCatalog.BeybladeType.STAMINA && selfRatioNow > foeRatioNow) {
             float siphon = oppositeSpin ? 9.0f : 4.5f;
             foe.entityData.set(DATA_STAMINA, Math.min(foe.maxStamina, foe.entityData.get(DATA_STAMINA) + siphon));
             this.entityData.set(DATA_STAMINA, Math.max(5.0f, this.entityData.get(DATA_STAMINA) - siphon * 0.55f));
@@ -1584,10 +1662,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         double selfCenterStealBoost = (this.isCenterContender() && foe.isCenterKing()) ? 1.16 : 1.0;
         double foeCenterStealBoost = (foe.isCenterContender() && this.isCenterKing()) ? 1.16 : 1.0;
 
-        double knockSelf = (0.24 + foeSpec.attack() * 0.032) * foe.launchGradeScale * foeOffense * foeFirstStrike * foeCenterStealBoost * selfDefense
-                / Math.max(0.75, 0.55 + selfSpec.weight() * 0.065 + selfSpec.defense() * 0.055);
-        double knockFoe = (0.24 + selfSpec.attack() * 0.032) * this.launchGradeScale * selfOffense * selfFirstStrike * selfCenterStealBoost * foeDefense
-                / Math.max(0.75, 0.55 + foeSpec.weight() * 0.065 + foeSpec.defense() * 0.055);
+        double knockSelf = (0.24 + foe.effectiveAttack() * 0.032) * foe.launchGradeScale * foeOffense * foeFirstStrike * foeCenterStealBoost * selfDefense
+                / Math.max(0.75, 0.55 + selfSpec.weight() * 0.065 + this.effectiveDefense() * 0.055);
+        double knockFoe = (0.24 + this.effectiveAttack() * 0.032) * this.launchGradeScale * selfOffense * selfFirstStrike * selfCenterStealBoost * foeDefense
+                / Math.max(0.75, 0.55 + foeSpec.weight() * 0.065 + foe.effectiveDefense() * 0.055);
 
         double selfLift = computeClashLift(foe.activeSkill, foeCmd);
         double foeLift = computeClashLift(this.activeSkill, selfCmd);
@@ -1905,11 +1983,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
 
-        // Proactive skill usage based on Beyblade type, King-of-Center role & Resonance!
-        if (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
+        // Proactive skill usage based on effective Beyblade type (including Balance Mode!), King-of-Center role & Resonance!
+        BeybladeCatalog.BeybladeType aiType = getEffectiveType();
+        if (aiType == BeybladeCatalog.BeybladeType.DEFENSE) {
             if (isCenterContender() && this.random.nextInt(100) < 55) {
-                // Rival Defense Bot actively charges to STEAL Center Stage!
-                executeBladerCommand(null, BeybladeCommandPayload.CMD_ATTACK, (byte) 0);
+                executeBladerCommand(null, BeybladeCommandPayload.CMD_ATTACK, (byte) (spec.type().hasAttackSkills() ? this.random.nextInt(3) : 0));
                 this.botAiTicks = 18 + this.random.nextInt(12);
             } else if (foeDist < 2.4 || this.getResonance() >= 100.0f) {
                 byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
@@ -1918,7 +1996,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             } else {
                 this.botAiTicks = 8;
             }
-        } else if (spec.type() == BeybladeCatalog.BeybladeType.STAMINA) {
+        } else if (aiType == BeybladeCatalog.BeybladeType.STAMINA) {
             byte slot = (byte) (this.getResonance() >= 100.0f ? 2 : this.random.nextInt(3));
             byte cmd;
             if (isCenterContender()) {
@@ -2258,6 +2336,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.entityData.set(DATA_DEFENSE_SHIELD, tag.contains("DefenseShield") ? tag.getFloat("DefenseShield") : 100.0f);
         this.entityData.set(DATA_RESONANCE, tag.getFloat("Resonance"));
         this.entityData.set(DATA_IS_BOT, tag.getBoolean("IsBot"));
+        this.entityData.set(DATA_BALANCE_MODE, tag.getInt("BalanceMode"));
         this.launchGradeScale = tag.contains("LaunchGradeScale") ? tag.getFloat("LaunchGradeScale") : 1.0f;
         this.spinTicks = tag.getInt("SpinTicks");
         this.entityData.set(DATA_LEFT_SPIN, tag.getBoolean("LeftSpin"));
@@ -2283,6 +2362,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         tag.putFloat("DefenseShield", this.entityData.get(DATA_DEFENSE_SHIELD));
         tag.putFloat("Resonance", this.entityData.get(DATA_RESONANCE));
         tag.putBoolean("IsBot", isAiBot());
+        tag.putInt("BalanceMode", this.entityData.get(DATA_BALANCE_MODE));
         tag.putFloat("LaunchGradeScale", this.launchGradeScale);
         tag.putInt("SpinTicks", this.spinTicks);
         tag.putBoolean("LeftSpin", isLeftSpin());

@@ -407,8 +407,11 @@ public final class BladerBattleController {
         // Header line: Mode + King-of-Center Stage badge + Training live timer + Beyblade Name
         String modeLabel;
         int modeColor;
+        String typeBadge = spec.type() == BeybladeCatalog.BeybladeType.BALANCE
+                ? ("BAL[" + bey.getBalanceMode().shortTag() + "]")
+                : spec.type().label().toUpperCase();
         if (mode == BeystadiumBlock.StadiumMode.TRAINING) {
-            modeLabel = String.format("TRAINING %.1fs • %s", bey.tickCount / 20.0, spec.type().label().toUpperCase());
+            modeLabel = String.format("TRAINING %.1fs • %s", bey.tickCount / 20.0, typeBadge);
             modeColor = 0xFF66EE66;
         } else if (bey.isCenterKing()) {
             modeLabel = "👑 CENTER KING (DEFEND!)";
@@ -418,7 +421,7 @@ public final class BladerBattleController {
             modeColor = 0xFFFF9844;
         } else {
             modeLabel = (mode == BeystadiumBlock.StadiumMode.PVP ? (allFoes.size() > 1 ? "BRAWL" : "PVP") : "TRAINING")
-                    + " • " + spec.type().label().toUpperCase();
+                    + " • " + typeBadge;
             modeColor = mode == BeystadiumBlock.StadiumMode.PVP ? 0xFFFF6464 : 0xFF66EE66;
         }
         gg.drawString(font, modeLabel, startX, statusY, modeColor, true);
@@ -504,7 +507,9 @@ public final class BladerBattleController {
                     0xFF3EA84E, 0xFF88FF98, activeCmd == BeybladeCommandPayload.CMD_EVADE, reactCd, reactMaxCd);
 
             String skillsPrompt;
-            if (spec.type().hasAttackSkills() && spec.type().hasDefendSkills()) {
+            if (spec.type() == BeybladeCatalog.BeybladeType.BALANCE) {
+                skillsPrompt = "1=Balance Attack | 2=Balance Defend | RMB=Parry | 3=Evade";
+            } else if (spec.type().hasAttackSkills() && spec.type().hasDefendSkills()) {
                 skillsPrompt = "1=Steal Attack | 2=Steal Defend | 3=Evade";
             } else if (spec.type().hasDefendSkills()) {
                 skillsPrompt = "1=Bump | 2=Defense Skills | 3=Evade";
