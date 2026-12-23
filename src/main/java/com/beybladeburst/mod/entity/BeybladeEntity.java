@@ -3,6 +3,7 @@ package com.beybladeburst.mod.entity;
 import com.beybladeburst.mod.block.BeystadiumBlock;
 import com.beybladeburst.mod.block.BeystadiumBlockEntity;
 import com.beybladeburst.mod.item.BeybladeItem;
+import com.beybladeburst.mod.item.BeybladePartItem;
 import com.beybladeburst.mod.network.BeybladeCommandPayload;
 import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModItems;
@@ -334,11 +335,47 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     }
 
     private void returnToOwnerOrDrop(Player fallback) {
-        // AI Sparring Bots never drop free Beyblade items!
+        // AI Sparring Bots never drop free Beyblade items or parts!
         if (isAiBot()) {
             this.discard();
             return;
         }
+        Player target = null;
+        if (this.ownerUuid != null && this.level() instanceof ServerLevel sl) {
+            target = sl.getServer().getPlayerList().getPlayer(this.ownerUuid);
+        }
+        if (target == null) {
+            target = fallback;
+        }
+
+        // BURST FINISH: return the 3 separate 3D parts (Head, Body, Driver) so the Blader must reassemble them!
+        if (getSpinState() == STATE_BURST) {
+            BeybladeCatalog.BeybladeSpec spec = getSpec();
+            ItemStack head = BeybladePartItem.createPart(BeybladePartItem.PartKind.HEAD, spec);
+            ItemStack body = BeybladePartItem.createPart(BeybladePartItem.PartKind.BODY, spec);
+            ItemStack driver = BeybladePartItem.createPart(BeybladePartItem.PartKind.DRIVER, spec);
+            if (target != null && target.isAlive()) {
+                for (ItemStack part : List.of(head, body, driver)) {
+                    if (!target.addItem(part)) {
+                        target.drop(part, false);
+                    }
+                }
+                target.level().playSound(null, target.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.55f, 1.15f);
+                target.displayClientMessage(
+                        Component.literal("💥 Your " + spec.displayName()
+                                + " BURST into 3 parts (Head, Body, Driver)! Reassemble them in your Crafting Grid or Crafting Table.")
+                                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                        false
+                );
+            } else {
+                this.spawnAtLocation(head);
+                this.spawnAtLocation(body);
+                this.spawnAtLocation(driver);
+            }
+            this.discard();
+            return;
+        }
+
         var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
         if (itemHolder == null) {
             this.discard();
@@ -347,13 +384,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         ItemStack returned = itemHolder.get().getDefaultInstance();
         if (getSpec().type() == BeybladeCatalog.BeybladeType.BALANCE) {
             BeybladeItem.setBalanceMode(returned, getBalanceMode());
-        }
-        Player target = null;
-        if (this.ownerUuid != null && this.level() instanceof ServerLevel sl) {
-            target = sl.getServer().getPlayerList().getPlayer(this.ownerUuid);
-        }
-        if (target == null) {
-            target = fallback;
         }
         if (target != null && target.isAlive()) {
             if (!target.getAbilities().instabuild || !target.getInventory().contains(returned)) {
@@ -851,25 +881,26 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (!this.level().isClientSide) {
             int st = getSpinState();
             boolean stopped = st == STATE_STOP || st == STATE_BURST;
-            // Prevent stealing another Blader's actively spinning Beyblade mid-battle!
-            if (!stopped && getOwnerUuid() != null && !isOwnedBy(player.getUUID()) && !player.isCreative()) {
+            if (isAiBot()) {
+                if (!stopped) {
+                    player.displayClientMessage(
+                            Component.literal("You can't grab an opponent's spinning Beyblade mid-battle!").withStyle(ChatFormatting.RED),
+                            true
+                    );
+                    return InteractionResult.FAIL;
+                }
+                this.discard();
+                return InteractionResult.SUCCESS;
+            }
+            // Prevent stealing another Blader's actively spinning or bursted Beyblade!
+            if (getOwnerUuid() != null && !isOwnedBy(player.getUUID()) && !player.isCreative()) {
                 player.displayClientMessage(
-                        Component.literal("You can't grab " + ownerName + "'s spinning Beyblade mid-battle!").withStyle(ChatFormatting.RED),
+                        Component.literal("You can't grab " + ownerName + "'s Beyblade!").withStyle(ChatFormatting.RED),
                         true
                 );
                 return InteractionResult.FAIL;
             }
-            var itemHolder = ModItems.BEYBLADES.get(getBeybladeId());
-            if (itemHolder != null) {
-                ItemStack stack = itemHolder.get().getDefaultInstance();
-                if (getSpec().type() == BeybladeCatalog.BeybladeType.BALANCE) {
-                    BeybladeItem.setBalanceMode(stack, getBalanceMode());
-                }
-                if (!player.addItem(stack)) {
-                    this.spawnAtLocation(stack);
-                }
-            }
-            this.discard();
+            returnToOwnerOrDrop(player);
         }
         return InteractionResult.sidedSuccess(this.level().isClientSide);
     }
@@ -979,10 +1010,33 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         if (state == STATE_BURST || state == STATE_STOP) {
             stoppedTicks++;
+            if (stadiumPos != null) {
+                double d = Math.hypot(this.getX() - (stadiumPos.getX() + 0.5), this.getZ() - (stadiumPos.getZ() + 0.5));
+                double floorY = stadiumPos.getY() + BeystadiumBlock.getBowlFloorY(this.level(), stadiumPos, d);
+                if (this.getY() <= floorY + 0.14 && vel.y <= 0.05) {
+                    this.setPos(this.getX(), floorY, this.getZ());
+                    vel = new Vec3(vel.x * 0.72, 0.0, vel.z * 0.72);
+                    this.setOnGround(true);
+                }
+            }
             this.setDeltaMovement(vel);
             this.move(MoverType.SELF, this.getDeltaMovement());
-            // Brief 1.5s pause to show the Burst/Stop finish, then automatically return straight to the owner!
-            if (stoppedTicks >= 30) {
+            if (state == STATE_BURST && this.level() instanceof ServerLevel sl) {
+                // Mid-air flying-part sparks & double stadium-floor metallic clatter synced to burst_split keyframes
+                if (stoppedTicks <= 10 && stoppedTicks % 2 == 0) {
+                    double spread = 0.18 + stoppedTicks * 0.06;
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.35 + stoppedTicks * 0.04, this.getZ(), 6, spread, 0.18, spread, 0.08);
+                    sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.25, this.getZ(), 3, spread, 0.12, spread, 0.04);
+                } else if (stoppedTicks == 16) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.CHAIN_HIT, SoundSource.NEUTRAL, 0.55f, 1.65f);
+                    sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.12, this.getZ(), 8, 0.45, 0.05, 0.45, 0.06);
+                } else if (stoppedTicks == 24) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.CHAIN_HIT, SoundSource.NEUTRAL, 0.42f, 1.90f);
+                }
+            }
+            // Hold 2.4s on Burst Finish so the full 3-part explosion & clatter play out before returning parts; 1.5s for Stop
+            int holdTicks = state == STATE_BURST ? 48 : 30;
+            if (stoppedTicks >= holdTicks) {
                 returnToOwnerOrDrop(null);
             }
             return;
@@ -2435,9 +2489,22 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (nextHealth <= 0.0f) {
             this.entityData.set(DATA_SPIN_STATE, STATE_BURST);
             this.entityData.set(DATA_STAMINA, 0.0f);
+            this.stoppedTicks = 0;
+            this.setDeltaMovement(this.getDeltaMovement().scale(0.18));
+            showMoveCallout("💥 BURST FINISH!!", 0xFFFF4422, 46);
             if (this.level() instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 0.25, this.getZ(), 1, 0, 0, 0, 0);
-                serverLevel.playSound(null, this.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.NEUTRAL, 0.9f, 0.9f);
+                double bx = this.getX();
+                double by = this.getY() + 0.28;
+                double bz = this.getZ();
+                serverLevel.sendParticles(ParticleTypes.EXPLOSION, bx, by, bz, 2, 0.14, 0.10, 0.14, 0.0);
+                serverLevel.sendParticles(ParticleTypes.FLASH, bx, by + 0.1, bz, 1, 0.0, 0.0, 0.0, 0.0);
+                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, bx, by, bz, 26, 0.32, 0.25, 0.32, 0.24);
+                serverLevel.sendParticles(ParticleTypes.FLAME, bx, by, bz, 20, 0.28, 0.20, 0.28, 0.16);
+                serverLevel.sendParticles(ParticleTypes.CRIT, bx, by + 0.1, bz, 18, 0.30, 0.22, 0.30, 0.22);
+                serverLevel.sendParticles(ParticleTypes.CLOUD, bx, by, bz, 10, 0.22, 0.12, 0.22, 0.08);
+                serverLevel.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 0.60f, 1.55f);
+                serverLevel.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BREAK, SoundSource.NEUTRAL, 0.95f, 1.20f);
+                serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_BREAK, SoundSource.NEUTRAL, 0.65f, 1.45f);
             }
             announceFinish(mode, stadiumPos, "BURST FINISH", 2, ChatFormatting.GOLD);
         } else {

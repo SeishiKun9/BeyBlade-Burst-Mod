@@ -133,6 +133,6 @@ public class BeybladePartItem extends Item {
         } else {
             tooltip.add(Component.literal("Blank Part Template — Craft specific parts at the Beyblade Workbench!").withStyle(ChatFormatting.GRAY));
         }
-        tooltip.add(Component.literal("Place Head + Body + Driver in ANY slots of a Crafting Table to assemble!").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.literal("Place Head + Body + Driver in ANY Crafting Grid or Table to assemble!").withStyle(ChatFormatting.DARK_GRAY));
     }
 }
