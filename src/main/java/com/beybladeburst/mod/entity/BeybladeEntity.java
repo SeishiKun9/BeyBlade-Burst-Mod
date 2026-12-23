@@ -1374,7 +1374,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 if (knockedOutIntoPocket) {
                     this.entityData.set(DATA_SPIN_STATE, STATE_STOP);
                     this.entityData.set(DATA_STAMINA, 0.0f);
+                    this.stoppedTicks = 0;
                     this.setDeltaMovement(Vec3.ZERO);
+                    showMoveCallout("💥 RING-OUT FINISH!!", 0xFFFF5555, 34);
                     if (this.level() instanceof ServerLevel sl) {
                         sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.2, this.getZ(), 12, 0.14, 0.1, 0.14, 0.04);
                         sl.playSound(null, this.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.8f, 0.65f);

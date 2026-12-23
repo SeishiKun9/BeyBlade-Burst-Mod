@@ -177,7 +177,7 @@ public final class BladerBattleController {
         prevJumpDown = jumpDown;
 
         boolean shiftDown = mc.options.keyShift.isDown();
-        if (shiftDown && !prevShiftDown) {
+        if (shiftDown && !prevShiftDown && getModeForBey(mc, bey) == BeystadiumBlock.StadiumMode.TRAINING) {
             activeMenu = MENU_ROOT;
             PacketDistributor.sendToServer(new BeybladeCommandPayload(BeybladeCommandPayload.CMD_STOP_TRAINING, (byte) 0));
         }
@@ -272,6 +272,28 @@ public final class BladerBattleController {
         }
         BeybladeEntity bey = findActiveBattleBey(mc);
         if (bey == null) {
+            // Keep showing the dramatic top-center BURST / RING-OUT Finish banner while the post-finish animation plays!
+            LocalPlayer player = mc.player;
+            if (player != null && mc.level != null) {
+                List<BeybladeEntity> finished = mc.level.getEntitiesOfClass(
+                        BeybladeEntity.class,
+                        player.getBoundingBox().inflate(18.0),
+                        b -> b.isAlive() && !b.getCalloutText().isEmpty()
+                                && (b.getSpinState() == BeybladeEntity.STATE_BURST || b.getSpinState() == BeybladeEntity.STATE_STOP)
+                );
+                if (!finished.isEmpty()) {
+                    BeybladeEntity fin = finished.getFirst();
+                    GuiGraphics ggFin = event.getGuiGraphics();
+                    Font fnt = mc.font;
+                    int swFin = mc.getWindow().getGuiScaledWidth();
+                    String finText = fin.getSpec().displayName() + " — " + fin.getCalloutText();
+                    int finColor = fin.getCalloutColor();
+                    int cw = fnt.width(finText) + 18;
+                    int cx = (swFin - cw) / 2;
+                    McUiHelper.drawHudFrame(ggFin, cx, 14, cw, 18, finColor);
+                    ggFin.drawString(fnt, finText, cx + 9, 19, finColor, true);
+                }
+            }
             return;
         }
 

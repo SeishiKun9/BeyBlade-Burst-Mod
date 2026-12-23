@@ -333,6 +333,14 @@ public class BladerNpcEntity extends PathfinderMob {
             BeybladeCatalog.BeybladeSpec spec = getSignatureSpec();
             String npcName = this.hasCustomName() ? this.getCustomName().getString() : "Arena Blader";
             if (this.homeStadiumPos != null && this.level().getBlockState(this.homeStadiumPos).getBlock() instanceof BeystadiumBlock stadium) {
+                if (this.level().getBlockEntity(this.homeStadiumPos) instanceof BeystadiumBlockEntity stBe && stBe.isPurePvpMode()) {
+                    player.displayClientMessage(
+                            Component.literal("★ " + npcName + ": \"The WBBA Referee has this court set to PURE PVP! Talk to the Referee to switch back to PvNPC.\"")
+                                    .withStyle(ChatFormatting.AQUA),
+                            false
+                    );
+                    return InteractionResult.sidedSuccess(this.level().isClientSide);
+                }
                 if (!stadium.isBrawlArena()) {
                     // Clear the rival NPC on this 1v1 stadium so the player can step right in for a 1v1!
                     AABB search = BeystadiumBlock.getArenaBox(this.level(), this.homeStadiumPos).inflate(3.0);

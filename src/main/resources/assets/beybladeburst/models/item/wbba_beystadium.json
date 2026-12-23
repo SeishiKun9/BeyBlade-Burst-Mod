@@ -1,6 +1,34 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "beybladeburst:item/wbba_beystadium"
+  "parent": "beybladeburst:block/wbba_beystadium",
+  "display": {
+    "gui": {
+      "rotation": [36, 225, 0],
+      "translation": [0, 1.2, 0],
+      "scale": [0.24, 0.24, 0.24]
+    },
+    "ground": {
+      "translation": [0, 2.5, 0],
+      "scale": [0.14, 0.14, 0.14]
+    },
+    "fixed": {
+      "rotation": [90, 0, 0],
+      "translation": [0, 0, 1.5],
+      "scale": [0.24, 0.24, 0.24]
+    },
+    "thirdperson_righthand": {
+      "rotation": [65, 45, 0],
+      "translation": [0, 1.5, 0.5],
+      "scale": [0.16, 0.16, 0.16]
+    },
+    "firstperson_righthand": {
+      "rotation": [12, 45, 0],
+      "translation": [0, 2.0, 0],
+      "scale": [0.18, 0.18, 0.18]
+    },
+    "firstperson_lefthand": {
+      "rotation": [12, 225, 0],
+      "translation": [0, 2.0, 0],
+      "scale": [0.18, 0.18, 0.18]
+    }
   }
 }

@@ -858,20 +858,53 @@ def build_launcher_elements(spec: dict[str, Any]) -> list[dict[str, Any]]:
         lbox("grip_pommel_nub", (27.0, 5.6, 8.7), (28.2, 6.6, 9.7), "cord")
 
     elif style == "sword":
-        lbox("scabbard_body", (5.0, 5.6, -4.0), (11.0, 10.0, 13.5), "primary")
-        lbox("scabbard_spine", (6.2, 9.8, -3.5), (9.8, 10.8, 12.5), "secondary")
-        lbox("scabbard_gold_l", (4.5, 6.4, -2.5), (5.3, 9.2, 11.5), "accent")
-        lbox("scabbard_gold_r", (10.7, 6.4, -2.5), (11.5, 9.2, 11.5), "accent")
-        lbox("blade_front", (5.8, 6.2, -10.5), (10.2, 9.4, -3.8), "metal")
-        lbox("blade_point", (6.8, 6.8, -14.2), (9.2, 8.8, -10.3), "metal")
-        lbox("crossguard_l", (1.2, 6.2, 4.5), (5.2, 9.6, 9.5), "accent")
-        lbox("crossguard_r", (10.8, 6.2, 4.5), (14.8, 9.6, 9.5), "accent")
+        # Anime-sculpted Xcalibur Sword Launcher (36 elements): tapered broadsword blade, sweeping winged gold crossguard,
+        # royal crest medallion, contoured vented dyeable scabbard, ribbed knight grip, winged pommel & ripcord handle!
+        # Primary scabbard housing (dye-tintable via primary tile)
+        lbox("scabbard_body", (5.2, 5.7, -3.6), (10.8, 9.7, 13.0), "primary")
+        lbox("scabbard_bevel_l", (4.6, 6.2, -2.8), (5.4, 9.1, 12.2), "primary")
+        lbox("scabbard_bevel_r", (10.6, 6.2, -2.8), (11.4, 9.1, 12.2), "primary")
+        lbox("scabbard_front_collar", (4.8, 5.9, -4.4), (11.2, 9.6, -3.2), "accent")
+        lbox("scabbard_spine", (6.5, 9.55, -3.4), (9.5, 10.55, 12.4), "secondary")
+        lbox("scabbard_spine_ridge", (7.3, 10.4, -2.8), (8.7, 10.95, 11.6), "accent")
+        lbox("scabbard_gold_l", (4.35, 6.75, -2.4), (4.95, 8.65, 11.4), "accent")
+        lbox("scabbard_gold_r", (11.05, 6.75, -2.4), (11.65, 8.65, 11.4), "accent")
+        for idx_v, vz in enumerate((-1.2, 0.8, 2.8)):
+            lbox(f"scabbard_vent_{idx_v}", (5.8, 9.45, vz), (10.2, 10.1, vz + 0.9), "grip_dark")
+
+        # Stepped diamond-beveled Xcalibur broadsword blade pointing forward (-Z)
+        lbox("blade_base", (5.6, 6.45, -8.4), (10.4, 8.95, -4.2), "metal")
+        lbox("blade_fuller_base", (6.7, 6.9, -8.8), (9.3, 9.4, -4.2), "secondary")
+        lbox("blade_mid", (6.1, 6.7, -11.8), (9.9, 8.7, -8.2), "metal")
+        lbox("blade_fuller_mid", (7.15, 7.1, -12.0), (8.85, 9.1, -8.2), "secondary")
+        lbox("blade_taper", (6.7, 6.95, -14.1), (9.3, 8.45, -11.6), "metal")
+        lbox("blade_tip", (7.35, 7.25, -15.8), (8.65, 8.15, -13.9), "metal")
+        lbox("blade_edge_l", (5.45, 7.35, -11.2), (6.15, 8.05, -4.4), "cord")
+        lbox("blade_edge_r", (9.85, 7.35, -11.2), (10.55, 8.05, -4.4), "cord")
+
+        # Sweeping golden winged crossguard + centerpiece royal Xcalibur crest emblem
+        lbox("crossguard_hub", (4.8, 6.0, 4.6), (11.2, 10.1, 9.6), "accent")
+        lbox("crest_medallion", (6.4, 9.95, 5.4), (9.6, 10.85, 8.8), "secondary")
+        lbox("crest_gem", (7.1, 10.65, 6.1), (8.9, 11.25, 8.1), "led_blue")
+        lbox("crossguard_wing_l", (1.6, 6.4, 5.2), (5.2, 9.3, 8.8), "accent", rot={"origin": [5.0, 7.8, 7.0], "axis": "y", "angle": -22.5})
+        lbox("crossguard_wing_r", (10.8, 6.4, 5.2), (14.4, 9.3, 8.8), "accent", rot={"origin": [11.0, 7.8, 7.0], "axis": "y", "angle": 22.5})
+        lbox("crossguard_tip_l", (-0.5, 6.8, 4.4), (2.2, 8.8, 7.4), "secondary", rot={"origin": [1.8, 7.8, 6.2], "axis": "y", "angle": -45.0})
+        lbox("crossguard_tip_r", (13.8, 6.8, 4.4), (16.5, 8.8, 7.4), "secondary", rot={"origin": [14.2, 7.8, 6.2], "axis": "y", "angle": 45.0})
+
+        # Underside spin drum & dual lock prongs (exact alignment for loaded 3D Beyblade!)
         lbox("spin_drum", (5.8, 4.4, 4.8), (10.2, 5.7, 9.2), "grip_dark")
         lbox("prong_l", (6.2, 3.0, 6.4), (7.2, 4.6, 7.6), "metal")
         lbox("prong_r", (8.8, 3.0, 6.4), (9.8, 4.6, 7.6), "metal")
-        lbox("hilt_grip", (6.2, 6.4, 13.4), (9.8, 9.2, 20.5), "grip_dark")
-        lbox("hilt_pommel", (5.6, 5.8, 20.2), (10.4, 9.8, 22.8), "accent")
-        lbox("hilt_ring", (6.6, 6.8, 22.5), (9.4, 8.8, 24.2), "primary")
+
+        # Contoured ribbed knight hilt, winged golden pommel & ripcord winder T-handle
+        lbox("hilt_collar", (5.6, 6.0, 12.8), (10.4, 9.5, 14.0), "accent")
+        lbox("hilt_grip", (6.3, 6.45, 13.8), (9.7, 9.15, 20.4), "grip_dark")
+        for idx_g, gz in enumerate((14.8, 16.6, 18.4)):
+            lbox(f"hilt_rib_{idx_g}", (6.05, 6.25, gz), (9.95, 9.35, gz + 0.7), "primary")
+        lbox("hilt_pommel", (5.5, 5.85, 20.2), (10.5, 9.75, 22.6), "accent")
+        lbox("hilt_pommel_gem", (6.7, 6.8, 22.4), (9.3, 8.8, 23.6), "secondary")
+        lbox("ripcord_handle_stem", (10.8, 7.2, 10.6), (13.8, 8.3, 11.8), "metal")
+        lbox("ripcord_handle_bar", (13.4, 6.8, 8.8), (14.6, 8.7, 13.6), "accent")
 
     return els
 
