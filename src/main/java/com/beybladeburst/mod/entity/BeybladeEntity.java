@@ -1077,7 +1077,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         int liveTiming = TIMING_NONE;
         if (stadiumPos != null && knockbackTicks > 0) {
             double dCur = Math.hypot(this.getX() - (stadiumPos.getX() + 0.5), this.getZ() - (stadiumPos.getZ() + 0.5));
-            if (dCur > BeystadiumBlock.getInnerDishRadius(this.level(), stadiumPos) * 0.64) {
+            float hpRat = this.entityData.get(DATA_HEALTH) / Math.max(1.0f, this.maxHealth);
+            float staRat = this.entityData.get(DATA_STAMINA) / Math.max(1.0f, this.maxStamina);
+            boolean vulnerableToRingOut = hpRat <= 0.48f || staRat <= 0.40f || this.entityData.get(DATA_DEFENSE_SHIELD) <= 18.0f;
+            if (vulnerableToRingOut && dCur > BeystadiumBlock.getInnerDishRadius(this.level(), stadiumPos) * 0.64) {
                 liveTiming = TIMING_RIDGE_DANGER;
             }
         }
@@ -1265,13 +1268,15 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     vRad = Math.max(-0.18, Math.min(0.18, vRad));
                     vel = new Vec3(rx * vRad + tx * vTan, vel.y, rz * vRad + tz * vTan);
 
-                    if (activeCmd != BeybladeCommandPayload.CMD_DEFEND && activeCmd != BeybladeCommandPayload.CMD_EVADE && spinRatio > 0.25 && clashCooldown == 0) {
+                    if (activeCmd != BeybladeCommandPayload.CMD_DEFEND && activeCmd != BeybladeCommandPayload.CMD_EVADE && spinRatio > 0.18 && clashCooldown == 0) {
                         BeybladeEntity foe = findActiveOpponentInStadium(stadiumPos);
                         if (foe != null) {
                             Vec3 toFoe = new Vec3(foe.getX() - this.getX(), 0.0, foe.getZ() - this.getZ());
                             double foeDist = toFoe.length();
-                            if (foeDist > 0.45 && foeDist < innerDishRadius * 1.9) {
-                                double hunt = 0.010 + spec.speed() * 0.0010 + spec.attack() * 0.0005;
+                            if (foeDist > 0.35 && foeDist < innerDishRadius * 2.0) {
+                                // Active anime clash magnetism: Attack Beys aggressively dive in for continuous high-speed clashes!
+                                double divePulse = ((this.spinTicks + this.getId() * 7) % 36) < 16 ? 1.85 : 1.0;
+                                double hunt = (0.018 + effectiveSpeed() * 0.0014 + effectiveAttack() * 0.0008) * divePulse;
                                 vel = vel.add(toFoe.x / foeDist * hunt, 0.0, toFoe.z / foeDist * hunt);
                             }
                         }
@@ -1302,8 +1307,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             double wallRadius = innerDishRadius - 0.08;
             if (dist >= wallRadius) {
                 double outward = vel.x * rx + vel.z * rz;
+                float curHpRatio = this.entityData.get(DATA_HEALTH) / Math.max(1.0f, this.maxHealth);
+                float wallShield = this.entityData.get(DATA_DEFENSE_SHIELD);
+                // ZERO cheap 1-shot Ring-Outs! Ring-Out Finish ONLY triggers after real battle wear (<=48% HP, <=40% Stamina, or broken Shield <=18%)
+                // AND a truly massive outward blast (>0.34) directly into a Ring-Out Pocket!
+                boolean ringOutVulnerable = curHpRatio <= 0.48f || spinRatio <= 0.40f || wallShield <= 18.0f;
                 boolean knockedOutIntoPocket = knockbackTicks > 0
-                        && outward > 0.12
+                        && ringOutVulnerable
+                        && outward > 0.34
                         && BeystadiumBlock.isInRingOutPocket(this.level(), stadiumPos, dx, dz);
 
                 if (knockedOutIntoPocket) {
@@ -1317,12 +1328,28 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     announceFinish(mode, stadiumPos, "RING-OUT FINISH", 1, ChatFormatting.RED);
                     return;
                 } else {
-                    // Smooth banked rim deflection keeps the Beyblade riding the Tornado Ridge instead of ramming
-                    double bounce = knockbackTicks > 0 ? 1.55 : 1.15;
-                    if (outward > 0.0) {
-                        vel = new Vec3(vel.x - bounce * outward * rx, vel.y, vel.z - bounce * outward * rz);
+                    // Dramatic Anime RIM REBOUND when blasted hard into the outer wall while still healthy!
+                    if (knockbackTicks > 0 && outward > 0.24) {
+                        float rimHpDmg = 18.0f;
+                        float nextHp = Math.max(1.0f, this.entityData.get(DATA_HEALTH) - rimHpDmg);
+                        this.entityData.set(DATA_HEALTH, nextHp);
+                        this.entityData.set(DATA_DEFENSE_SHIELD, Math.max(0.0f, wallShield - 14.0f));
+                        this.entityData.set(DATA_STAMINA, Math.max(5.0f, this.entityData.get(DATA_STAMINA) - 18.0f));
+                        syncBurstClicksFromHealth(spec, nextHp);
+                        this.knockbackTicks = Math.min(this.knockbackTicks, 5);
+                        if (this.level() instanceof ServerLevel sl) {
+                            sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.16, this.getZ(), 10, 0.16, 0.08, 0.16, 0.06);
+                            sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.18, 0.08, 0.18, 0.12);
+                            sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.45f, 1.55f);
+                        }
+                        showMoveCallout("⚡ RIM REBOUND!!", 0xFFFFAA33, 22);
                     }
-                    this.setPos(cx + rx * (wallRadius - 0.03), this.getY(), cz + rz * (wallRadius - 0.03));
+                    // Smooth banked rim deflection rockets the Beyblade back across the bowl to keep clashing!
+                    double bounce = knockbackTicks > 0 ? 1.65 : 1.15;
+                    if (outward > 0.0) {
+                        vel = new Vec3(vel.x - bounce * outward * rx + tx * 0.10, vel.y, vel.z - bounce * outward * rz + tz * 0.10);
+                    }
+                    this.setPos(cx + rx * (wallRadius - 0.06), this.getY(), cz + rz * (wallRadius - 0.06));
                 }
             }
         } else if (this.onGround() && stamina > 40.0f && (state == STATE_SPIN || state == STATE_LAUNCH)) {
@@ -1690,10 +1717,18 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         double selfCenterStealBoost = (this.isCenterContender() && foe.isCenterKing()) ? 1.16 : 1.0;
         double foeCenterStealBoost = (foe.isCenterContender() && this.isCenterKing()) ? 1.16 : 1.0;
 
-        double knockSelf = (0.20 + foe.effectiveAttack() * 0.026) * foe.launchGradeScale * foeOffense * foeFirstStrike * foeCenterStealBoost * selfDefense
-                / Math.max(0.75, 0.58 + selfSpec.weight() * 0.065 + this.effectiveDefense() * 0.055);
-        double knockFoe = (0.20 + this.effectiveAttack() * 0.026) * this.launchGradeScale * selfOffense * selfFirstStrike * selfCenterStealBoost * foeDefense
-                / Math.max(0.75, 0.58 + foeSpec.weight() * 0.065 + foe.effectiveDefense() * 0.055);
+        // Progressive Smash-style knockback scaling:
+        // Healthy Beys (100% HP) stay tight in the bowl for rapid back-and-forth anime clashes (0.58x);
+        // weakened Beys (<=40% HP) fly harder toward the Ring-Out Pockets (up to 1.18x) for thrilling finishes!
+        float selfHpFrac = this.entityData.get(DATA_HEALTH) / Math.max(1.0f, this.maxHealth);
+        float foeHpFrac = foe.entityData.get(DATA_HEALTH) / Math.max(1.0f, foe.maxHealth);
+        double selfKbScale = 0.56 + (1.0 - selfHpFrac) * 0.64;
+        double foeKbScale = 0.56 + (1.0 - foeHpFrac) * 0.64;
+
+        double knockSelf = (0.19 + foe.effectiveAttack() * 0.024) * selfKbScale * foe.launchGradeScale * foeOffense * foeFirstStrike * foeCenterStealBoost * selfDefense
+                / Math.max(0.78, 0.60 + selfSpec.weight() * 0.065 + this.effectiveDefense() * 0.055);
+        double knockFoe = (0.19 + this.effectiveAttack() * 0.024) * foeKbScale * this.launchGradeScale * selfOffense * selfFirstStrike * selfCenterStealBoost * foeDefense
+                / Math.max(0.78, 0.60 + foeSpec.weight() * 0.065 + foe.effectiveDefense() * 0.055);
 
         double selfLift = computeClashLift(foe.activeSkill, foeCmd);
         double foeLift = computeClashLift(this.activeSkill, selfCmd);
@@ -1722,8 +1757,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.applyClashImpact(foeSpec, foe.effectiveAttack(), foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed, selfJustParry, foeExtraBurst, stadiumPos, mode);
         foe.applyClashImpact(selfSpec, this.effectiveAttack(), selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed, foeJustParry, selfExtraBurst, stadiumPos, mode);
 
-        this.clashCooldown = 15;
-        foe.clashCooldown = 15;
+        this.clashCooldown = 12;
+        foe.clashCooldown = 12;
 
         if (this.level() instanceof ServerLevel serverLevel) {
             Vec3 mid = this.position().lerp(foe.position(), 0.5).add(0.0, 0.2, 0.0);
@@ -2386,13 +2421,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                         / (1.0f + this.effectiveDefense() * 0.06f));
         this.entityData.set(DATA_DEFENSE_SHIELD, Math.max(0.0f, this.entityData.get(DATA_DEFENSE_SHIELD) - shieldDrain));
 
-        // Deterministic Health (Structural Burst Integrity) damage tuned for thrilling 8-14 clash anime battles!
+        // Deterministic Health (Structural Burst Integrity) damage tuned for epic 16-24 clash anime battles!
         float hpDmg = justParried ? 1.0f
                 : (defenderGuarding
-                        ? (3.0f + attackerEffectiveAtk * 0.45f) * (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.45f : 0.72f)
-                        : ((9.5f + attackerEffectiveAtk * 1.45f + attacker.burst() * 1.20f + extraBurstClicks * 10.5f)
-                                * (attackerBoosted ? 1.22f : 1.0f)
-                                / (1.0f + this.effectiveDefense() * 0.07f)));
+                        ? (2.5f + attackerEffectiveAtk * 0.35f) * (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.45f : 0.70f)
+                        : ((7.0f + attackerEffectiveAtk * 1.10f + attacker.burst() * 0.90f + extraBurstClicks * 7.5f)
+                                * (attackerBoosted ? 1.20f : 1.0f)
+                                / (1.0f + this.effectiveDefense() * 0.075f)));
         float nextHealth = Math.max(0.0f, this.entityData.get(DATA_HEALTH) - hpDmg);
         this.entityData.set(DATA_HEALTH, nextHealth);
         syncBurstClicksFromHealth(self, nextHealth);

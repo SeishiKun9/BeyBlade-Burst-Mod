@@ -514,9 +514,9 @@ public class BeystadiumBlock extends Block implements EntityBlock {
 
     public static boolean isInRingOutPocket(double dx, double dz) {
         double deg = (Math.toDegrees(Math.atan2(dx, -dz)) + 360.0) % 360.0;
-        return Math.abs(angleDiff(deg, 45.0)) < 22.0
-                || Math.abs(angleDiff(deg, 180.0)) < 22.0
-                || Math.abs(angleDiff(deg, 315.0)) < 22.0;
+        return Math.abs(angleDiff(deg, 45.0)) < 15.0
+                || Math.abs(angleDiff(deg, 180.0)) < 15.0
+                || Math.abs(angleDiff(deg, 315.0)) < 15.0;
     }
 
     public static boolean isInRingOutPocket(Level level, BlockPos centerPos, double dx, double dz) {
@@ -524,7 +524,7 @@ public class BeystadiumBlock extends Block implements EntityBlock {
         if (st != null && st.brawlArena) {
             double deg = (Math.toDegrees(Math.atan2(dx, -dz)) + 360.0) % 360.0;
             for (int p = 0; p < 6; p++) {
-                if (Math.abs(angleDiff(deg, 30.0 + p * 60.0)) < 15.0) {
+                if (Math.abs(angleDiff(deg, 30.0 + p * 60.0)) < 11.0) {
                     return true;
                 }
             }
