@@ -46,10 +46,10 @@ public class ArenaBuilderItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
-        // Place the Grand South Entrance (local x=23, z=46) 2 blocks north of the clicked ground block!
+        // Place the Grand South Entrance (local x=23, z=46) flush with the clicked ground block (floor is local y=1)!
         BlockPos clicked = context.getClickedPos();
         int originX = clicked.getX() - (WbbaBattleArenaPiece.WIDTH / 2);
-        int originY = clicked.getY();
+        int originY = clicked.getY() - 1;
         int originZ = clicked.getZ() - (WbbaBattleArenaPiece.DEPTH - 1) - 2;
 
         ItemStack stack = context.getItemInHand();

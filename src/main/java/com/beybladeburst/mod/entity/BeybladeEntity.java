@@ -589,6 +589,14 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         boolean usesReactionCd = cmd == BeybladeCommandPayload.CMD_EVADE
                 || (cmd == BeybladeCommandPayload.CMD_DEFEND && !isNamedDefendSkill);
 
+        // Enforce real-time Stagger vulnerability (first ~0.7s after being Just-Parried / Just-Evaded)
+        if (this.staggerTicks > 12) {
+            return;
+        }
+        if (this.staggerTicks > 0 && !usesReactionCd) {
+            return;
+        }
+
         if (usesReactionCd) {
             if (this.entityData.get(DATA_REACT_COOLDOWN) > 0) {
                 return;
@@ -1464,7 +1472,17 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (others.isEmpty()) {
             return;
         }
+        // Pick the nearest colliding Beyblade deterministically (important in 6-Player Brawl pileups!)
         BeybladeEntity foe = others.getFirst();
+        double bestDistSq = this.distanceToSqr(foe);
+        for (int i = 1; i < others.size(); i++) {
+            BeybladeEntity cand = others.get(i);
+            double dSq = this.distanceToSqr(cand);
+            if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                foe = cand;
+            }
+        }
         // Real-time PERFECT EVADE prediction: dodging right as an opponent strikes drains their whiff & resets your cooldown to punish!
         if (this.evadeDodgeTicks > 0 || foe.evadeDodgeTicks > 0) {
             BeybladeEntity evader = this.evadeDodgeTicks > 0 ? this : foe;
@@ -1701,8 +1719,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         int selfExtraBurst = ((this.activeSkill != null && (selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard)) ? this.activeSkill.extraBurstClicks() : (selfCounterGuard ? 1 : 0))
                 + (this.awakenedStrikeActive ? 1 : 0) + (foeGuardCrushed ? 1 : 0) + (selfJustParry || selfCounterHit ? 1 : 0);
 
-        this.applyClashImpact(foeSpec, foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed, selfJustParry, foeExtraBurst, stadiumPos, mode);
-        foe.applyClashImpact(selfSpec, selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed, foeJustParry, selfExtraBurst, stadiumPos, mode);
+        this.applyClashImpact(foeSpec, foe.effectiveAttack(), foeCmd == BeybladeCommandPayload.CMD_ATTACK || foeCounterGuard, selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed, selfJustParry, foeExtraBurst, stadiumPos, mode);
+        foe.applyClashImpact(selfSpec, this.effectiveAttack(), selfCmd == BeybladeCommandPayload.CMD_ATTACK || selfCounterGuard, foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed, foeJustParry, selfExtraBurst, stadiumPos, mode);
 
         this.clashCooldown = 15;
         foe.clashCooldown = 15;
@@ -2344,6 +2362,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     private void applyClashImpact(
             BeybladeCatalog.BeybladeSpec attacker,
+            int attackerEffectiveAtk,
             boolean attackerBoosted,
             boolean defenderGuarding,
             boolean justParried,
@@ -2353,25 +2372,25 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     ) {
         BeybladeCatalog.BeybladeSpec self = getSpec();
         float shieldFrac = Math.max(0.0f, Math.min(1.0f, this.entityData.get(DATA_DEFENSE_SHIELD) / 100.0f));
-        float passiveShieldMit = 1.0f - (shieldFrac * (self.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.26f : 0.14f));
+        float passiveShieldMit = 1.0f - (shieldFrac * (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.26f : 0.14f));
         float guardMult = justParried ? 0.06f
-                : (defenderGuarding ? (self.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.22f : 0.35f) : passiveShieldMit);
+                : (defenderGuarding ? (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.22f : 0.35f) : passiveShieldMit);
 
-        float staDmg = (9.0f + attacker.attack() * 1.85f) * (attackerBoosted ? 1.25f : 1.0f) * guardMult;
+        float staDmg = (9.0f + attackerEffectiveAtk * 1.85f) * (attackerBoosted ? 1.25f : 1.0f) * guardMult;
         float nextStamina = Math.max(0.0f, this.entityData.get(DATA_STAMINA) - staDmg);
         this.entityData.set(DATA_STAMINA, nextStamina);
 
         // Drain Defense Shield on heavy hits (Just Parry preserves shield; High Defense resists guard break!)
         float shieldDrain = justParried ? 0.0f
-                : (((7.5f + attacker.attack() * 1.05f) * (attackerBoosted ? 1.20f : 1.0f) * (defenderGuarding ? 0.60f : 1.0f))
+                : (((7.5f + attackerEffectiveAtk * 1.05f) * (attackerBoosted ? 1.20f : 1.0f) * (defenderGuarding ? 0.60f : 1.0f))
                         / (1.0f + this.effectiveDefense() * 0.06f));
         this.entityData.set(DATA_DEFENSE_SHIELD, Math.max(0.0f, this.entityData.get(DATA_DEFENSE_SHIELD) - shieldDrain));
 
         // Deterministic Health (Structural Burst Integrity) damage tuned for thrilling 8-14 clash anime battles!
         float hpDmg = justParried ? 1.0f
                 : (defenderGuarding
-                        ? (3.0f + attacker.attack() * 0.45f) * (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.45f : 0.72f)
-                        : ((9.5f + attacker.attack() * 1.45f + attacker.burst() * 1.20f + extraBurstClicks * 10.5f)
+                        ? (3.0f + attackerEffectiveAtk * 0.45f) * (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.45f : 0.72f)
+                        : ((9.5f + attackerEffectiveAtk * 1.45f + attacker.burst() * 1.20f + extraBurstClicks * 10.5f)
                                 * (attackerBoosted ? 1.22f : 1.0f)
                                 / (1.0f + this.effectiveDefense() * 0.07f)));
         float nextHealth = Math.max(0.0f, this.entityData.get(DATA_HEALTH) - hpDmg);

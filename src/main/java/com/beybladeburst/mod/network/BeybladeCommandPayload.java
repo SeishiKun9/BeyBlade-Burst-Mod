@@ -50,7 +50,7 @@ public record BeybladeCommandPayload(byte command, byte skillIndex) implements C
             }
             List<BeybladeEntity> owned = player.level().getEntitiesOfClass(
                     BeybladeEntity.class,
-                    player.getBoundingBox().inflate(16.0),
+                    player.getBoundingBox().inflate(22.0),
                     bey -> bey.isOwnedBy(player.getUUID()) && bey.isActiveInStadium()
             );
             if (!owned.isEmpty()) {

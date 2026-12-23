@@ -50,7 +50,7 @@ public final class BladerBattleController {
         }
         List<BeybladeEntity> list = mc.level.getEntitiesOfClass(
                 BeybladeEntity.class,
-                player.getBoundingBox().inflate(16.0),
+                player.getBoundingBox().inflate(22.0),
                 bey -> bey.isOwnedBy(player.getUUID()) && bey.isActiveInStadium()
         );
         return list.isEmpty() ? null : list.getFirst();
@@ -572,9 +572,12 @@ public final class BladerBattleController {
         gg.fill(x, y + h - 1, x + w, y + h, 0xFF141414);
         gg.fill(x + w - 1, y, x + w, y + h, 0xFF141414);
         if (active) {
-            gg.renderOutline(x - 1, y - 1, w + 2, h + 2, 0xFFFFFFFF);
+            gg.renderOutline(x - 1, y - 1, w + 2, h + 2, 0xFFFFE055);
+            gg.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, glowColor);
         } else if (cooldownTicks == 0) {
             gg.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, baseColor);
+            // Crisp green ready-pip in top-right corner so player sees instant availability at a glance!
+            gg.fill(x + w - 4, y + 2, x + w - 2, y + 4, 0xFF66FF78);
         }
 
         if (cooldownTicks > 0 && !active) {

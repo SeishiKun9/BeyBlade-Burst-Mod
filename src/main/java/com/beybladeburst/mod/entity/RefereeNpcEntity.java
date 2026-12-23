@@ -24,6 +24,8 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 /**
  * WBBA Beyblade Referee NPC stationed at every stadium inside the Battle Arena.
@@ -130,7 +132,9 @@ public class RefereeNpcEntity extends PathfinderMob {
         }
 
         if (this.level().isClientSide) {
-            ClientScreenOpener.openRefereeScreen(stPos, stadium.isBrawlArena(), this.entityData.get(DATA_PURE_PVP));
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                ClientScreenOpener.openRefereeScreen(stPos, stadium.isBrawlArena(), this.entityData.get(DATA_PURE_PVP));
+            }
         } else {
             this.level().playSound(null, this.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.NEUTRAL, 0.7f, 1.55f);
         }
