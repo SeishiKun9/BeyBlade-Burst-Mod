@@ -41,13 +41,19 @@ public class WbbaBattleArenaStructure extends Structure {
 
         int minY = Math.min(yCenter, Math.min(Math.min(yNW, yNE), Math.min(ySW, ySE)));
         int maxY = Math.max(yCenter, Math.max(Math.max(yNW, yNE), Math.max(ySW, ySE)));
-        // Skip ocean / deep water or sheer cliffs (>12 block terrain drop across footprint)
-        if (minY < context.chunkGenerator().getSeaLevel() - 1 || (maxY - minY) > 12) {
+        int minBuild = context.heightAccessor().getMinBuildHeight();
+
+        // Reject only sheer cliffs (>18 block drop), void/uninitialized ground, or open ocean/river water
+        if (minY <= minBuild + 1 || (maxY - minY) > 18) {
+            return Optional.empty();
+        }
+        var centerCol = context.chunkGenerator().getBaseColumn(centerX, centerZ, context.heightAccessor(), context.randomState());
+        if (!centerCol.getBlock(yCenter).getFluidState().isEmpty() || !centerCol.getBlock(yCenter - 1).getFluidState().isEmpty()) {
             return Optional.empty();
         }
 
-        // Place arena floor (local y=1) flush with average ground height
-        int originY = Math.max(context.chunkGenerator().getSeaLevel(), (minY + maxY) / 2) - 1;
+        // Works in both normal Overworld terrain AND Superflat worlds (floor at local y=1 sits flush with ground!)
+        int originY = ((minY + maxY) / 2) - 1;
         BlockPos stubPos = new BlockPos(blockX, originY, blockZ);
         return Optional.of(new GenerationStub(stubPos, builder ->
                 builder.addPiece(new WbbaBattleArenaPiece(blockX, originY, blockZ))

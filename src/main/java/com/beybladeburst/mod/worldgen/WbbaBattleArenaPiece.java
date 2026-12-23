@@ -15,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -125,14 +126,14 @@ public class WbbaBattleArenaPiece extends StructurePiece {
         // BoundingBox & orientation are saved automatically by StructurePiece
     }
 
-    private void setWorldBlock(WorldGenLevel level, BoundingBox chunkBox, int lx, int ly, int lz, BlockState state) {
+    private void setWorldBlock(ServerLevelAccessor level, BoundingBox chunkBox, int lx, int ly, int lz, BlockState state) {
         BlockPos pos = new BlockPos(this.boundingBox.minX() + lx, this.boundingBox.minY() + ly, this.boundingBox.minZ() + lz);
         if (chunkBox.isInside(pos)) {
             level.setBlock(pos, state, Block.UPDATE_CLIENTS);
         }
     }
 
-    private void fillColumnDownWorld(WorldGenLevel level, BoundingBox chunkBox, int lx, int lz, BlockState state) {
+    private void fillColumnDownWorld(ServerLevelAccessor level, BoundingBox chunkBox, int lx, int lz, BlockState state) {
         int wx = this.boundingBox.minX() + lx;
         int wz = this.boundingBox.minZ() + lz;
         int startY = this.boundingBox.minY() - 1;
@@ -151,6 +152,14 @@ public class WbbaBattleArenaPiece extends StructurePiece {
         }
     }
 
+    /**
+     * Builds the entire 47x17x47 WBBA Battle Arena instantly at (originX, originY, originZ) for the Creative Builder item.
+     */
+    public static void buildInstantAt(ServerLevelAccessor level, int originX, int originY, int originZ) {
+        WbbaBattleArenaPiece piece = new WbbaBattleArenaPiece(originX, originY, originZ);
+        piece.buildIntoLevel(level, piece.getBoundingBox());
+    }
+
     @Override
     public void postProcess(
             WorldGenLevel level,
@@ -161,6 +170,10 @@ public class WbbaBattleArenaPiece extends StructurePiece {
             ChunkPos chunkPos,
             BlockPos pivot
     ) {
+        buildIntoLevel(level, chunkBox);
+    }
+
+    private void buildIntoLevel(ServerLevelAccessor level, BoundingBox chunkBox) {
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState deep = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
         BlockState deepBricks = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
@@ -354,7 +367,7 @@ public class WbbaBattleArenaPiece extends StructurePiece {
         }
     }
 
-    private void placeMultiblockStadium(WorldGenLevel level, BoundingBox chunkBox, int cx, int cy, int cz, boolean brawl) {
+    private void placeMultiblockStadium(ServerLevelAccessor level, BoundingBox chunkBox, int cx, int cy, int cz, boolean brawl) {
         BeystadiumBlock centerBlock = brawl ? ModBlocks.WBBA_BRAWL_STADIUM.get() : ModBlocks.WBBA_BEYSTADIUM.get();
         BlockState centerState = centerBlock.defaultBlockState().setValue(BeystadiumBlock.MODE, BeystadiumBlock.StadiumMode.PVP);
         setWorldBlock(level, chunkBox, cx, cy, cz, centerState);

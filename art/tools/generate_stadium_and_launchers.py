@@ -1575,6 +1575,31 @@ def export_referee_npc_skin() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "referee_npc.png").write_bytes(encode_png(64, 64, grid))
 
+    # Also export crisp 16x16 WBBA Battle Arena Instant Builder item icon!
+    arena_icon = paint_pixel_icon([
+        "................",
+        "....GGGGGGGG....",
+        "..GGCCCCCCCCGG..",
+        ".GCCCWWWWWWCCCG.",
+        ".GDDDDDDDDDDDDG.",
+        "GDDQRRRRRRRRQDDG",
+        "GDDQBBBBBBBBQDDG",
+        "GDDQQQQQQQQQQDDG",
+        "GDDQCCQGGQCCQDDG",
+        "GDDQCCQGGQCCQDDG",
+        "GDDQQQQQQQQQQDDG",
+        ".GDDDDQGGQDDDDG.",
+        ".GGDDDQGGQDDDGG.",
+        "..GGGGQGGQGGGG..",
+        "................",
+        "................",
+    ], {
+        "G": hex_rgba("#FFD438"), "C": hex_rgba("#38DCFF"), "W": hex_rgba("#F2F6FC"),
+        "D": hex_rgba("#2B303E"), "Q": hex_rgba("#DCE2EE"), "R": hex_rgba("#E62838"),
+        "B": hex_rgba("#2468E8"),
+    })
+    (MOD_ASSETS / "textures" / "item" / "wbba_arena_builder.png").write_bytes(arena_icon)
+
 
 def main() -> None:
     export_wbba_stadium()
