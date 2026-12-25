@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import software.bernie.geckolib.cache.GeckoLibCache;
@@ -188,7 +189,7 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay, null);
             poseStack.popPose();
 
-            // 1st-person 3D glowing charge halo & crackling sparks right on the launcher prongs!
+            // 1st-person textured additive 3D charge halo & crackling sparks right on the launcher prongs!
             if (firstPerson && chargeTicks > 0) {
                 BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.getOrDefault(loadedId);
                 boolean perfect = chargeTicks >= 33 && chargeTicks <= 41;
@@ -198,8 +199,9 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
                 poseStack.translate(prongX, prongY + 0.08f, prongZ);
                 poseStack.scale(0.55f, 0.55f, 0.55f);
                 PlayerLaunchAnimator.renderProngChargeEffects(
-                        poseStack.last().pose(),
-                        buffer.getBuffer(RenderType.lightning()),
+                        poseStack,
+                        buffer,
+                        new Quaternionf(),
                         time,
                         Math.min(1.0f, chargeTicks / 36.0f),
                         strong,
@@ -210,7 +212,7 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
                 poseStack.popPose();
             }
         } else if (firstPerson && localRelease != null) {
-            // 1st-person 3D explosive launch spark rays & shockwave bursting off the empty prongs on "LET IT RIP!!"
+            // 1st-person textured additive 3D launch spark rays & shockwave bursting off the prongs on "LET IT RIP!!"
             float t = Math.min(1.0f, localRelease.age / (float) PlayerLaunchAnimator.RELEASE_DURATION_TICKS);
             boolean perfect = localRelease.gradeOrdinal == LauncherItem.LaunchGrade.PERFECT.ordinal();
             boolean strong = perfect || localRelease.gradeOrdinal == LauncherItem.LaunchGrade.STRONG.ordinal();
@@ -219,8 +221,9 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             poseStack.translate(prongX, prongY + 0.04f, prongZ);
             poseStack.scale(0.62f, 0.62f, 0.62f);
             PlayerLaunchAnimator.renderReleaseSparks3D(
-                    poseStack.last().pose(),
-                    buffer.getBuffer(RenderType.lightning()),
+                    poseStack,
+                    buffer,
+                    new Quaternionf(),
                     t, time,
                     0.0f, -1.0f, 1.0f, 0.0f,
                     perfect, strong,
