@@ -68,6 +68,15 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     public static final int TIMING_STAGGER = 3;
     public static final int TIMING_RIDGE_DANGER = 4;
 
+    public static final int VFX_NONE = 0;
+    public static final int VFX_LAUNCH = 1;
+    public static final int VFX_CLASH = 2;
+    public static final int VFX_MEGA_CLASH = 3;
+    public static final int VFX_RIM_REBOUND = 4;
+    public static final int VFX_TIE = 5;
+    public static final int VFX_BURST = 6;
+    public static final int VFX_SPIN_STEAL = 7;
+
     private static final EntityDataAccessor<String> DATA_BEYBLADE_ID =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_SPIN_STATE =
@@ -114,6 +123,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_BALANCE_MODE =
             SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_VFX_EVENT_ID =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_VFX_EVENT_TYPE =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_AWAKENED_ACTIVE =
+            SynchedEntityData.defineId(BeybladeEntity.class, EntityDataSerializers.BOOLEAN);
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().then("animation.beyblade.idle", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_LAUNCH = RawAnimation.begin().then("animation.beyblade.launch", Animation.LoopType.PLAY_ONCE);
@@ -144,6 +159,18 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private static final RawAnimation ANIM_STAGGER_TILT = RawAnimation.begin().then("animation.beyblade.stagger_tilt", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_SKILL_SPIN_STEAL = RawAnimation.begin().then("animation.beyblade.skill_spin_steal", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_SKILL_BALANCE_SHIFT = RawAnimation.begin().then("animation.beyblade.skill_balance_shift", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_AWAKENED_OVERDRIVE = RawAnimation.begin().then("animation.beyblade.awakened_overdrive", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_RIM_REBOUND = RawAnimation.begin().then("animation.beyblade.rim_rebound", Animation.LoopType.PLAY_ONCE);
+
+    // Client-side smooth 3D ribbon trail history & procedural animation state (no vanilla particles!)
+    public static final int TRAIL_CAPACITY = 20;
+    private final Vec3[] clientTrail = new Vec3[TRAIL_CAPACITY];
+    private int clientTrailCount = 0;
+    private int clientLastVfxId = 0;
+    private int clientVfxAge = 999;
+    private int clientBurstAge = 0;
+    private float clientLeanX = 0.0f;
+    private float clientLeanZ = 0.0f;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -257,27 +284,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.hitStopTicks = 0;
         this.calloutTicks = 0;
         this.awakenedStrikeActive = false;
+        this.entityData.set(DATA_AWAKENED_ACTIVE, false);
         this.resonanceAnnounced = false;
         this.setDeltaMovement(initialVel);
-
-        // Anime Launch Rip-Blast ring VFX on touchdown (brighter on GREAT/PERFECT rips!)
-        if (this.level() instanceof ServerLevel sl) {
-            int ringPts = gradeScale >= 1.15f ? 14 : 8;
-            double rad = gradeScale >= 1.15f ? 0.52 : 0.36;
-            for (int i = 0; i < ringPts; i++) {
-                double ang = (Math.PI * 2.0 * i) / ringPts;
-                sl.sendParticles(
-                        gradeScale >= 1.15f ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.CLOUD,
-                        this.getX() + Math.cos(ang) * rad,
-                        this.getY() + 0.14,
-                        this.getZ() + Math.sin(ang) * rad,
-                        1, 0.03, 0.02, 0.03, 0.06
-                );
-            }
-            if (gradeScale >= 1.15f) {
-                sl.sendParticles(ParticleTypes.FLASH, this.getX(), this.getY() + 0.22, this.getZ(), 1, 0, 0, 0, 0);
-            }
-        }
+        triggerVfxEvent(VFX_LAUNCH);
     }
 
     /**
@@ -569,6 +579,45 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.calloutTicks = Math.max(15, durationTicks);
     }
 
+    public void triggerVfxEvent(int vfxType) {
+        if (!this.level().isClientSide) {
+            this.entityData.set(DATA_VFX_EVENT_TYPE, vfxType);
+            this.entityData.set(DATA_VFX_EVENT_ID, this.entityData.get(DATA_VFX_EVENT_ID) + 1);
+        }
+    }
+
+    public int getVfxEventType() {
+        return this.entityData.get(DATA_VFX_EVENT_TYPE);
+    }
+
+    public boolean isAwakenedActive() {
+        return this.entityData.get(DATA_AWAKENED_ACTIVE);
+    }
+
+    public int getClientVfxAge() {
+        return clientVfxAge;
+    }
+
+    public int getClientBurstAge() {
+        return clientBurstAge;
+    }
+
+    public int getClientTrailCount() {
+        return clientTrailCount;
+    }
+
+    public Vec3 getClientTrailPoint(int index) {
+        return clientTrail[index];
+    }
+
+    public float getClientLeanX() {
+        return clientLeanX;
+    }
+
+    public float getClientLeanZ() {
+        return clientLeanZ;
+    }
+
     public void onClaimedCenterStage() {
         if (this.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.22, 0.06, 0.22, 0.03);
@@ -679,6 +728,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 speed *= 1.15f;
             }
             this.awakenedStrikeActive = awakened;
+            this.entityData.set(DATA_AWAKENED_ACTIVE, awakened);
             this.activeSkill = skill;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_ATTACK);
             this.entityData.set(DATA_ACTIVE_SKILL, skill != null ? (int) skillIndex : -1);
@@ -758,6 +808,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 active += 5;
             }
             this.awakenedStrikeActive = awakenedDef;
+            this.entityData.set(DATA_AWAKENED_ACTIVE, awakenedDef);
             this.activeSkill = skill;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_DEFEND);
             this.entityData.set(DATA_ACTIVE_SKILL, skill != null ? (int) skillIndex : -1);
@@ -888,6 +939,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         builder.define(DATA_REACT_MAX_COOLDOWN, 16);
         builder.define(DATA_TIMING_STATE, TIMING_NONE);
         builder.define(DATA_BALANCE_MODE, 0);
+        builder.define(DATA_VFX_EVENT_ID, 0);
+        builder.define(DATA_VFX_EVENT_TYPE, VFX_NONE);
+        builder.define(DATA_AWAKENED_ACTIVE, false);
     }
 
     @Override
@@ -1006,7 +1060,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     public void tick() {
         super.tick();
         if (this.level().isClientSide) {
-            spawnAnimeAuraTrail();
+            updateClientVfxAndTrail();
             return;
         }
 
@@ -1047,14 +1101,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.setDeltaMovement(vel);
             this.move(MoverType.SELF, this.getDeltaMovement());
             if (state == STATE_BURST && this.level() instanceof ServerLevel sl) {
-                // Mid-air flying-part sparks & double stadium-floor metallic clatter synced to burst_split keyframes
-                if (stoppedTicks <= 10 && stoppedTicks % 2 == 0) {
-                    double spread = 0.18 + stoppedTicks * 0.06;
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.35 + stoppedTicks * 0.04, this.getZ(), 6, spread, 0.18, spread, 0.08);
-                    sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.25, this.getZ(), 3, spread, 0.12, spread, 0.04);
-                } else if (stoppedTicks == 16) {
+                // Double stadium-floor metallic clatter synced to burst_split keyframes (visuals rendered in 3D!)
+                if (stoppedTicks == 16) {
                     sl.playSound(null, this.blockPosition(), SoundEvents.CHAIN_HIT, SoundSource.NEUTRAL, 0.55f, 1.65f);
-                    sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.12, this.getZ(), 8, 0.45, 0.05, 0.45, 0.06);
                 } else if (stoppedTicks == 24) {
                     sl.playSound(null, this.blockPosition(), SoundEvents.CHAIN_HIT, SoundSource.NEUTRAL, 0.42f, 1.90f);
                 }
@@ -1146,6 +1195,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 this.entityData.set(DATA_ACTIVE_SKILL, -1);
                 this.activeSkill = null;
                 this.awakenedStrikeActive = false;
+                this.entityData.set(DATA_AWAKENED_ACTIVE, false);
                 this.skillElapsedTicks = 0;
                 this.windupTicks = 0;
                 activeCmd = 0;
@@ -1418,9 +1468,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                         this.entityData.set(DATA_STAMINA, Math.max(5.0f, this.entityData.get(DATA_STAMINA) - 18.0f));
                         syncBurstClicksFromHealth(spec, nextHp);
                         this.knockbackTicks = Math.min(this.knockbackTicks, 5);
+                        triggerVfxEvent(VFX_RIM_REBOUND);
                         if (this.level() instanceof ServerLevel sl) {
-                            sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.16, this.getZ(), 10, 0.16, 0.08, 0.16, 0.06);
-                            sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.18, 0.08, 0.18, 0.12);
                             sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.45f, 1.55f);
                         }
                         showMoveCallout("⚡ RIM REBOUND!!", 0xFFFFAA33, 22);
@@ -1523,16 +1572,13 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         String labelB = rival != null ? (rival.ownerName + "'s " + rival.getSpec().displayName()) : "Opponent";
 
         this.showMoveCallout("⚖ " + tieReason + " — TIE!!", 0xFFFFE044, 46);
+        this.triggerVfxEvent(VFX_TIE);
         if (rival != null) {
             rival.showMoveCallout("⚖ " + tieReason + " — TIE!!", 0xFFFFE044, 46);
+            rival.triggerVfxEvent(VFX_TIE);
         }
 
         if (this.level() instanceof ServerLevel sl) {
-            double mx = rival != null ? (this.getX() + rival.getX()) * 0.5 : this.getX();
-            double my = this.getY() + 0.30;
-            double mz = rival != null ? (this.getZ() + rival.getZ()) * 0.5 : this.getZ();
-            spawnClashShockwaveRing(sl, mx, my, mz, 0.72, true);
-            sl.sendParticles(ParticleTypes.FLASH, mx, my + 0.1, mz, 1, 0, 0, 0, 0);
             sl.playSound(null, this.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.95f, 1.15f);
             sl.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.NEUTRAL, 0.55f, 1.45f);
         }
@@ -1949,17 +1995,20 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         this.clashCooldown = 12;
         foe.clashCooldown = 12;
 
+        boolean megaHit = clashLock || selfGuardCrushed || foeGuardCrushed || selfJustParry || foeJustParry
+                || selfCounterHit || foeCounterHit || this.awakenedStrikeActive || foe.awakenedStrikeActive;
+        int clashVfx = megaHit ? VFX_MEGA_CLASH : VFX_CLASH;
+        if (!selfBursted) {
+            this.triggerVfxEvent(clashVfx);
+        }
+        if (!foeBursted) {
+            foe.triggerVfxEvent(clashVfx);
+        }
+
         if (this.level() instanceof ServerLevel serverLevel) {
-            Vec3 mid = this.position().lerp(foe.position(), 0.5).add(0.0, 0.2, 0.0);
-            boolean megaHit = clashLock || selfGuardCrushed || foeGuardCrushed || selfJustParry || foeJustParry
-                    || selfCounterHit || foeCounterHit || this.awakenedStrikeActive || foe.awakenedStrikeActive;
-            serverLevel.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, megaHit ? 22 : 12, 0.20, 0.12, 0.20, 0.16);
             if (megaHit) {
-                spawnClashShockwaveRing(serverLevel, mid.x, mid.y, mid.z, clashLock ? 0.68 : 0.52, true);
-                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 18, 0.24, 0.12, 0.24, 0.18);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.NEUTRAL, 0.55f, 1.75f);
             } else {
-                spawnClashShockwaveRing(serverLevel, mid.x, mid.y, mid.z, 0.36, false);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.NEUTRAL, 0.48f, 1.6f);
             }
         }
@@ -1971,23 +2020,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.announceFinish(mode, stadiumPos, "BURST FINISH", 2, ChatFormatting.GOLD);
         } else if (foeBursted) {
             foe.announceFinish(mode, stadiumPos, "BURST FINISH", 2, ChatFormatting.GOLD);
-        }
-    }
-
-    private static void spawnClashShockwaveRing(ServerLevel sl, double cx, double cy, double cz, double radius, boolean intense) {
-        int points = intense ? 14 : 8;
-        for (int i = 0; i < points; i++) {
-            double ang = (Math.PI * 2.0 * i) / points;
-            double ox = Math.cos(ang) * radius;
-            double oz = Math.sin(ang) * radius;
-            sl.sendParticles(
-                    intense ? ((i & 1) == 0 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.FLAME) : ParticleTypes.CRIT,
-                    cx + ox, cy, cz + oz,
-                    1, 0.02, 0.02, 0.02, 0.04
-            );
-        }
-        if (intense) {
-            sl.sendParticles(ParticleTypes.END_ROD, cx, cy + 0.08, cz, 6, 0.22, 0.12, 0.22, 0.10);
         }
     }
 
@@ -2434,16 +2466,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 target.entityData.set(DATA_STAMINA, targetSta - stolen);
                 thief.entityData.set(DATA_STAMINA, Math.min(thief.maxStamina, thief.entityData.get(DATA_STAMINA) + stolen));
                 thief.addResonance(8.0f);
+                thief.triggerVfxEvent(VFX_SPIN_STEAL);
                 if (thief.level() instanceof ServerLevel sl) {
-                    // Visible glowing Spin-Steal energy siphon stream flowing from target -> thief!
-                    for (int i = 0; i < 8; i++) {
-                        double t = i / 7.0;
-                        double sx = target.getX() + (thief.getX() - target.getX()) * t;
-                        double sy = target.getY() + 0.18 + Math.sin(t * Math.PI) * 0.24;
-                        double sz = target.getZ() + (thief.getZ() - target.getZ()) * t;
-                        sl.sendParticles((i & 1) == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.END_ROD, sx, sy, sz, 1, 0.03, 0.03, 0.03, 0.02);
-                    }
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, thief.getX(), thief.getY() + 0.22, thief.getZ(), 6, 0.18, 0.10, 0.18, 0.06);
                     sl.playSound(null, thief.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65f, 1.55f);
                 }
                 if (stolen >= 10.0f) {
@@ -2454,198 +2478,52 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     }
 
     /**
-     * Renders smooth client-side anime-colored glowing aura ribbon trails behind every spinning Beyblade,
-     * intensifying into blazing twin-color anime energy streaks during Special Moves!
+     * Updates the client-side 3D motion ribbon trail buffer, procedural velocity banking lean,
+     * and custom 3D VFX event timers rendered directly by BeybladeEntityRenderer (zero Minecraft particles!).
      */
-    private void spawnAnimeAuraTrail() {
+    private void updateClientVfxAndTrail() {
+        int vfxId = this.entityData.get(DATA_VFX_EVENT_ID);
+        if (vfxId != this.clientLastVfxId) {
+            this.clientLastVfxId = vfxId;
+            this.clientVfxAge = 0;
+        } else if (this.clientVfxAge < 200) {
+            this.clientVfxAge++;
+        }
+
         int st = getSpinState();
+        if (st == STATE_BURST) {
+            this.clientBurstAge++;
+        } else {
+            this.clientBurstAge = 0;
+        }
+
+        // Smooth velocity-driven gyroscopic banking lean for procedural 3D tilt in BeybladeEntityRenderer
+        double vx = this.getX() - this.xo;
+        double vz = this.getZ() - this.zo;
+        float targetLeanX = (st == STATE_STOP || st == STATE_BURST || st == STATE_IDLE)
+                ? 0.0f
+                : (float) Math.max(-24.0, Math.min(24.0, vz * 72.0));
+        float targetLeanZ = (st == STATE_STOP || st == STATE_BURST || st == STATE_IDLE)
+                ? 0.0f
+                : (float) Math.max(-24.0, Math.min(24.0, -vx * 72.0));
+        this.clientLeanX += (targetLeanX - this.clientLeanX) * 0.28f;
+        this.clientLeanZ += (targetLeanZ - this.clientLeanZ) * 0.28f;
+
         if (st == STATE_STOP || st == STATE_BURST || st == STATE_IDLE) {
-            return;
-        }
-        BeybladeCatalog.BeybladeSpec spec = getSpec();
-        float maxSta = Math.max(1.0f, getMaxStamina());
-        float ratio = Math.max(0.0f, Math.min(1.0f, getStamina() / maxSta));
-        int activeCmd = getActiveCommand();
-        int skillIdx = getActiveSkillIndex();
-
-        double moved = Math.hypot(this.getX() - this.xo, this.getZ() - this.zo);
-        if (moved < 0.015 && activeCmd == 0) {
+            if (this.clientTrailCount > 0) {
+                this.clientTrailCount = Math.max(0, this.clientTrailCount - 2);
+            }
             return;
         }
 
-        Vector3f c1 = rgbToVec(spec.primaryTrailRgb());
-        Vector3f c2 = rgbToVec(spec.secondaryTrailRgb());
-        BeybladeCatalog.BeybladeType effType = getEffectiveType();
-        int timing = getTimingState();
-
-        // Balance types shift their secondary energy aura visibly to match their active Mode!
-        if (spec.type() == BeybladeCatalog.BeybladeType.BALANCE) {
-            c2 = switch (getBalanceMode()) {
-                case ATTACK -> new Vector3f(1.0f, 0.30f, 0.22f);
-                case DEFENSE -> new Vector3f(0.24f, 0.82f, 1.0f);
-                case STAMINA -> new Vector3f(0.35f, 1.0f, 0.58f);
-            };
+        // Push current position to head of 3D motion ribbon history
+        int moveCount = Math.min(this.clientTrailCount, TRAIL_CAPACITY - 1);
+        for (int i = moveCount; i > 0; i--) {
+            this.clientTrail[i] = this.clientTrail[i - 1];
         }
-
-        // Real-time Timing Visual Cues directly on the spinning Beyblade!
-        if (timing == TIMING_WINDUP) {
-            DustParticleOptions charge = new DustParticleOptions(new Vector3f(1.0f, 0.90f, 0.32f), 1.45f);
-            double a = this.tickCount * 1.45;
-            this.level().addParticle(charge, this.getX() + Math.cos(a) * 0.42, this.getY() + 0.16, this.getZ() + Math.sin(a) * 0.42, 0.0, 0.03, 0.0);
-            this.level().addParticle(charge, this.getX() - Math.cos(a) * 0.42, this.getY() + 0.16, this.getZ() - Math.sin(a) * 0.42, 0.0, 0.03, 0.0);
-            this.level().addParticle(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.22, this.getZ(), 0.0, 0.04, 0.0);
-        } else if (timing == TIMING_JUST_GUARD) {
-            DustParticleOptions parry = new DustParticleOptions(new Vector3f(0.45f, 1.0f, 1.0f), 1.55f);
-            double a = this.tickCount * 1.6;
-            for (int i = 0; i < 4; i++) {
-                double pa = a + i * (Math.PI * 0.5);
-                this.level().addParticle(parry, this.getX() + Math.cos(pa) * 0.48, this.getY() + 0.18, this.getZ() + Math.sin(pa) * 0.48, 0.0, 0.02, 0.0);
-            }
-        } else if (timing == TIMING_STAGGER && this.tickCount % 2 == 0) {
-            this.level().addParticle(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.24, this.getZ(), 0.0, 0.04, 0.0);
-            this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getY() + 0.20, this.getZ(), 0.0, 0.05, 0.0);
-        }
-
-        // Golden King-of-Center crown ring aura spinning around the sole Center Stage holder!
-        if (isCenterKing() && this.tickCount % 3 == 0) {
-            DustParticleOptions goldRing = new DustParticleOptions(new Vector3f(1.0f, 0.84f, 0.22f), 1.05f);
-            double a = this.tickCount * 0.65;
-            this.level().addParticle(goldRing, this.getX() + Math.cos(a) * 0.44, this.getY() + 0.08, this.getZ() + Math.sin(a) * 0.44, 0.0, 0.01, 0.0);
-            this.level().addParticle(goldRing, this.getX() - Math.cos(a) * 0.44, this.getY() + 0.08, this.getZ() - Math.sin(a) * 0.44, 0.0, 0.01, 0.0);
-        }
-
-        // Resonance 100% Awakening Spirit Spire: rising golden + signature helix pillar!
-        if (getResonance() >= 100.0f && this.tickCount % 2 == 0) {
-            double spinDir = isLeftSpin() ? -1.0 : 1.0;
-            double a = this.tickCount * 0.95 * spinDir;
-            double h = (this.tickCount % 12) * 0.075;
-            DustParticleOptions spirit = new DustParticleOptions(c1, 1.25f);
-            this.level().addParticle(spirit, this.getX() + Math.cos(a) * 0.36, this.getY() + 0.14 + h, this.getZ() + Math.sin(a) * 0.36, 0.0, 0.04, 0.0);
-            this.level().addParticle(ParticleTypes.END_ROD, this.getX() - Math.cos(a) * 0.32, this.getY() + 0.18 + h * 0.85, this.getZ() - Math.sin(a) * 0.32, 0.0, 0.045, 0.0);
-        }
-
-        // Burst-Danger Warning Sparks: red/orange lock-stress sparks when HP <= 32% (final click!)
-        float hpRatio = getBeyHealth() / Math.max(1.0f, getBeyMaxHealth());
-        if (hpRatio <= 0.32f && this.tickCount % 3 == 0) {
-            DustParticleOptions warn = new DustParticleOptions(new Vector3f(1.0f, 0.22f, 0.12f), 1.15f);
-            double wa = this.tickCount * 1.3;
-            this.level().addParticle(warn, this.getX() + Math.cos(wa) * 0.34, this.getY() + 0.22, this.getZ() + Math.sin(wa) * 0.34, 0.0, 0.03, 0.0);
-            if (this.tickCount % 6 == 0) {
-                this.level().addParticle(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), (Math.cos(wa)) * 0.04, 0.05, (Math.sin(wa)) * 0.04);
-            }
-        }
-
-        // High-RPM Driver friction sparks & directional orbital spin wisps on the stadium floor!
-        if (ratio > 0.55f && moved > 0.06 && this.tickCount % 3 == 0) {
-            double spinDir = isLeftSpin() ? -1.0 : 1.0;
-            double sa = this.tickCount * 1.1 * spinDir;
-            this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getY() + 0.05, this.getZ(), -Math.cos(sa) * 0.04, 0.03, -Math.sin(sa) * 0.04);
-        }
-
-        if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
-            BeybladeCatalog.BeybladeSkill curSkill = spec.getAttackSkill(Math.max(0, skillIdx));
-            BeybladeCatalog.SkillStyle style = curSkill != null ? curSkill.style() : BeybladeCatalog.SkillStyle.RUSH_LAUNCH;
-
-            // Blazing twin-color anime Special Move ribbon trail tailored to the exact move & archetype!
-            float scale = skillIdx == 2 ? 1.72f : 1.35f;
-            DustParticleOptions p1 = new DustParticleOptions(c1, scale);
-            DustParticleOptions p2 = new DustParticleOptions(c2, scale * 0.94f);
-            for (int i = 0; i < 6; i++) {
-                double f = i / 6.0;
-                double px = this.xo + (this.getX() - this.xo) * f;
-                double py = this.yo + (this.getY() - this.yo) * f + 0.14;
-                double pz = this.zo + (this.getZ() - this.zo) * f;
-                this.level().addParticle((i & 1) == 0 ? p1 : p2, px, py, pz, 0.0, 0.018, 0.0);
-            }
-            if (style == BeybladeCatalog.SkillStyle.SPIN_STEAL) {
-                // Inward-siphoning twin anime Spin-Steal vortex helix!
-                double ang = this.tickCount * 1.25 * (isLeftSpin() ? -1.0 : 1.0);
-                this.level().addParticle(p1, this.getX() + Math.cos(ang) * 0.46, this.getY() + 0.16, this.getZ() + Math.sin(ang) * 0.46, -Math.cos(ang) * 0.04, 0.02, -Math.sin(ang) * 0.04);
-                this.level().addParticle(p2, this.getX() - Math.cos(ang) * 0.46, this.getY() + 0.16, this.getZ() - Math.sin(ang) * 0.46, Math.cos(ang) * 0.04, 0.02, Math.sin(ang) * 0.04);
-                if (this.tickCount % 3 == 0) {
-                    this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 0.22, this.getZ(), 0.0, 0.03, 0.0);
-                }
-            } else if (style == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL) {
-                double ang = this.tickCount * 1.15;
-                double h = (this.tickCount % 8) * 0.065;
-                this.level().addParticle(p1, this.getX() + Math.cos(ang) * 0.38, this.getY() + 0.12 + h, this.getZ() + Math.sin(ang) * 0.38, 0.0, 0.045, 0.0);
-                this.level().addParticle(p2, this.getX() - Math.cos(ang) * 0.38, this.getY() + 0.12 + h, this.getZ() - Math.sin(ang) * 0.38, 0.0, 0.045, 0.0);
-                if (this.tickCount % 2 == 0) {
-                    this.level().addParticle(ParticleTypes.SNOWFLAKE, this.getX(), this.getY() + 0.24, this.getZ(), 0.0, 0.03, 0.0);
-                }
-            } else if (style == BeybladeCatalog.SkillStyle.SABER_CHARGE) {
-                if (this.tickCount % 2 == 0) {
-                    this.level().addParticle(ParticleTypes.FLAME, this.getX(), this.getY() + 0.18, this.getZ(), 0.0, 0.03, 0.0);
-                }
-                double a = this.tickCount * 0.9;
-                this.level().addParticle(p2, this.getX() + Math.cos(a) * 0.32, this.getY() + 0.22, this.getZ() + Math.sin(a) * 0.32, 0.0, 0.02, 0.0);
-            } else if (style == BeybladeCatalog.SkillStyle.REBOOT_SURGE) {
-                double ang = this.tickCount * 1.5;
-                this.level().addParticle(ParticleTypes.END_ROD, this.getX() + Math.cos(ang) * 0.42, this.getY() + 0.18, this.getZ() + Math.sin(ang) * 0.42, 0.0, 0.035, 0.0);
-                this.level().addParticle(ParticleTypes.END_ROD, this.getX() - Math.cos(ang) * 0.42, this.getY() + 0.18, this.getZ() - Math.sin(ang) * 0.42, 0.0, 0.035, 0.0);
-            } else if (style == BeybladeCatalog.SkillStyle.FLASH_WHIP || style == BeybladeCatalog.SkillStyle.METEOR_ORBIT) {
-                this.level().addParticle(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.18, this.getZ(), 0.0, 0.025, 0.0);
-                if (style == BeybladeCatalog.SkillStyle.METEOR_ORBIT && this.tickCount % 2 == 0) {
-                    this.level().addParticle(ParticleTypes.FLAME, this.xo, this.yo + 0.16, this.zo, 0.0, 0.02, 0.0);
-                }
-            } else if (style == BeybladeCatalog.SkillStyle.QUAKE_HOP && this.tickCount % 2 == 0) {
-                double a = this.tickCount * 1.3;
-                this.level().addParticle(ParticleTypes.FLAME, this.getX() + Math.cos(a) * 0.40, this.getY() + 0.08, this.getZ() + Math.sin(a) * 0.40, 0.0, 0.02, 0.0);
-            } else if (this.tickCount % 2 == 0) {
-                this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 0.0, 0.04, 0.0);
-            }
-        } else if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
-            // Glowing twin-color anime Defense Barrier dome/ring tailored to the active Defense or Balance Skill!
-            BeybladeCatalog.BeybladeSkill curDef = spec.getDefendSkill(Math.max(0, skillIdx));
-            BeybladeCatalog.SkillStyle dStyle = curDef != null ? curDef.style() : BeybladeCatalog.SkillStyle.FORTRESS;
-            boolean usesOwnAura = effType == BeybladeCatalog.BeybladeType.DEFENSE || spec.type() == BeybladeCatalog.BeybladeType.BALANCE || effType == BeybladeCatalog.BeybladeType.STAMINA;
-            DustParticleOptions p1 = new DustParticleOptions(usesOwnAura ? c1 : new Vector3f(0.28f, 0.85f, 1.0f), 1.35f);
-            DustParticleOptions p2 = new DustParticleOptions(usesOwnAura ? c2 : new Vector3f(0.85f, 0.96f, 1.0f), 1.20f);
-            double ang = this.tickCount * 1.0;
-            double rad = dStyle == BeybladeCatalog.SkillStyle.ARMOR_BURST ? 0.56 : 0.44;
-            int pts = dStyle == BeybladeCatalog.SkillStyle.CHAIN_FORTRESS || dStyle == BeybladeCatalog.SkillStyle.BAHAMUT_LOCK ? 4 : 3;
-            for (int i = 0; i < pts; i++) {
-                double a = ang + i * (Math.PI * 2.0 / pts);
-                double yOff = dStyle == BeybladeCatalog.SkillStyle.CYCLONE_WALL ? 0.16 + ((this.tickCount + i * 2) % 6) * 0.055 : 0.16;
-                this.level().addParticle((i & 1) == 0 ? p1 : p2, this.getX() + Math.cos(a) * rad, this.getY() + yOff, this.getZ() + Math.sin(a) * rad, 0.0, 0.02, 0.0);
-            }
-            if (dStyle == BeybladeCatalog.SkillStyle.ARMOR_BURST && this.tickCount % 2 == 0) {
-                this.level().addParticle(ParticleTypes.FLAME, this.getX() + Math.cos(-ang) * 0.50, this.getY() + 0.18, this.getZ() + Math.sin(-ang) * 0.50, 0.0, 0.03, 0.0);
-            } else if (dStyle == BeybladeCatalog.SkillStyle.ROLLER_PARRY && this.tickCount % 2 == 0) {
-                this.level().addParticle(ParticleTypes.ELECTRIC_SPARK, this.getX() + Math.cos(-ang) * 0.44, this.getY() + 0.16, this.getZ() + Math.sin(-ang) * 0.44, 0.0, 0.02, 0.0);
-            } else if (dStyle == BeybladeCatalog.SkillStyle.SPIN_STEAL && this.tickCount % 3 == 0) {
-                this.level().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getX() + Math.cos(-ang) * 0.42, this.getY() + 0.18, this.getZ() + Math.sin(-ang) * 0.42, 0.0, 0.02, 0.0);
-            }
-        } else if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
-            // Emerald-white anime speed-dodge wind trail
-            DustParticleOptions evadeDust = new DustParticleOptions(new Vector3f(0.45f, 1.0f, 0.65f), 1.22f);
-            for (int i = 0; i < 4; i++) {
-                double f = i / 4.0;
-                double px = this.xo + (this.getX() - this.xo) * f;
-                double py = this.yo + (this.getY() - this.yo) * f + 0.14;
-                double pz = this.zo + (this.getZ() - this.zo) * f;
-                this.level().addParticle(evadeDust, px, py, pz, 0.0, 0.012, 0.0);
-            }
-        } else if (ratio > 0.22f) {
-            // Distinct passive anime aura silhouette by Archetype / Balance Mode!
-            DustParticleOptions p1 = new DustParticleOptions(c1, 0.80f + 0.35f * ratio);
-            DustParticleOptions p2 = new DustParticleOptions(c2, 0.72f + 0.28f * ratio);
-            for (int i = 0; i < 3; i++) {
-                double f = i / 3.0;
-                double px = this.xo + (this.getX() - this.xo) * f;
-                double py = this.yo + (this.getY() - this.yo) * f + 0.12;
-                double pz = this.zo + (this.getZ() - this.zo) * f;
-                this.level().addParticle((i == 1 && spec.type() == BeybladeCatalog.BeybladeType.BALANCE) ? p2 : p1, px, py, pz, 0.0, 0.008, 0.0);
-            }
-            if (effType == BeybladeCatalog.BeybladeType.DEFENSE && this.tickCount % 4 == 0) {
-                double a = this.tickCount * 0.7;
-                this.level().addParticle(p2, this.getX() + Math.cos(a) * 0.36, this.getY() + 0.14, this.getZ() + Math.sin(a) * 0.36, 0.0, 0.01, 0.0);
-            } else if (effType == BeybladeCatalog.BeybladeType.STAMINA && this.tickCount % 3 == 0) {
-                double a = this.tickCount * 0.85 * (isLeftSpin() ? -1.0 : 1.0);
-                this.level().addParticle(p2, this.getX() + Math.cos(a) * 0.34, this.getY() + 0.15, this.getZ() + Math.sin(a) * 0.34, 0.0, 0.012, 0.0);
-            } else if (this.tickCount % 3 == 0) {
-                this.level().addParticle(p2, this.getX(), this.getY() + 0.16, this.getZ(), 0.0, 0.012, 0.0);
-            }
+        this.clientTrail[0] = new Vec3(this.getX(), this.getY() + 0.16, this.getZ());
+        if (this.clientTrailCount < TRAIL_CAPACITY) {
+            this.clientTrailCount++;
         }
     }
 
@@ -2692,16 +2570,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.stoppedTicks = 0;
             this.setDeltaMovement(this.getDeltaMovement().scale(0.18));
             showMoveCallout("💥 BURST FINISH!!", 0xFFFF4422, 46);
+            triggerVfxEvent(VFX_BURST);
             if (this.level() instanceof ServerLevel serverLevel) {
-                double bx = this.getX();
-                double by = this.getY() + 0.28;
-                double bz = this.getZ();
-                serverLevel.sendParticles(ParticleTypes.EXPLOSION, bx, by, bz, 2, 0.14, 0.10, 0.14, 0.0);
-                serverLevel.sendParticles(ParticleTypes.FLASH, bx, by + 0.1, bz, 1, 0.0, 0.0, 0.0, 0.0);
-                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, bx, by, bz, 26, 0.32, 0.25, 0.32, 0.24);
-                serverLevel.sendParticles(ParticleTypes.FLAME, bx, by, bz, 20, 0.28, 0.20, 0.28, 0.16);
-                serverLevel.sendParticles(ParticleTypes.CRIT, bx, by + 0.1, bz, 18, 0.30, 0.22, 0.30, 0.22);
-                serverLevel.sendParticles(ParticleTypes.CLOUD, bx, by, bz, 10, 0.22, 0.12, 0.22, 0.08);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 0.60f, 1.55f);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BREAK, SoundSource.NEUTRAL, 0.95f, 1.20f);
                 serverLevel.playSound(null, this.blockPosition(), SoundEvents.ANVIL_BREAK, SoundSource.NEUTRAL, 0.65f, 1.45f);
@@ -2785,6 +2655,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
         if (spinState == STATE_RECOIL) {
             return state.setAndContinue(ANIM_RECOIL);
+        }
+        if (getVfxEventType() == VFX_RIM_REBOUND && getClientVfxAge() < 7) {
+            return state.setAndContinue(ANIM_RIM_REBOUND);
+        }
+        if (isAwakenedActive() && getActiveCommand() != 0) {
+            return state.setAndContinue(ANIM_AWAKENED_OVERDRIVE);
         }
 
         // Real-time Timing State 3D GeckoLib Animations (Wind-Up Coil, Just-Parry Pop, Stagger Tilt!)
