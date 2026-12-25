@@ -192,6 +192,10 @@ def build_anime_attack_layer_cubes(spec: dict[str, Any], cube: Callable[..., dic
     elif key == "xcalibur_force_xtreme":
         _sculpt_xcalibur_sword(layer, cube, "xc", 3.24, 4.54, "layer_metal", "layer_accent", "eye_gem", reach=8.05, width=1.95)
     elif key == "xeno_xcalibur_magnum_impact":
+        smooth_ring(layer, cube, "xx_in", 12, 2.25, 3.85, y_bot, y_mid, "layer_primary", chamfer=False)
+        for ang in (90, 270):
+            curved_arc(layer, cube, f"xx_sh{ang}", ang - 28.0, 56.0, 3.55, 5.55, 3.40, 4.66, "layer_primary", segs=4, tilt_x=-7.0)
+            curved_arc(layer, cube, f"xx_tr{ang}", ang - 20.0, 40.0, 4.45, 5.95, 4.10, 4.92, "layer_accent", segs=3, tilt_x=-5.0)
         _sculpt_xcalibur_sword(layer, cube, "xx", 3.45, 4.88, "layer_metal", "layer_accent", "eye_gem", reach=8.55, width=2.20)
     elif key == "sieg_xcalibur_1_iron":
         _sculpt_xcalibur_sword(layer, cube, "sx", 3.45, 4.96, "layer_metal", "layer_edge", "eye_gem", reach=8.75, width=2.35)
@@ -200,8 +204,10 @@ def build_anime_attack_layer_cubes(spec: dict[str, Any], cube: Callable[..., dic
 
     # === 3. LONGINUS LINE (3 iconic LEFT-SPIN chrome metal dragon evolutions!) ===
     elif key == "lost_longinus_nine_spiral":
+        smooth_ring(layer, cube, "ll_in", 12, 2.15, 3.65, y_bot, y_mid, "layer_primary", chamfer=False)
         for ang in (0, 180):
             curved_arc(layer, cube, f"ll_lo{ang}", ang + 22.0, 74.0, 2.35, 5.15, y_bot, y_mid, "layer_primary", segs=4, tilt_x=-5.0)
+            curved_arc(layer, cube, f"ll_cr{ang}", ang - 48.0, 52.0, 3.85, 5.85, 3.82, 4.86, "layer_edge", segs=4, tilt_x=6.0)
             _sculpt_longinus_dragon(layer, cube, "ll", ang, 3.92, 4.90, "layer_metal", "layer_accent", "eye_gem")
     elif key == "nightmare_longinus_destroy":
         smooth_ring(layer, cube, "nl_r", 12, 2.15, 3.65, y_bot, y_mid, "layer_primary", chamfer=False)
@@ -214,7 +220,9 @@ def build_anime_attack_layer_cubes(spec: dict[str, Any], cube: Callable[..., dic
 
     # === 4. DEATHSCYTHER LINE (3 sweeping crescent moon Grim Reaper scythes!) ===
     elif key == "deathscyther_oval_accel":
+        smooth_ring(layer, cube, "ds_in", 12, 2.20, 3.75, y_bot, y_mid, "layer_primary", chamfer=False)
         for ang in (0, 180):
+            curved_arc(layer, cube, f"ds_rib{ang}", ang + 56.0, 48.0, 3.60, 5.20, 3.35, 4.35, "layer_accent", segs=3, tilt_x=-7.0)
             _sculpt_scythe(layer, cube, "ds", ang, 3.22, 4.50, "layer_primary", "layer_accent", "layer_edge")
     elif key == "dark_deathscyther_force_jaggy":
         smooth_ring(layer, cube, "dd_r", 12, 2.25, 3.85, y_bot, y_mid, "layer_primary", chamfer=False)

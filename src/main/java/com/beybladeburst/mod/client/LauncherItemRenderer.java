@@ -133,6 +133,11 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             float pivZ = sword ? 1.062f : 0.575f;
             poseStack.translate(pivX, pivY, pivZ);
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0f));
+            if (chargeTicks > 0) {
+                float pull3p = Math.min(1.0f, chargeTicks / 36.0f);
+                float j3p = (chargeTicks >= 33 && chargeTicks <= 41) ? (float) Math.sin(chargeTicks * 2.8) * 0.012f : 0.0f;
+                poseStack.translate(j3p, 0.0f, 0.06f * pull3p);
+            }
             poseStack.translate(-pivX, -pivY, -pivZ);
         }
 

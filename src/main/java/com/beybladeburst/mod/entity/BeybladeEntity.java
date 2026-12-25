@@ -133,6 +133,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private static final RawAnimation ANIM_SPIN_RIGHT = RawAnimation.begin().then("animation.beyblade.spin_right", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_SPIN_LEFT = RawAnimation.begin().then("animation.beyblade.spin_left", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_WOBBLE = RawAnimation.begin().then("animation.beyblade.wobble", Animation.LoopType.LOOP);
+    private static final RawAnimation ANIM_WOBBLE_LEFT = RawAnimation.begin().then("animation.beyblade.wobble_left", Animation.LoopType.LOOP);
     private static final RawAnimation ANIM_RECOIL = RawAnimation.begin().then("animation.beyblade.hit_recoil", Animation.LoopType.PLAY_ONCE);
     private static final RawAnimation ANIM_BURST = RawAnimation.begin().then("animation.beyblade.burst_split", Animation.LoopType.HOLD_ON_LAST_FRAME);
     private static final RawAnimation ANIM_STOP = RawAnimation.begin().then("animation.beyblade.stop", Animation.LoopType.HOLD_ON_LAST_FRAME);
@@ -709,8 +710,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             int active = (skill != null ? skill.activeTicks() : 14) + (skill != null ? 7 : 0);
             float cost = skill != null ? skill.staminaCost() : 9.0f;
             float gain = skill != null ? skill.staminaGain() : 0.0f;
-            float baseDash = skill != null ? skill.dashSpeed() : (0.33f + spec.attack() * 0.012f);
-            float speed = baseDash * (0.86f + spec.speed() * 0.020f);
+            float baseDash = skill != null ? skill.dashSpeed() : (0.33f + effectiveAttack() * 0.012f);
+            float speed = baseDash * (0.86f + effectiveSpeed() * 0.020f);
 
             boolean awakened = skill != null && this.entityData.get(DATA_RESONANCE) >= 100.0f;
             if (awakened) {
@@ -815,7 +816,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             this.knockbackTicks = 0;
 
             // Refill Defense Shield on guard activation & tighten burst lock on BAHAMUT_LOCK!
-            float nextShield = Math.min(100.0f, this.entityData.get(DATA_DEFENSE_SHIELD) + (awakenedDef ? 55.0f : (spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 34.0f : 22.0f)));
+            float nextShield = Math.min(100.0f, this.entityData.get(DATA_DEFENSE_SHIELD) + (awakenedDef ? 55.0f : (getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 34.0f : 22.0f)));
             this.entityData.set(DATA_DEFENSE_SHIELD, nextShield);
             if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.BAHAMUT_LOCK) {
                 float healHp = this.maxHealth * (awakenedDef ? 0.24f : 0.18f);
@@ -841,9 +842,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         } else if (cmd == BeybladeCommandPayload.CMD_EVADE) {
             double innerR = BeystadiumBlock.getInnerDishRadius(this.level(), stadiumPos);
             boolean ridgeRecovery = this.knockbackTicks > 0 && dist > innerR * 0.64;
-            int baseEvadeCd = Math.max(26, 36 - (spec.speed() / 2));
+            int baseEvadeCd = Math.max(26, 36 - (effectiveSpeed() / 2));
             int evadeCd = isAiBot() ? Math.round(baseEvadeCd * 1.35f) : baseEvadeCd;
-            double evadeBurst = (ridgeRecovery ? 0.34 : 0.26) + spec.speed() * 0.015;
+            double evadeBurst = (ridgeRecovery ? 0.34 : 0.26) + effectiveSpeed() * 0.015;
             this.activeSkill = null;
             this.entityData.set(DATA_ACTIVE_CMD, (int) BeybladeCommandPayload.CMD_EVADE);
             this.entityData.set(DATA_ACTIVE_SKILL, -1);
@@ -1235,7 +1236,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 this.setOnGround(true);
             }
 
-            double spinSign = spec.leftSpin() ? -1.0 : 1.0;
+            double spinSign = isLeftSpin() ? -1.0 : 1.0;
             if (dist < 0.06) {
                 double ang = this.spinTicks * 0.25 * spinSign;
                 dx = Math.cos(ang) * 0.08;
@@ -1349,7 +1350,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                             Vec3 toKing = new Vec3(king.getX() - this.getX(), 0.0, king.getZ() - this.getZ());
                             double kDist = toKing.length();
                             if (kDist > 0.25) {
-                                double lunge = 0.032 + spec.speed() * 0.0018;
+                                double lunge = 0.032 + effectiveSpeed() * 0.0018;
                                 vel = vel.add(toKing.x / kDist * lunge, 0.0, toKing.z / kDist * lunge);
                             }
                         }
@@ -1361,7 +1362,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
                     double baseRadius = innerDishRadius * (0.10 + 0.62 * spinRatio);
                     double flowerWave = spinRatio > 0.28
-                            ? Math.sin(this.spinTicks * (0.10 + spec.speed() * 0.008)) * (innerDishRadius * 0.21 * spinRatio)
+                            ? Math.sin(this.spinTicks * (0.10 + effectiveSpeed() * 0.008)) * (innerDishRadius * 0.21 * spinRatio)
                             : 0.0;
                     double targetRadius = Math.max(0.12, Math.min(innerDishRadius - 0.35, baseRadius + flowerWave));
 
@@ -1466,9 +1467,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             }
         } else if (this.onGround() && stamina > 40.0f && (state == STATE_SPIN || state == STATE_LAUNCH)) {
             double speed = Math.hypot(vel.x, vel.z);
-            double targetSpeed = 0.09 + spec.speed() * 0.012;
+            double targetSpeed = 0.09 + effectiveSpeed() * 0.012;
             if (speed > 0.01) {
-                double turn = spec.leftSpin() ? 0.14 : -0.14;
+                double turn = isLeftSpin() ? 0.14 : -0.14;
                 double cos = Math.cos(turn);
                 double sin = Math.sin(turn);
                 double nx = vel.x * cos - vel.z * sin;
@@ -1770,8 +1771,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         if (foe.awakenedStrikeActive) {
             foeOffense *= 1.35;
         }
-        double selfDefense = computeDefenseKnockMult(selfSpec, selfCmd, this.activeSkill);
-        double foeDefense = computeDefenseKnockMult(foeSpec, foeCmd, foe.activeSkill);
+        double selfDefense = computeDefenseKnockMult(this.getEffectiveType(), selfCmd, this.activeSkill);
+        double foeDefense = computeDefenseKnockMult(foe.getEffectiveType(), foeCmd, foe.activeSkill);
 
         // Build Resonance on every clash!
         this.addResonance(14.0f);
@@ -1881,7 +1882,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             if (this.awakenedStrikeActive) {
                 selfOffense *= 1.28;
             }
-            if (selfSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
+            if (this.getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE) {
                 this.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, this.entityData.get(DATA_DEFENSE_SHIELD) + (selfJustParry ? 24.0f : 15.0f)));
             }
             applyDefenseParryBonus(this, foe);
@@ -1901,7 +1902,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             if (foe.awakenedStrikeActive) {
                 foeOffense *= 1.28;
             }
-            if (foeSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE) {
+            if (foe.getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE) {
                 foe.entityData.set(DATA_DEFENSE_SHIELD, Math.min(100.0f, foe.entityData.get(DATA_DEFENSE_SHIELD) + (foeJustParry ? 24.0f : 15.0f)));
             }
             applyDefenseParryBonus(foe, this);
@@ -1923,11 +1924,17 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             float siphon = oppositeSpin ? 9.0f : 4.5f;
             this.entityData.set(DATA_STAMINA, Math.min(this.maxStamina, this.entityData.get(DATA_STAMINA) + siphon));
             foe.entityData.set(DATA_STAMINA, Math.max(5.0f, foe.entityData.get(DATA_STAMINA) - siphon * 0.55f));
+            if (oppositeSpin) {
+                this.triggerVfxEvent(VFX_SPIN_STEAL);
+            }
         }
         if (foe.getEffectiveType() == BeybladeCatalog.BeybladeType.STAMINA && selfRatioNow > foeRatioNow) {
             float siphon = oppositeSpin ? 9.0f : 4.5f;
             foe.entityData.set(DATA_STAMINA, Math.min(foe.maxStamina, foe.entityData.get(DATA_STAMINA) + siphon));
             this.entityData.set(DATA_STAMINA, Math.max(5.0f, this.entityData.get(DATA_STAMINA) - siphon * 0.55f));
+            if (oppositeSpin) {
+                foe.triggerVfxEvent(VFX_SPIN_STEAL);
+            }
         }
 
         // CENTER-STEAL CHALLENGE MOMENTUM: Contenders challenging the Center King pack +16% shove to contest the throne!
@@ -1952,8 +1959,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
         this.setDeltaMovement(dir.scale(knockSelf).add(0.0, selfLift, 0.0));
         foe.setDeltaMovement(dir.scale(-knockFoe).add(0.0, foeLift, 0.0));
-        this.knockbackTicks = (selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed) ? 3 : (selfSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 12 : 20);
-        foe.knockbackTicks = (foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed) ? 3 : (foeSpec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 12 : 20);
+        this.knockbackTicks = (selfCmd == BeybladeCommandPayload.CMD_DEFEND && !selfGuardCrushed) ? 3 : (this.getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 12 : 20);
+        foe.knockbackTicks = (foeCmd == BeybladeCommandPayload.CMD_DEFEND && !foeGuardCrushed) ? 3 : (foe.getEffectiveType() == BeybladeCatalog.BeybladeType.DEFENSE ? 12 : 20);
 
         // 2-tick dramatic anime Hit-Stop freeze on massive collisions, Just Parries & Counter Hits!
         if (clashLock || selfGuardCrushed || foeGuardCrushed || selfJustParry || foeJustParry || selfCounterHit || foeCounterHit || selfOffense >= 2.0 || foeOffense >= 2.0) {
@@ -2201,7 +2208,7 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     }
 
     private static double computeDefenseKnockMult(
-            BeybladeCatalog.BeybladeSpec spec,
+            BeybladeCatalog.BeybladeType effType,
             int cmd,
             BeybladeCatalog.BeybladeSkill skill
     ) {
@@ -2215,9 +2222,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                     default -> 0.22;
                 };
             }
-            return spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.16 : 0.22;
+            return effType == BeybladeCatalog.BeybladeType.DEFENSE ? 0.16 : 0.22;
         }
-        return spec.type() == BeybladeCatalog.BeybladeType.DEFENSE ? 0.68 : 1.0;
+        return effType == BeybladeCatalog.BeybladeType.DEFENSE ? 0.68 : 1.0;
     }
 
     private static double computeClashLift(BeybladeCatalog.BeybladeSkill skill, int cmd) {
@@ -2626,40 +2633,53 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     private PlayState animationPredicate(AnimationState<BeybladeEntity> state) {
         int spinState = getSpinState();
+        float maxSta = Math.max(1.0f, getMaxStamina());
+        float rpmRatio = Math.max(0.0f, Math.min(1.0f, getStamina() / maxSta));
+
         if (spinState == STATE_BURST) {
+            state.getController().setAnimationSpeed(1.0);
             return state.setAndContinue(ANIM_BURST);
         }
         if (spinState == STATE_STOP) {
+            state.getController().setAnimationSpeed(1.0);
             return state.setAndContinue(ANIM_STOP);
         }
         if (spinState == STATE_LAUNCH) {
+            state.getController().setAnimationSpeed(1.15);
             return state.setAndContinue(ANIM_LAUNCH);
         }
         if (spinState == STATE_RECOIL) {
+            state.getController().setAnimationSpeed(1.0);
             return state.setAndContinue(ANIM_RECOIL);
         }
         if (getVfxEventType() == VFX_RIM_REBOUND && getClientVfxAge() < 7) {
+            state.getController().setAnimationSpeed(1.15);
             return state.setAndContinue(ANIM_RIM_REBOUND);
         }
         if (isAwakenedActive() && getActiveCommand() != 0) {
+            state.getController().setAnimationSpeed(2.10);
             return state.setAndContinue(ANIM_AWAKENED_OVERDRIVE);
         }
 
         // Real-time Timing State 3D GeckoLib Animations (Wind-Up Coil, Just-Parry Pop, Stagger Tilt!)
         int timing = getTimingState();
         if (timing == TIMING_STAGGER) {
+            state.getController().setAnimationSpeed(0.85);
             return state.setAndContinue(ANIM_STAGGER_TILT);
         }
         if (timing == TIMING_WINDUP) {
+            state.getController().setAnimationSpeed(1.35);
             return state.setAndContinue(ANIM_WINDUP_COIL);
         }
         if (timing == TIMING_JUST_GUARD) {
+            state.getController().setAnimationSpeed(1.0);
             return state.setAndContinue(ANIM_JUST_PARRY);
         }
 
         // Play the matching 3D GeckoLib anime animation whenever an Attack / Defense / Stamina / Balance Skill is active!
         int activeCmd = getActiveCommand();
         if (activeCmd == BeybladeCommandPayload.CMD_DEFEND) {
+            state.getController().setAnimationSpeed(1.25);
             int idx = getActiveSkillIndex();
             BeybladeCatalog.BeybladeSkill defSkill = idx >= 0 ? getSpec().getDefendSkill(idx) : null;
             if (defSkill != null) {
@@ -2677,9 +2697,11 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return state.setAndContinue(ANIM_SKILL_DEFEND);
         }
         if (activeCmd == BeybladeCommandPayload.CMD_EVADE) {
+            state.getController().setAnimationSpeed(1.55);
             return state.setAndContinue(ANIM_SKILL_EVADE);
         }
         if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
+            state.getController().setAnimationSpeed(1.85);
             int idx = getActiveSkillIndex();
             BeybladeCatalog.BeybladeSkill skill = idx >= 0 ? getSpec().getAttackSkill(idx) : null;
             if (getSpec().type() == BeybladeCatalog.BeybladeType.BALANCE && idx == 2) {
@@ -2702,11 +2724,17 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return state.setAndContinue(ANIM_SKILL_RUSH);
         }
 
-        return switch (spinState) {
-            case STATE_SPIN -> state.setAndContinue(isLeftSpin() ? ANIM_SPIN_LEFT : ANIM_SPIN_RIGHT);
-            case STATE_WOBBLE -> state.setAndContinue(ANIM_WOBBLE);
-            default -> state.setAndContinue(ANIM_IDLE);
-        };
+        // Dynamic live-RPM visual spin deceleration: blazing fast at full stamina, slowing naturally as spin drains!
+        if (spinState == STATE_SPIN) {
+            state.getController().setAnimationSpeed(0.55 + 1.00 * rpmRatio);
+            return state.setAndContinue(isLeftSpin() ? ANIM_SPIN_LEFT : ANIM_SPIN_RIGHT);
+        }
+        if (spinState == STATE_WOBBLE) {
+            state.getController().setAnimationSpeed(0.45 + 0.45 * Math.min(1.0f, rpmRatio * 4.0f));
+            return state.setAndContinue(isLeftSpin() ? ANIM_WOBBLE_LEFT : ANIM_WOBBLE);
+        }
+        state.getController().setAnimationSpeed(1.0);
+        return state.setAndContinue(ANIM_IDLE);
     }
 
     @Override
