@@ -47,12 +47,20 @@ public class BeybladeEntityRenderer extends GeoEntityRenderer<BeybladeEntity> {
         super.preRender(poseStack, entity, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
 
         int st = entity.getSpinState();
-        if (st != BeybladeEntity.STATE_BURST && st != BeybladeEntity.STATE_STOP && st != BeybladeEntity.STATE_IDLE) {
+        if (!entity.isFinishedState() && st != BeybladeEntity.STATE_IDLE) {
             float leanX = entity.getClientLeanX();
             float leanZ = entity.getClientLeanZ();
             if (Math.abs(leanX) > 0.1f || Math.abs(leanZ) > 0.1f) {
                 poseStack.mulPose(Axis.XP.rotationDegrees(leanX));
                 poseStack.mulPose(Axis.ZP.rotationDegrees(leanZ));
+            }
+            // Progressive low-stamina gyroscopic tipping wobble as spin drains below 32%!
+            if (st == BeybladeEntity.STATE_WOBBLE) {
+                float rpm = Mth.clamp(entity.getStamina() / Math.max(1.0f, entity.getMaxStamina()), 0.0f, 0.32f);
+                float tip = (1.0f - rpm / 0.32f) * 26.0f;
+                float phase = (entity.tickCount + partialTick) * (0.28f + 0.40f * (rpm / 0.32f)) * (entity.isLeftSpin() ? -1.0f : 1.0f);
+                poseStack.mulPose(Axis.XP.rotationDegrees(Mth.cos(phase) * tip));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(phase) * tip));
             }
         }
 
@@ -110,32 +118,34 @@ public class BeybladeEntityRenderer extends GeoEntityRenderer<BeybladeEntity> {
         Matrix4f mat = poseStack.last().pose();
         Quaternionf camRot = this.entityRenderDispatcher.cameraOrientation();
 
-        // 1. Catmull-Rom Spline-Subdivided Scrolling-UV 3D Energy Ribbon Trail (Outer Glow + White-Hot Core!)
+        // 1. Catmull-Rom Spline-Subdivided Scrolling-UV 3D Energy Ribbon Trail (fades out as low stamina loses spin; streaks during Ring-Out flight!)
         double curX = Mth.lerp(partialTick, entity.xo, entity.getX());
         double curY = Mth.lerp(partialTick, entity.yo, entity.getY());
         double curZ = Mth.lerp(partialTick, entity.zo, entity.getZ());
-        if (entity.getClientTrailCount() >= 2 && state != BeybladeEntity.STATE_BURST && state != BeybladeEntity.STATE_STOP) {
-            boolean boostRibbon = activeCmd == BeybladeCommandPayload.CMD_ATTACK || awakened;
+        boolean ringOutAir = state == BeybladeEntity.STATE_RINGOUT && !entity.onGround();
+        if (entity.getClientTrailCount() >= 2 && (ringOutAir || (!entity.isFinishedState() && (spinRatio > 0.12f || activeCmd != 0)))) {
+            boolean boostRibbon = activeCmd == BeybladeCommandPayload.CMD_ATTACK || awakened || ringOutAir;
             boolean evadeRibbon = activeCmd == BeybladeCommandPayload.CMD_EVADE;
-            float baseWidth = boostRibbon ? 0.30f : (evadeRibbon ? 0.22f : 0.14f + 0.09f * spinRatio);
-            float alphaScale = boostRibbon ? 0.92f : (evadeRibbon ? 0.78f : 0.56f * spinRatio);
-            float rr1 = evadeRibbon ? 0.35f : (awakened ? 1.0f : r1);
-            float gg1 = evadeRibbon ? 1.0f : (awakened ? 0.86f : g1);
-            float bb1 = evadeRibbon ? 0.60f : (awakened ? 0.28f : b1);
+            float lowFade = ringOutAir ? 1.0f : Mth.clamp(spinRatio / 0.32f, 0.15f, 1.0f);
+            float baseWidth = (boostRibbon ? 0.30f : (evadeRibbon ? 0.22f : 0.14f + 0.09f * spinRatio)) * (activeCmd != 0 || ringOutAir ? 1.0f : lowFade);
+            float alphaScale = (boostRibbon ? 0.92f : (evadeRibbon ? 0.78f : 0.56f * spinRatio)) * (activeCmd != 0 || ringOutAir ? 1.0f : lowFade);
+            float rr1 = ringOutAir ? 1.0f : (evadeRibbon ? 0.35f : (awakened ? 1.0f : r1));
+            float gg1 = ringOutAir ? 0.36f : (evadeRibbon ? 1.0f : (awakened ? 0.86f : g1));
+            float bb1 = ringOutAir ? 0.22f : (evadeRibbon ? 0.60f : (awakened ? 0.28f : b1));
             renderScrollingSplineRibbon(mat, bufferSource.getBuffer(BeyVfxRenderTypes.ENERGY_RIBBON),
                     entity, curX, curY, curZ, time, rr1, gg1, bb1, r2, g2, b2, baseWidth, alphaScale);
         }
 
-        // 2. Feathered Spinning 3D Velocity Aura Disc & Scrolling Anime Energy Blades
-        if (state == BeybladeEntity.STATE_SPIN || state == BeybladeEntity.STATE_LAUNCH || state == BeybladeEntity.STATE_RECOIL || activeCmd != 0) {
-            float discAlpha = activeCmd != 0 ? 0.68f : 0.26f + 0.30f * spinRatio;
+        // 2. Feathered Spinning 3D Velocity Aura Disc & Scrolling Anime Energy Blades (fades naturally as spin dies!)
+        if ((state == BeybladeEntity.STATE_SPIN || state == BeybladeEntity.STATE_LAUNCH || state == BeybladeEntity.STATE_RECOIL || activeCmd != 0) && !entity.isFinishedState()) {
+            float discAlpha = activeCmd != 0 ? 0.68f : (0.12f + 0.44f * spinRatio * spinRatio);
             if (discAlpha > 0.06f) {
                 renderSpinAuraDisc(mat, bufferSource, time, spinDir, spinRatio, activeCmd != 0, awakened, r1, g1, b1, r2, g2, b2, discAlpha);
             }
         }
 
         // 3. Textured 3D Skill Geometry Overlays (Attack Slash/Dragon Vortex/Lightning, Hexagonal Shield Dome, Evade Wake)
-        if (state != BeybladeEntity.STATE_BURST && state != BeybladeEntity.STATE_STOP) {
+        if (!entity.isFinishedState()) {
             if (activeCmd == BeybladeCommandPayload.CMD_ATTACK) {
                 BeybladeCatalog.BeybladeSkill sk = spec.getAttackSkill(Math.max(0, entity.getActiveSkillIndex()));
                 BeybladeCatalog.SkillStyle style = sk != null ? sk.style() : BeybladeCatalog.SkillStyle.RUSH_LAUNCH;

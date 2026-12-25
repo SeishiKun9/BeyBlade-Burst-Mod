@@ -363,7 +363,7 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 List<BeybladeEntity> active = level.getEntitiesOfClass(
                         BeybladeEntity.class,
                         getArenaBox(level, centerPos),
-                        b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                        b -> b.isAlive() && !b.isFinishedState()
                 );
                 if (!active.isEmpty()) {
                     for (BeybladeEntity bey : active) {
@@ -391,7 +391,7 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 List<BeybladeEntity> active = level.getEntitiesOfClass(
                         BeybladeEntity.class,
                         getArenaBox(level, centerPos),
-                        b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                        b -> b.isAlive() && !b.isFinishedState()
                 );
                 long botCount = active.stream().filter(BeybladeEntity::isAiBot).count();
                 if (!brawlArena && botCount > 0 && active.size() == 1) {
@@ -451,7 +451,7 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                 List<BeybladeEntity> pvpActive = level.getEntitiesOfClass(
                         BeybladeEntity.class,
                         getArenaBox(level, centerPos),
-                        b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                        b -> b.isAlive() && !b.isFinishedState()
                 );
                 boolean hasPlayerBey = pvpActive.stream().anyMatch(b -> !b.isAiBot());
                 if (hasPlayerBey) {

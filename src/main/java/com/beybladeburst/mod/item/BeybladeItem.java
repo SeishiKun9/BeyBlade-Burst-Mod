@@ -125,7 +125,7 @@ public class BeybladeItem extends Item {
             activeInStadium = level.getEntitiesOfClass(
                     BeybladeEntity.class,
                     BeystadiumBlock.getArenaBox(level, stadiumPos),
-                    b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                    b -> b.isAlive() && !b.isFinishedState()
             );
 
             if (mode == BeystadiumBlock.StadiumMode.PVP) {

@@ -67,9 +67,7 @@ public final class BladerBattleController {
         return mc.level.getEntitiesOfClass(
                 BeybladeEntity.class,
                 BeystadiumBlock.getArenaBox(mc.level, pos),
-                b -> b != ownBey && b.isAlive()
-                        && b.getSpinState() != BeybladeEntity.STATE_STOP
-                        && b.getSpinState() != BeybladeEntity.STATE_BURST
+                b -> b != ownBey && b.isAlive() && !b.isFinishedState()
         );
     }
 
@@ -278,8 +276,7 @@ public final class BladerBattleController {
                 List<BeybladeEntity> finished = mc.level.getEntitiesOfClass(
                         BeybladeEntity.class,
                         player.getBoundingBox().inflate(18.0),
-                        b -> b.isAlive() && !b.getCalloutText().isEmpty()
-                                && (b.getSpinState() == BeybladeEntity.STATE_BURST || b.getSpinState() == BeybladeEntity.STATE_STOP)
+                        b -> b.isAlive() && !b.getCalloutText().isEmpty() && b.isFinishedState()
                 );
                 if (!finished.isEmpty()) {
                     BeybladeEntity fin = finished.getFirst();

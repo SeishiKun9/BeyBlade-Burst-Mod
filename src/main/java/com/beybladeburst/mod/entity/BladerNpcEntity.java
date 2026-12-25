@@ -242,7 +242,7 @@ public class BladerNpcEntity extends PathfinderMob {
         List<BeybladeEntity> active = this.level().getEntitiesOfClass(
                 BeybladeEntity.class,
                 BeystadiumBlock.getArenaBox(this.level(), this.homeStadiumPos),
-                b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                b -> b.isAlive() && !b.isFinishedState()
         );
 
         BeybladeEntity ownBey = null;
@@ -353,7 +353,7 @@ public class BladerNpcEntity extends PathfinderMob {
                     List<BeybladeEntity> active = this.level().getEntitiesOfClass(
                             BeybladeEntity.class,
                             BeystadiumBlock.getArenaBox(this.level(), this.homeStadiumPos),
-                            b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                            b -> b.isAlive() && !b.isFinishedState()
                     );
                     boolean playerSpinning = active.stream().anyMatch(b -> !b.isAiBot());
                     if (!playerSpinning) {
@@ -375,7 +375,7 @@ public class BladerNpcEntity extends PathfinderMob {
                     List<BeybladeEntity> active = this.level().getEntitiesOfClass(
                             BeybladeEntity.class,
                             BeystadiumBlock.getArenaBox(this.level(), this.homeStadiumPos),
-                            b -> b.isAlive() && b.getSpinState() != BeybladeEntity.STATE_BURST && b.getSpinState() != BeybladeEntity.STATE_STOP
+                            b -> b.isAlive() && !b.isFinishedState()
                     );
                     player.displayClientMessage(
                             Component.literal("★ " + npcName + ": \"Jump into this 6-Player Brawl against my "
