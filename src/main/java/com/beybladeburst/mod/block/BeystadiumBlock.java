@@ -403,6 +403,15 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                     );
                     return InteractionResult.CONSUME;
                 }
+                if (level.getBlockEntity(centerPos) instanceof BeystadiumBlockEntity stBe
+                        && stBe.isLaunchBlocked(level, this)) {
+                    player.displayClientMessage(
+                            Component.literal("Battle already in progress! Wait until the match is over before adding more Bladers!")
+                                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                            true
+                    );
+                    return InteractionResult.CONSUME;
+                }
                 int maxBots = brawlArena ? (maxPlayers - 1) : 1;
                 if (botCount >= maxBots || active.size() >= maxPlayers) {
                     player.displayClientMessage(
@@ -437,6 +446,9 @@ public class BeystadiumBlock extends Block implements EntityBlock {
                     bot.setPos(sx, sy, sz);
                     bot.initializeBotLaunch(botSpec, new Vec3(tx * spd, -0.05, tz * spd), botName);
                     level.addFreshEntity(bot);
+                    if (level.getBlockEntity(centerPos) instanceof BeystadiumBlockEntity stBe) {
+                        stBe.onBeybladeEntered(level, this, active.size() + 1);
+                    }
                     level.playSound(null, centerPos, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.85f, 1.35f);
                     String slotsTag = brawlArena ? (" [" + (active.size() + 1) + "/" + maxPlayers + "]") : "";
                     bot.announceNearby(Component.literal(

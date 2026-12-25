@@ -22,6 +22,7 @@ public class BeystadiumBlockEntity extends BlockEntity {
     public static final int TARGET_POINTS = 3;
     public static final double CENTER_CLAIM_RADIUS = 0.88;
     public static final double CENTER_KEEP_RADIUS = 0.98;
+    public static final long BRAWL_STAGING_TICKS = 60L; // 3.0s launch-in window after 2nd Blader enters Brawl
 
     private String bladerA = "";
     private int scoreA = 0;
@@ -35,6 +36,11 @@ public class BeystadiumBlockEntity extends BlockEntity {
     private String centerKingLabel = "";
     private long lastCenterResolveTick = -1L;
     private long lastRoundFinishTick = -100L;
+
+    // Runtime authoritative match lock: once a battle starts, NO Beyblade may launch/relaunch until the match finishes!
+    private boolean battleLocked = false;
+    private long stagingStartTick = -1L;
+    private long matchCooldownUntilTick = -1L;
 
     public record MatchScoreResult(String summary, boolean matchWon, String championName) {}
 
@@ -56,7 +62,91 @@ public class BeystadiumBlockEntity extends BlockEntity {
         this.scoreB = 0;
         this.centerKingUuid = null;
         this.centerKingLabel = "";
+        unlockBattle();
         setChanged();
+    }
+
+    public void unlockBattle() {
+        this.battleLocked = false;
+        this.stagingStartTick = -1L;
+        this.matchCooldownUntilTick = -1L;
+    }
+
+    public void lockBattleImmediate() {
+        this.battleLocked = true;
+        this.stagingStartTick = -1L;
+    }
+
+    public void markMatchConcluding(Level level) {
+        this.battleLocked = true;
+        this.stagingStartTick = -1L;
+        if (level != null) {
+            this.matchCooldownUntilTick = Math.max(this.matchCooldownUntilTick, level.getGameTime() + 40L);
+        }
+    }
+
+    public void onBeybladeEntered(Level level, BeystadiumBlock stadium, int activeCountAfter) {
+        if (level == null || level.isClientSide || stadium == null) {
+            return;
+        }
+        if (activeCountAfter >= stadium.getMaxPlayers()) {
+            this.battleLocked = true;
+            this.stagingStartTick = -1L;
+        } else if (activeCountAfter >= 2 && this.stagingStartTick < 0L) {
+            this.stagingStartTick = level.getGameTime();
+        }
+    }
+
+    public boolean isLaunchBlocked(Level level, BeystadiumBlock stadium) {
+        syncBattleLock(level, stadium);
+        return this.battleLocked;
+    }
+
+    public void syncBattleLock(Level level, BeystadiumBlock stadium) {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        long now = level.getGameTime();
+        List<BeybladeEntity> allInArena = level.getEntitiesOfClass(
+                BeybladeEntity.class,
+                BeystadiumBlock.getArenaBox(level, this.worldPosition),
+                BeybladeEntity::isAlive
+        );
+        if (allInArena.isEmpty()) {
+            if (now >= this.matchCooldownUntilTick) {
+                this.battleLocked = false;
+                this.stagingStartTick = -1L;
+            }
+            return;
+        }
+        if (this.battleLocked) {
+            return;
+        }
+        int activeCount = 0;
+        for (BeybladeEntity b : allInArena) {
+            if (!b.isFinishedState()) {
+                activeCount++;
+            }
+        }
+        if (stadium != null && activeCount >= stadium.getMaxPlayers()) {
+            this.battleLocked = true;
+            this.stagingStartTick = -1L;
+            return;
+        }
+        if (activeCount >= 2) {
+            if (this.stagingStartTick < 0L) {
+                this.stagingStartTick = now;
+            } else if (now - this.stagingStartTick >= BRAWL_STAGING_TICKS) {
+                this.battleLocked = true;
+                this.stagingStartTick = -1L;
+            }
+        } else if (allInArena.size() > activeCount) {
+            // A finished Beyblade is still wrapping up its Burst/Stop animation in the stadium
+            this.battleLocked = true;
+            this.stagingStartTick = -1L;
+        } else {
+            this.stagingStartTick = -1L;
+        }
     }
 
     public UUID getCenterKingUuid() {
@@ -86,6 +176,7 @@ public class BeystadiumBlockEntity extends BlockEntity {
             return;
         }
         lastCenterResolveTick = now;
+        syncBattleLock(level, BeystadiumBlock.getStadiumAt(level, this.worldPosition));
 
         if (activeBeys.isEmpty()) {
             this.centerKingUuid = null;

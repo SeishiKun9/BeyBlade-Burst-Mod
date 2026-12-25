@@ -273,6 +273,13 @@ public class BladerNpcEntity extends PathfinderMob {
             return;
         }
 
+        // Strict match lock: once a battle has begun on this stadium, wait until the match finishes before relaunching!
+        if (this.level().getBlockEntity(this.homeStadiumPos) instanceof BeystadiumBlockEntity stBe
+                && stBe.isLaunchBlocked(this.level(), stadium)) {
+            this.battleCooldown = 15 + this.random.nextInt(25);
+            return;
+        }
+
         if (active.size() >= stadium.getMaxPlayers()) {
             this.battleCooldown = 30;
             return;
@@ -314,6 +321,9 @@ public class BladerNpcEntity extends PathfinderMob {
         bey.setPos(sx, sy, sz);
         bey.initializeNpcLaunch(spec, new Vec3(tx * spd, -0.05, tz * spd), label, this.getUUID());
         this.level().addFreshEntity(bey);
+        if (this.level().getBlockEntity(this.homeStadiumPos) instanceof BeystadiumBlockEntity stBe) {
+            stBe.onBeybladeEntered(this.level(), stadium, existingCount + 1);
+        }
         this.swing(InteractionHand.MAIN_HAND);
         equipBladerGear(false);
         this.battleCooldown = 90 + this.random.nextInt(40);
@@ -361,6 +371,9 @@ public class BladerNpcEntity extends PathfinderMob {
                             if (b.isAiBot() && !b.isOwnedBy(this.getUUID())) {
                                 b.discard();
                             }
+                        }
+                        if (this.level().getBlockEntity(this.homeStadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                            stBe.unlockBattle();
                         }
                     }
                     this.pausedTicks = 0;

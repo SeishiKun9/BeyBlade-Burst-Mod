@@ -1656,6 +1656,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 .toList();
 
         if (isBrawl && remaining.size() >= 2) {
+            if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                stBe.lockBattleImmediate();
+            }
             announceNearby(Component.literal(
                     "[BRAWL] ⚖ " + tieReason + "! " + labelA + " & " + labelB
                             + " eliminated SIMULTANEOUSLY! (" + remaining.size() + " Bladers remain!)"
@@ -1663,6 +1666,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
             return;
         }
         if (isBrawl && remaining.size() == 1) {
+            if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                stBe.markMatchConcluding(this.level());
+            }
             BeybladeEntity champ = remaining.getFirst();
             String champLabel = champ.getOwnerName() + "'s " + champ.getSpec().displayName();
             announceNearby(Component.literal(
@@ -1683,9 +1689,12 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 (isBrawl ? "[BRAWL] " : "[PVP] ") + "⚖ SIMULTANEOUS FINISH (" + tieReason + ") — DRAW / TIE! "
                         + labelA + " vs " + labelB + " (0 pts — REMATCH!)"
         ).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
-        if (!isBrawl && stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
-            String scoreLine = stBe.recordTie(this.ownerName, rival != null ? rival.ownerName : "Blader 2");
-            announceNearby(Component.literal("▸ " + scoreLine).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+            stBe.markMatchConcluding(this.level());
+            if (!isBrawl) {
+                String scoreLine = stBe.recordTie(this.ownerName, rival != null ? rival.ownerName : "Blader 2");
+                announceNearby(Component.literal("▸ " + scoreLine).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            }
         }
     }
 
@@ -1710,6 +1719,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
             // Multi-Blader Brawl: eliminate one by one until ONLY 1 Brawl Champion stands!
             if (remaining.size() > 1) {
+                if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                    stBe.lockBattleImmediate();
+                }
                 String killerLabel = lastAttackerLabel != null ? lastAttackerLabel : "The Arena";
                 announceNearby(Component.literal(
                         "[BRAWL] " + finishTitle + "! " + selfLabel + " ELIMINATED by " + killerLabel
@@ -1776,6 +1788,9 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                         sl.playSound(null, stadiumPos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
                     }
                 }
+            }
+            if (stadiumPos != null && this.level().getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                stBe.markMatchConcluding(this.level());
             }
             if (winner != null) {
                 winner.finishAfterVictory();

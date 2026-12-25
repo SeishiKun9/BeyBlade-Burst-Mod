@@ -1,6 +1,7 @@
 package com.beybladeburst.mod.item;
 
 import com.beybladeburst.mod.block.BeystadiumBlock;
+import com.beybladeburst.mod.block.BeystadiumBlockEntity;
 import com.beybladeburst.mod.entity.BeybladeEntity;
 import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModEntities;
@@ -130,6 +131,16 @@ public class BeybladeItem extends Item {
 
             if (mode == BeystadiumBlock.StadiumMode.PVP) {
                 int maxPlayers = stadium != null ? stadium.getMaxPlayers() : 2;
+                String arenaLabel = (stadium != null && stadium.isBrawlArena()) ? "6-Player Brawl Stadium" : "PVP Stadium";
+                if (level.getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe
+                        && stBe.isLaunchBlocked(level, stadium)) {
+                    player.displayClientMessage(
+                            Component.literal(arenaLabel + ": Battle already in progress! Wait until the match is over!")
+                                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                            true
+                    );
+                    return false;
+                }
                 boolean playerAlreadyActive = activeInStadium.stream()
                         .anyMatch(b -> player.getUUID().equals(b.getOwnerUuid()));
                 if (playerAlreadyActive) {
@@ -140,7 +151,6 @@ public class BeybladeItem extends Item {
                     return false;
                 }
                 if (activeInStadium.size() >= maxPlayers) {
-                    String arenaLabel = (stadium != null && stadium.isBrawlArena()) ? "6-Player Brawl Stadium" : "PVP Stadium";
                     player.displayClientMessage(
                             Component.literal(arenaLabel + ": Match in progress (" + maxPlayers + "/" + maxPlayers + " Beyblades)!").withStyle(ChatFormatting.RED),
                             true
@@ -227,6 +237,9 @@ public class BeybladeItem extends Item {
             boolean isBrawl = stadium != null && stadium.isBrawlArena();
             int totalNow = activeInStadium.size() + 1;
             int maxPlayers = stadium != null ? stadium.getMaxPlayers() : 2;
+            if (level.getBlockEntity(stadiumPos) instanceof BeystadiumBlockEntity stBe) {
+                stBe.onBeybladeEntered(level, stadium, totalNow);
+            }
             if (isBrawl) {
                 if (activeInStadium.isEmpty()) {
                     entity.announceNearby(Component.literal(
