@@ -1,11 +1,13 @@
 package com.beybladeburst.mod.item;
 
+import com.beybladeburst.mod.network.PlayerLaunchFxPayload;
 import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -21,6 +23,7 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -296,8 +299,18 @@ public class LauncherItem extends Item {
         boolean launched = beyHolder.get().launchFromLoadedLauncher(level, player, effectivePower, grade, loadedMode);
         if (launched && !level.isClientSide) {
             setLoadedBeybladeId(stack, null);
+            player.swing(InteractionHand.MAIN_HAND, true);
+            float zipPitch = grade == LaunchGrade.PERFECT ? 1.85f : (grade == LaunchGrade.STRONG ? 1.60f : 1.35f);
+            level.playSound(null, player.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 0.72f, zipPitch);
             if (swordClang) {
                 level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.85f);
+            }
+            if (player instanceof ServerPlayer sp) {
+                BeybladeCatalog.BeybladeSpec spec = beyHolder.get().getSpec();
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                        sp,
+                        new PlayerLaunchFxPayload(sp.getId(), spec.primaryTrailRgb(), spec.secondaryTrailRgb(), (byte) grade.ordinal())
+                );
             }
             // Apply cooldown on server only (auto-synced to client) so failed launches never lock the client launcher
             player.getCooldowns().addCooldown(this, cooldownTicks);
@@ -320,7 +333,9 @@ public class LauncherItem extends Item {
             return;
         }
         BeybladeCatalog.BeybladeSpec spec = beyItem.getSpec();
-        if (spec.leftSpin() && !dualSpin) {
+        boolean requiresLeftSpin = spec.leftSpin()
+                || (BeybladeCatalog.isDualSpinBalance(spec.id()) && BeybladeItem.getBalanceMode(offhand) == BeybladeCatalog.BalanceMode.STAMINA);
+        if (requiresLeftSpin && !dualSpin) {
             return;
         }
         snapBeybladeOntoLauncher(level, player, stack, offhand, spec);
@@ -393,7 +408,9 @@ public class LauncherItem extends Item {
         ItemStack otherHand = hand == InteractionHand.MAIN_HAND ? player.getOffhandItem() : player.getMainHandItem();
         if (hand == InteractionHand.MAIN_HAND && otherHand.getItem() instanceof BeybladeItem beyItem) {
             BeybladeCatalog.BeybladeSpec spec = beyItem.getSpec();
-            if (spec.leftSpin() && !dualSpin) {
+            boolean requiresLeftSpin = spec.leftSpin()
+                    || (BeybladeCatalog.isDualSpinBalance(spec.id()) && BeybladeItem.getBalanceMode(otherHand) == BeybladeCatalog.BalanceMode.STAMINA);
+            if (requiresLeftSpin && !dualSpin) {
                 if (!level.isClientSide) {
                     player.displayClientMessage(
                             Component.literal("Use a Dual-Spin LR Launcher or Xcalibur Sword Launcher for Left-Spin Beyblades!")

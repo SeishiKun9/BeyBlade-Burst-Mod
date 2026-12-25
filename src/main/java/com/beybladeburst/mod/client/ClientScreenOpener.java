@@ -11,5 +11,9 @@ public final class ClientScreenOpener {
         Minecraft.getInstance().setScreen(new RefereeMatchScreen(stadiumPos, brawlArena, currentPurePvp));
     }
 
+    public static void onPlayerLaunchFx(int entityId, int primaryRgb, int secondaryRgb, byte gradeOrdinal) {
+        PlayerLaunchAnimator.triggerLaunch(entityId, primaryRgb, secondaryRgb, gradeOrdinal);
+    }
+
     private ClientScreenOpener() {}
 }

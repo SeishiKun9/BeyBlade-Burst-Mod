@@ -9,7 +9,6 @@ import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.beybladeburst.mod.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -29,7 +28,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -635,10 +633,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         showMoveCallout("👑 CENTER STOLEN!! " + ownerName + " took Center Stage! (+Resonance)", 0xFFFFD844, 42);
     }
 
-    private static Vector3f rgbToVec(int rgb) {
-        return new Vector3f(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f);
-    }
-
     /**
      * Server-authoritative execution of Blader Battle Commands & unique anime per-Beyblade Skills.
      */
@@ -706,8 +700,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
         }
 
         float curSta = this.entityData.get(DATA_STAMINA);
-        DustParticleOptions auraPrimary = new DustParticleOptions(rgbToVec(spec.primaryTrailRgb()), 1.55f);
-        DustParticleOptions auraSecondary = new DustParticleOptions(rgbToVec(spec.secondaryTrailRgb()), 1.35f);
 
         if (cmd == BeybladeCommandPayload.CMD_ATTACK) {
             BeybladeCatalog.BeybladeSkill skill = spec.type().hasAttackSkills() ? spec.getAttackSkill(skillIndex) : null;
@@ -776,12 +768,6 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 showMoveCallout(prefix + skill.name().toUpperCase() + "!!", awakened || skillIndex == 2 ? 0xFFFFD844 : spec.primaryTrailRgb(), 34);
             }
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(auraPrimary, this.getX(), this.getY() + 0.18, this.getZ(), awakened ? 28 : 18, 0.24, 0.10, 0.24, 0.05);
-                sl.sendParticles(auraSecondary, this.getX(), this.getY() + 0.22, this.getZ(), awakened ? 20 : 12, 0.20, 0.12, 0.20, 0.06);
-                if (awakened) {
-                    sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 0.22, this.getZ(), 16, 0.32, 0.12, 0.32, 0.10);
-                }
-                sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 0.18, this.getZ(), 10, 0.16, 0.08, 0.16, 0.14);
                 float pitch = skillIndex == 2 ? 1.85f : (skillIndex == 1 ? 1.60f : 1.40f);
                 sl.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.95f, pitch);
                 if (style == BeybladeCatalog.SkillStyle.REBOOT_SURGE) {
@@ -845,12 +831,8 @@ public class BeybladeEntity extends Entity implements GeoEntity {
                 showMoveCallout(prefix + skill.name().toUpperCase() + "!!", awakenedDef || skillIndex == 2 ? 0xFFFFD844 : 0xFF66EEFF, 34);
             }
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(auraPrimary, this.getX(), this.getY() + 0.18, this.getZ(), 16, 0.28, 0.08, 0.28, 0.03);
-                sl.sendParticles(auraSecondary, this.getX(), this.getY() + 0.22, this.getZ(), 10, 0.24, 0.06, 0.24, 0.02);
-                sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 0.22, this.getZ(), 12, 0.26, 0.05, 0.26, 0.02);
                 sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.95f, skillIndex == 2 ? 1.55f : 1.30f);
                 if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.ARMOR_BURST) {
-                    sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.22, this.getZ(), 18, 0.34, 0.08, 0.34, 0.06);
                     sl.playSound(null, this.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.7f, 1.45f);
                 } else if (skill != null && skill.style() == BeybladeCatalog.SkillStyle.SUCTION_ANCHOR) {
                     sl.playSound(null, this.blockPosition(), SoundEvents.PISTON_CONTRACT, SoundSource.PLAYERS, 0.75f, 1.25f);

@@ -96,10 +96,13 @@ public class BeybladeItem extends Item {
         horiz = horiz.lengthSqr() < 1e-4 ? new Vec3(0.0, 0.0, 1.0) : horiz.normalize();
         Vec3 aimPoint = player.position().add(horiz.scale(2.1)).add(0.0, 0.6, 0.0);
 
-        // Search near the player's aim point first, then near the player's feet
+        // Search near the player's aim point first, then closer ahead, then right under the player (helps on 11x11 Brawl rims!)
         BlockPos stadiumPos = BeystadiumBlock.findStadiumCenter(level, aimPoint);
         if (stadiumPos == null) {
             stadiumPos = BeystadiumBlock.findStadiumCenter(level, player.position().add(horiz.scale(1.1)));
+        }
+        if (stadiumPos == null) {
+            stadiumPos = BeystadiumBlock.findStadiumCenter(level, player.position());
         }
 
         BeystadiumBlock.StadiumMode mode = null;
@@ -210,9 +213,8 @@ public class BeybladeItem extends Item {
 
         float pitch = grade == LauncherItem.LaunchGrade.PERFECT ? 1.65f : (grade == LauncherItem.LaunchGrade.WEAK ? 0.85f : 1.25f);
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.75f, pitch);
-        if (grade == LauncherItem.LaunchGrade.PERFECT && level instanceof ServerLevel sl) {
-            sl.sendParticles(ParticleTypes.CRIT, spawnPos.x, spawnPos.y, spawnPos.z, 14, 0.25, 0.12, 0.25, 0.16);
-            sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.65f, 1.55f);
+        if (grade == LauncherItem.LaunchGrade.PERFECT) {
+            level.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.65f, 1.55f);
         }
 
         player.displayClientMessage(

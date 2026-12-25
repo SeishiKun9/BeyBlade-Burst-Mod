@@ -4,6 +4,7 @@ import com.beybladeburst.mod.entity.BladerNpcEntity;
 import com.beybladeburst.mod.entity.RefereeNpcEntity;
 import com.beybladeburst.mod.network.BeybladeCommandPayload;
 import com.beybladeburst.mod.network.LauncherWorkbenchPayload;
+import com.beybladeburst.mod.network.PlayerLaunchFxPayload;
 import com.beybladeburst.mod.network.RefereeChoicePayload;
 import com.beybladeburst.mod.network.WorkbenchCraftPayload;
 import com.beybladeburst.mod.registry.ModBlockEntities;
@@ -62,6 +63,11 @@ public final class BeybladeBurstMod {
                 RefereeChoicePayload.TYPE,
                 RefereeChoicePayload.STREAM_CODEC,
                 RefereeChoicePayload::handleOnServer
+        );
+        registrar.playToClient(
+                PlayerLaunchFxPayload.TYPE,
+                PlayerLaunchFxPayload.STREAM_CODEC,
+                PlayerLaunchFxPayload::handleOnClient
         );
     }
 }

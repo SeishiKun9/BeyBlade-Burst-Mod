@@ -4,6 +4,7 @@ import com.beybladeburst.mod.BeybladeBurstMod;
 import com.beybladeburst.mod.item.BeybladeItem;
 import com.beybladeburst.mod.item.BeybladePartItem;
 import com.beybladeburst.mod.item.LauncherItem;
+import com.beybladeburst.mod.registry.BeybladeCatalog;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -120,6 +121,7 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
 
         Player localPlayer = Minecraft.getInstance().player;
         int chargeTicks = (firstPerson || thirdPersonStance) ? LauncherItem.getActiveChargeTicks(localPlayer, stack) : 0;
+        PlayerLaunchAnimator.LaunchAnimState localRelease = firstPerson ? PlayerLaunchAnimator.getLaunchState(localPlayer) : null;
 
         poseStack.pushPose();
         if (thirdPersonStance) {
@@ -138,10 +140,19 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             // Smooth anime ripcord/string pull-back recoil + golden PERFECT sweet-spot power tremor!
             float pull = Math.min(1.0f, chargeTicks / 36.0f);
             float jitter = (chargeTicks >= 33 && chargeTicks <= 41)
-                    ? (float) Math.sin(chargeTicks * 2.8) * 0.012f
+                    ? (float) Math.sin(chargeTicks * 2.8) * 0.015f
                     : 0.0f;
-            poseStack.translate(jitter, -0.02f * pull, 0.14f * pull);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-5.0f * pull));
+            poseStack.translate(jitter, -0.025f * pull, 0.16f * pull);
+            poseStack.mulPose(Axis.XP.rotationDegrees(-6.5f * pull));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(4.0f * pull));
+        } else if (firstPerson && localRelease != null) {
+            // Snappy 1st-person "LET IT RIP!" forward launch thrust & ripcord whip recoil kick!
+            float t = Math.min(1.0f, localRelease.age / (float) PlayerLaunchAnimator.RELEASE_DURATION_TICKS);
+            float kick = t < 0.28f ? (t / 0.28f) : (1.0f - (t - 0.28f) / 0.72f);
+            float ease = kick * kick;
+            poseStack.translate(0.05f * ease, 0.04f * ease, -0.22f * ease);
+            poseStack.mulPose(Axis.XP.rotationDegrees(14.0f * ease));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(-10.0f * ease));
         }
 
         BakedModel launcherModel = UNWRAPPED_LAUNCHER_MODELS.get(stack.getItem());
@@ -157,19 +168,60 @@ public final class LauncherItemRenderer extends BlockEntityWithoutLevelRenderer 
             );
         }
 
-        if (loadedId != null) {
-            float prongX = 8.0f / 16.0f;
-            float prongY = (sword ? -1.4f : -2.5f) / 16.0f;
-            float prongZ = (sword ? 7.0f : 7.2f) / 16.0f;
+        float prongX = 8.0f / 16.0f;
+        float prongY = (sword ? -1.4f : -2.5f) / 16.0f;
+        float prongZ = (sword ? 7.0f : 7.2f) / 16.0f;
 
+        if (loadedId != null) {
             poseStack.pushPose();
             poseStack.translate(prongX, prongY, prongZ);
             if (chargeTicks > 0) {
-                // Subtle rev-up rotation on the prongs as the Blader pulls the string!
-                poseStack.mulPose(Axis.YP.rotationDegrees(chargeTicks * 18.0f));
+                // Accelerating rev-up rotation on the prongs as the Blader pulls the string!
+                poseStack.mulPose(Axis.YP.rotationDegrees(chargeTicks * 24.0f));
             }
             poseStack.scale(0.86f, 0.86f, 0.86f);
             renderGeoBeyblade(loadedId, poseStack, buffer, packedLight, packedOverlay, null);
+            poseStack.popPose();
+
+            // 1st-person 3D glowing charge halo & crackling sparks right on the launcher prongs!
+            if (firstPerson && chargeTicks > 0) {
+                BeybladeCatalog.BeybladeSpec spec = BeybladeCatalog.getOrDefault(loadedId);
+                boolean perfect = chargeTicks >= 33 && chargeTicks <= 41;
+                boolean strong = chargeTicks >= 25;
+                float time = localPlayer != null ? localPlayer.tickCount : chargeTicks;
+                poseStack.pushPose();
+                poseStack.translate(prongX, prongY + 0.08f, prongZ);
+                poseStack.scale(0.55f, 0.55f, 0.55f);
+                PlayerLaunchAnimator.renderProngChargeEffects(
+                        poseStack.last().pose(),
+                        buffer.getBuffer(RenderType.lightning()),
+                        time,
+                        Math.min(1.0f, chargeTicks / 36.0f),
+                        strong,
+                        perfect,
+                        perfect ? 0xFFE844 : spec.primaryTrailRgb(),
+                        perfect ? 0xFFFFFF : spec.secondaryTrailRgb()
+                );
+                poseStack.popPose();
+            }
+        } else if (firstPerson && localRelease != null) {
+            // 1st-person 3D explosive launch spark rays & shockwave bursting off the empty prongs on "LET IT RIP!!"
+            float t = Math.min(1.0f, localRelease.age / (float) PlayerLaunchAnimator.RELEASE_DURATION_TICKS);
+            boolean perfect = localRelease.gradeOrdinal == LauncherItem.LaunchGrade.PERFECT.ordinal();
+            boolean strong = perfect || localRelease.gradeOrdinal == LauncherItem.LaunchGrade.STRONG.ordinal();
+            float time = localPlayer != null ? localPlayer.tickCount : localRelease.age;
+            poseStack.pushPose();
+            poseStack.translate(prongX, prongY + 0.04f, prongZ);
+            poseStack.scale(0.62f, 0.62f, 0.62f);
+            PlayerLaunchAnimator.renderReleaseSparks3D(
+                    poseStack.last().pose(),
+                    buffer.getBuffer(RenderType.lightning()),
+                    t, time,
+                    0.0f, -1.0f, 1.0f, 0.0f,
+                    perfect, strong,
+                    localRelease.primaryRgb,
+                    localRelease.secondaryRgb
+            );
             poseStack.popPose();
         }
         poseStack.popPose();
