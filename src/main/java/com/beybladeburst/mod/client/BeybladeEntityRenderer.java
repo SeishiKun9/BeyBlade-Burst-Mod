@@ -353,25 +353,29 @@ public class BeybladeEntityRenderer extends GeoEntityRenderer<BeybladeEntity> {
             float r1, float g1, float b1,
             float r2, float g2, float b2
     ) {
-        VertexConsumer ribVc = bufferSource.getBuffer(BeyVfxRenderTypes.ENERGY_RIBBON);
-        VertexConsumer ringVc = bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
-
         if (style == BeybladeCatalog.SkillStyle.DRAGON_SPIRAL) {
-            renderTexturedHelixRibbons(mat, ribVc, time, spinDir, 0.48f, 1.48f, 0.16f, r1, g1, b1, r2, g2, b2, 0.88f);
+            renderTexturedHelixRibbons(mat, bufferSource.getBuffer(BeyVfxRenderTypes.ENERGY_RIBBON),
+                    time, spinDir, 0.48f, 1.48f, 0.16f, r1, g1, b1, r2, g2, b2, 0.88f);
             renderScrollingPillarCylinder(mat, bufferSource.getBuffer(BeyVfxRenderTypes.AURA_PILLAR),
                     time, spinDir, 0.30f, 0.56f, 1.35f, r1, g1, b1, 0.52f);
         } else if (style == BeybladeCatalog.SkillStyle.SABER_CHARGE || style == BeybladeCatalog.SkillStyle.SCYTHE_REAP) {
+            VertexConsumer ringVc = bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
             renderTiltedShockwaveDisc(mat, ringVc, 0.24f, 1.05f, 15.0f, time * 0.65f * spinDir, r1, g1, b1, 0.85f);
             renderTiltedShockwaveDisc(mat, ringVc, 0.26f, 0.82f, -15.0f, -time * 0.75f * spinDir, 1.0f, 0.95f, 0.85f, 0.68f);
         } else if (style == BeybladeCatalog.SkillStyle.FLASH_WHIP || style == BeybladeCatalog.SkillStyle.METEOR_ORBIT) {
-            renderTexturedLightningArcs(mat, ribVc, time * 1.4f, 5, 0.68f, 0.24f, r2, g2, b2, 0.92f);
-            renderTiltedShockwaveDisc(mat, ringVc, 0.22f, 0.82f, -12.0f, time * 0.8f * spinDir, r1, g1, b1, 0.72f);
+            renderTexturedLightningArcs(mat, bufferSource.getBuffer(BeyVfxRenderTypes.ENERGY_RIBBON),
+                    time * 1.4f, 5, 0.68f, 0.24f, r2, g2, b2, 0.92f);
+            renderTiltedShockwaveDisc(mat, bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING),
+                    0.22f, 0.82f, -12.0f, time * 0.8f * spinDir, r1, g1, b1, 0.72f);
         } else if (style == BeybladeCatalog.SkillStyle.SPIN_STEAL) {
             float cycle = (time * 0.13f) % 1.0f;
             float rOuter = 1.18f - easeOutQuart(cycle) * 0.82f;
-            renderShockwaveDisc(mat, ringVc, 0.20f, rOuter, time * 0.4f * spinDir, 0.38f, 1.0f, 0.68f, (1.0f - cycle) * 0.88f);
-            renderTexturedHelixRibbons(mat, ribVc, -time, spinDir, 0.54f, 0.92f, 0.12f, 0.35f, 1.0f, 0.65f, r2, g2, b2, 0.68f);
+            renderShockwaveDisc(mat, bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING),
+                    0.20f, rOuter, time * 0.4f * spinDir, 0.38f, 1.0f, 0.68f, (1.0f - cycle) * 0.88f);
+            renderTexturedHelixRibbons(mat, bufferSource.getBuffer(BeyVfxRenderTypes.ENERGY_RIBBON),
+                    -time, spinDir, 0.54f, 0.92f, 0.12f, 0.35f, 1.0f, 0.65f, r2, g2, b2, 0.68f);
         } else {
+            VertexConsumer ringVc = bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
             renderTiltedShockwaveDisc(mat, ringVc, 0.22f, 0.92f, 16.0f, time * 0.7f * spinDir,
                     awakened ? 1.0f : r1, awakened ? 0.88f : g1, awakened ? 0.24f : b1, 0.82f);
             renderShockwaveDisc(mat, ringVc, 0.14f, 0.76f, -time * 0.55f, r2, g2, b2, 0.62f);
@@ -532,36 +536,39 @@ public class BeybladeEntityRenderer extends GeoEntityRenderer<BeybladeEntity> {
             return;
         }
 
-        VertexConsumer ringVc = bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
-        VertexConsumer flashVc = bufferSource.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH);
-
         if (vfxType == BeybladeEntity.VFX_LAUNCH && age < 13.0f) {
             float t = age / 13.0f;
             float ease = easeOutQuart(t);
             float fade = 1.0f - t;
+            VertexConsumer ringVc = bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
             renderShockwaveDisc(mat, ringVc, 0.12f, 0.30f + ease * 1.25f, time * 0.3f, r1, g1, b1, fade * 0.88f);
             renderShockwaveDisc(mat, ringVc, 0.16f, 0.22f + ease * 0.90f, -time * 0.3f, 1.0f, 0.98f, 0.88f, fade * 0.72f);
             if (age < 6.0f) {
-                renderBillboardFlash(poseStack, flashVc, camRot, 0.22f, 0.95f * (1.0f - age / 6.0f), age * 0.2f, r2, g2, b2, 1.0f - age / 6.0f);
+                renderBillboardFlash(poseStack, bufferSource.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH),
+                        camRot, 0.22f, 0.95f * (1.0f - age / 6.0f), age * 0.2f, r2, g2, b2, 1.0f - age / 6.0f);
             }
         } else if (vfxType == BeybladeEntity.VFX_CLASH && age < 10.0f) {
             float t = age / 10.0f;
             float ease = easeOutQuart(t);
             float fade = 1.0f - t;
-            renderShockwaveDisc(mat, ringVc, 0.22f, 0.24f + ease * 1.12f, time * 0.4f, 1.0f, 0.92f, 0.55f, fade * 0.88f);
+            renderShockwaveDisc(mat, bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING),
+                    0.22f, 0.24f + ease * 1.12f, time * 0.4f, 1.0f, 0.92f, 0.55f, fade * 0.88f);
             if (age < 5.0f) {
                 float ft = age / 5.0f;
-                renderBillboardFlash(poseStack, flashVc, camRot, 0.26f, 0.65f + easeOutQuart(ft) * 0.75f, age * 0.3f, 1.0f, 0.96f, 0.72f, (1.0f - ft) * 0.95f);
+                renderBillboardFlash(poseStack, bufferSource.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH),
+                        camRot, 0.26f, 0.65f + easeOutQuart(ft) * 0.75f, age * 0.3f, 1.0f, 0.96f, 0.72f, (1.0f - ft) * 0.95f);
             }
         } else if (vfxType == BeybladeEntity.VFX_MEGA_CLASH && age < 14.0f) {
             float t = age / 14.0f;
             float ease = easeOutQuart(t);
             float fade = 1.0f - t;
+            VertexConsumer ringVc = bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
             renderShockwaveDisc(mat, ringVc, 0.24f, 0.28f + ease * 1.85f, time * 0.3f, r1, g1, b1, fade * 0.96f);
             renderTiltedShockwaveDisc(mat, ringVc, 0.26f, 0.24f + ease * 1.48f, 28.0f, time * 0.4f, 1.0f, 0.92f, 0.38f, fade * 0.90f);
             if (age < 7.0f) {
                 float ft = age / 7.0f;
                 float ff = (1.0f - ft) * (1.0f - ft);
+                VertexConsumer flashVc = bufferSource.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH);
                 renderBillboardFlash(poseStack, flashVc, camRot, 0.28f, 0.95f + easeOutQuart(ft) * 1.35f, age * 0.25f, r1, g1, b1, ff);
                 renderBillboardFlash(poseStack, flashVc, camRot, 0.28f, 0.65f + easeOutQuart(ft) * 0.85f, -age * 0.35f, 1.0f, 1.0f, 1.0f, ff);
             }
@@ -569,24 +576,29 @@ public class BeybladeEntityRenderer extends GeoEntityRenderer<BeybladeEntity> {
             float t = age / 12.0f;
             float ease = easeOutQuart(t);
             float fade = 1.0f - t;
-            renderTiltedShockwaveDisc(mat, ringVc, 0.24f, 0.26f + ease * 1.45f, 42.0f, time * 0.5f, 1.0f, 0.62f, 0.16f, fade * 0.92f);
+            renderTiltedShockwaveDisc(mat, bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING),
+                    0.24f, 0.26f + ease * 1.45f, 42.0f, time * 0.5f, 1.0f, 0.62f, 0.16f, fade * 0.92f);
             if (age < 6.0f) {
                 float ft = age / 6.0f;
-                renderBillboardFlash(poseStack, flashVc, camRot, 0.26f, 0.80f + easeOutQuart(ft) * 0.90f, age * 0.35f, 1.0f, 0.85f, 0.30f, 1.0f - ft);
+                renderBillboardFlash(poseStack, bufferSource.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH),
+                        camRot, 0.26f, 0.80f + easeOutQuart(ft) * 0.90f, age * 0.35f, 1.0f, 0.85f, 0.30f, 1.0f - ft);
             }
         } else if (vfxType == BeybladeEntity.VFX_SPIN_STEAL && age < 12.0f) {
             float t = age / 12.0f;
             float rad = 1.25f - easeOutQuart(t) * 0.95f;
-            renderShockwaveDisc(mat, ringVc, 0.22f, rad, time * 0.5f, 0.35f, 1.0f, 0.68f, (1.0f - t) * 0.92f);
+            renderShockwaveDisc(mat, bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING),
+                    0.22f, rad, time * 0.5f, 0.35f, 1.0f, 0.68f, (1.0f - t) * 0.92f);
         } else if (vfxType == BeybladeEntity.VFX_TIE && age < 16.0f) {
             float t = age / 16.0f;
             float ease = easeOutQuart(t);
             float fade = 1.0f - t;
+            VertexConsumer ringVc = bufferSource.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
             renderShockwaveDisc(mat, ringVc, 0.26f, 0.32f + ease * 2.15f, time * 0.25f, 1.0f, 0.92f, 0.35f, fade * 0.96f);
             renderTiltedShockwaveDisc(mat, ringVc, 0.30f, 0.28f + ease * 1.75f, 38.0f, time * 0.3f, 1.0f, 1.0f, 0.88f, fade * 0.88f);
             if (age < 8.0f) {
                 float ft = age / 8.0f;
-                renderBillboardFlash(poseStack, flashVc, camRot, 0.32f, 1.10f + easeOutQuart(ft) * 1.45f, age * 0.2f, 1.0f, 0.95f, 0.55f, 1.0f - ft);
+                renderBillboardFlash(poseStack, bufferSource.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH),
+                        camRot, 0.32f, 1.10f + easeOutQuart(ft) * 1.45f, age * 0.2f, 1.0f, 0.95f, 0.55f, 1.0f - ft);
             }
         }
     }
