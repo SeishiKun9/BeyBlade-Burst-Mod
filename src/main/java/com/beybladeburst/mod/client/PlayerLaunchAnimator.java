@@ -9,6 +9,7 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -25,11 +26,11 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * Anime Player Launching Animation & Textured Additive 3D Launch Sparks!
+ * Anime Player Launching Posture & World-Space Ballistic Launch Sparks!
  *   - While charging (Hold Shift + Right-Click): progressive forward Blader crouch + torso wind-up twist
- *     + feathered spinning 3D charge halo, crackling plasma sparks & PERFECT white-gold billboard flare.
- *   - On Release ("LET IT RIP!!"): 14-tick explosive forward whip follow-through pose + camera-facing lens starflash
- *     + scrolling plasma ripcord slash + 8..16 feathered 3D spark streaks + easeOutQuart shockwave ring!
+ *     + crisp cel-shaded contracting charge ring & sharp PERFECT starflash on the launcher prongs.
+ *   - On Release ("LET IT RIP!!"): 14-tick explosive forward whip follow-through pose + real world-space
+ *     ballistic metallic sparks & jagged anime launch flash spawned via BeyWorldVfxManager!
  */
 @EventBusSubscriber(modid = BeybladeBurstMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class PlayerLaunchAnimator {
@@ -53,6 +54,23 @@ public final class PlayerLaunchAnimator {
 
     public static void triggerLaunch(int entityId, int primaryRgb, int secondaryRgb, byte gradeOrdinal) {
         ACTIVE_LAUNCHES.put(entityId, new LaunchAnimState(primaryRgb, secondaryRgb, gradeOrdinal));
+        // Spawn real world-space ballistic 3D launch sparks right at the player's launcher prongs!
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) {
+            Entity ent = mc.level.getEntity(entityId);
+            if (ent instanceof Player player) {
+                float radYaw = (player.yBodyRot + 90.0f) * ((float) Math.PI / 180.0f);
+                double fx = Math.cos(radYaw);
+                double fz = Math.sin(radYaw);
+                double rx = -fz;
+                double rz = fx;
+                double hx = player.getX() + fx * 0.78 + rx * 0.24;
+                double hy = player.getY() + (player.isCrouching() ? 1.02 : 1.18);
+                double hz = player.getZ() + fz * 0.78 + rz * 0.24;
+                boolean perfect = gradeOrdinal == LauncherItem.LaunchGrade.PERFECT.ordinal();
+                BeyWorldVfxManager.spawnLaunchBlast(hx, hy, hz, fx, fz, primaryRgb, secondaryRgb, perfect);
+            }
+        }
     }
 
     public static LaunchAnimState getLaunchState(LivingEntity entity) {
@@ -133,9 +151,7 @@ public final class PlayerLaunchAnimator {
         ItemStack main = player.getMainHandItem();
         boolean holdingLauncher = main.getItem() instanceof LauncherItem;
         int chargeTicks = holdingLauncher ? LauncherItem.getActiveChargeTicks(player, main) : 0;
-        LaunchAnimState release = getLaunchState(player);
-
-        if (chargeTicks <= 0 && release == null) {
+        if (chargeTicks <= 0) {
             return;
         }
 
@@ -155,181 +171,80 @@ public final class PlayerLaunchAnimator {
         float handY = player.isCrouching() ? 1.02f : 1.18f;
         float handZ = fz * 0.78f + rz * 0.24f;
 
-        MultiBufferSource buf = event.getMultiBufferSource();
-        Quaternionf camRot = mc.getEntityRenderDispatcher().cameraOrientation();
-        float time = player.tickCount + pt;
+        String loadedId = LauncherItem.getLoadedBeybladeId(main);
+        BeybladeCatalog.BeybladeSpec spec = loadedId != null ? BeybladeCatalog.getOrDefault(loadedId) : BeybladeCatalog.ALL.getFirst();
+        boolean perfect = chargeTicks >= 33 && chargeTicks <= 41;
+        boolean strong = chargeTicks >= 25;
+        int rgb1 = perfect ? 0xFFE030 : spec.primaryTrailRgb();
+        int rgb2 = perfect ? 0xFFFFFF : spec.secondaryTrailRgb();
+        float pull = Mth.clamp((chargeTicks + pt) / 36.0f, 0.1f, 1.0f);
 
         ps.pushPose();
         ps.translate(handX, handY, handZ);
-
-        if (chargeTicks > 0) {
-            String loadedId = LauncherItem.getLoadedBeybladeId(main);
-            BeybladeCatalog.BeybladeSpec spec = loadedId != null ? BeybladeCatalog.getOrDefault(loadedId) : BeybladeCatalog.ALL.getFirst();
-            boolean perfect = chargeTicks >= 33 && chargeTicks <= 41;
-            boolean strong = chargeTicks >= 25;
-            int rgb1 = perfect ? 0xFFE844 : spec.primaryTrailRgb();
-            int rgb2 = perfect ? 0xFFFFFF : spec.secondaryTrailRgb();
-            float pull = Mth.clamp((chargeTicks + pt) / 36.0f, 0.1f, 1.0f);
-            renderProngChargeEffects(ps, buf, camRot, time, pull, strong, perfect, rgb1, rgb2);
-        } else if (release != null) {
-            float t = Mth.clamp((release.age + pt) / (float) RELEASE_DURATION_TICKS, 0.0f, 1.0f);
-            boolean perfect = release.gradeOrdinal == LauncherItem.LaunchGrade.PERFECT.ordinal();
-            boolean strong = perfect || release.gradeOrdinal == LauncherItem.LaunchGrade.STRONG.ordinal();
-            renderReleaseSparks3D(ps, buf, camRot, t, time, fx, fz, rx, rz, perfect, strong, release.primaryRgb, release.secondaryRgb);
-        }
-
+        renderProngChargeEffects(ps, event.getMultiBufferSource(), mc.getEntityRenderDispatcher().cameraOrientation(),
+                player.tickCount + pt, pull, strong, perfect, rgb1, rgb2);
         ps.popPose();
     }
 
     /**
-     * Shared textured additive 3D charge halo + crackling sparks + PERFECT billboard lens starflash!
+     * Crisp cel-shaded contracting charge ring + sharp PERFECT starflash (used in both 1st & 3rd person!).
      */
     public static void renderProngChargeEffects(
-            PoseStack ps,
-            MultiBufferSource buf,
-            Quaternionf camRot,
-            float time,
-            float pull,
-            boolean strong,
-            boolean perfect,
-            int primaryRgb,
-            int secondaryRgb
+            PoseStack ps, MultiBufferSource buf, Quaternionf camRot,
+            float time, float pull, boolean strong, boolean perfect,
+            int primaryRgb, int secondaryRgb
     ) {
         Matrix4f mat = ps.last().pose();
         float r1 = ((primaryRgb >> 16) & 0xFF) / 255.0f;
         float g1 = ((primaryRgb >> 8) & 0xFF) / 255.0f;
         float b1 = (primaryRgb & 0xFF) / 255.0f;
-        float r2 = ((secondaryRgb >> 16) & 0xFF) / 255.0f;
-        float g2 = ((secondaryRgb >> 8) & 0xFF) / 255.0f;
-        float b2 = (secondaryRgb & 0xFF) / 255.0f;
 
-        float ringRad = (0.58f - 0.22f * pull) + (perfect ? 0.06f * Mth.sin(time * 2.2f) : 0.0f);
-        float alpha = 0.42f + 0.50f * pull;
-        emitShockwaveDisc(mat, buf.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING), 0.0f, ringRad, time * 0.8f, r1, g1, b1, alpha);
+        float ringRad = (0.50f - 0.18f * pull) + (perfect ? 0.05f * Mth.sin(time * 2.4f) : 0.0f);
+        emitCelRing(mat, buf.getBuffer(BeyVfxRenderTypes.RING_CEL), 0.0f, ringRad, time * 0.65f, r1, g1, b1, 0.55f + 0.35f * pull);
 
         if (camRot != null && (strong || perfect)) {
-            float flashSize = perfect ? (0.52f + 0.14f * Mth.sin(time * 2.6f)) : 0.28f;
-            emitBillboardFlash(ps, buf.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH), camRot,
-                    flashSize, time * 0.4f, r1, g1, b1, perfect ? 0.92f : 0.55f);
+            float sz = perfect ? (0.42f + 0.10f * Mth.sin(time * 2.6f)) : 0.24f;
+            emitBillboard(ps, buf.getBuffer(BeyVfxRenderTypes.STARFLASH_CEL), camRot, sz, time * 0.35f, r1, g1, b1, perfect ? 0.95f : 0.65f);
             if (perfect) {
-                emitBillboardFlash(ps, buf.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH), camRot,
-                        flashSize * 0.65f, -time * 0.55f, 1.0f, 1.0f, 1.0f, 0.95f);
+                emitBillboard(ps, buf.getBuffer(BeyVfxRenderTypes.STARFLASH_ADD), camRot, sz * 0.60f, -time * 0.5f, 1.0f, 1.0f, 0.92f, 0.95f);
             }
-        }
-
-        VertexConsumer ribVc = buf.getBuffer(BeyVfxRenderTypes.ENERGY_RIBBON);
-        int sparks = perfect ? 10 : (strong ? 6 : 3);
-        int seed = (int) (time * 1.2f);
-        for (int i = 0; i < sparks; i++) {
-            float ang = seed * 1.91f + i * ((float) Math.PI * 2.0f / sparks);
-            float elev = Mth.sin(seed * 2.3f + i * 1.4f) * 0.25f;
-            float len = (perfect ? 0.48f : 0.30f) * (0.65f + 0.35f * Mth.sin(time * 1.7f + i));
-            float cx = Mth.cos(ang);
-            float cz = Mth.sin(ang);
-            float px = -cz * 0.045f;
-            float pz = cx * 0.045f;
-            float rIn = 0.08f;
-            emitTexQuad(mat, ribVc,
-                    cx * rIn - px, elev * 0.3f, cz * rIn - pz, 0.0f, 0.0f, r2, g2, b2, alpha,
-                    cx * rIn + px, elev * 0.3f, cz * rIn + pz, 0.0f, 1.0f, r2, g2, b2, alpha,
-                    cx * (rIn + len) + px * 0.2f, elev, cz * (rIn + len) + pz * 0.2f, 1.0f, 1.0f, r1, g1, b1, 0.0f,
-                    cx * (rIn + len) - px * 0.2f, elev, cz * (rIn + len) - pz * 0.2f, 1.0f, 0.0f, r1, g1, b1, 0.0f);
         }
     }
 
     /**
-     * Shared textured explosive release sparks, easeOutQuart shockwave rings, ripcord plasma slash & starflash!
+     * Crisp 1st-person release flash right off the prongs (world-space ballistic sparks handle the flying streaks!).
      */
     public static void renderReleaseSparks3D(
-            PoseStack ps,
-            MultiBufferSource buf,
-            Quaternionf camRot,
-            float t,
-            float time,
-            float fx, float fz,
-            float rx, float rz,
-            boolean perfect,
-            boolean strong,
-            int primaryRgb,
-            int secondaryRgb
+            PoseStack ps, MultiBufferSource buf, Quaternionf camRot,
+            float t, float time, float fx, float fz, float rx, float rz,
+            boolean perfect, boolean strong, int primaryRgb, int secondaryRgb
     ) {
-        float fade = (1.0f - t) * (1.0f - t);
-        if (fade <= 0.02f) {
+        if (t >= 0.65f) {
             return;
         }
-        float inv = 1.0f - t;
+        float nt = t / 0.65f;
+        float inv = 1.0f - nt;
         float ease = 1.0f - inv * inv * inv * inv;
+        float alpha = 1.0f - nt;
 
-        Matrix4f mat = ps.last().pose();
         float r1 = perfect ? 1.0f : ((primaryRgb >> 16) & 0xFF) / 255.0f;
-        float g1 = perfect ? 0.86f : ((primaryRgb >> 8) & 0xFF) / 255.0f;
-        float b1 = perfect ? 0.24f : (primaryRgb & 0xFF) / 255.0f;
-        float r2 = ((secondaryRgb >> 16) & 0xFF) / 255.0f;
-        float g2 = ((secondaryRgb >> 8) & 0xFF) / 255.0f;
-        float b2 = (secondaryRgb & 0xFF) / 255.0f;
+        float g1 = perfect ? 0.84f : ((primaryRgb >> 8) & 0xFF) / 255.0f;
+        float b1 = perfect ? 0.20f : (primaryRgb & 0xFF) / 255.0f;
 
-        // 1. Feathered easeOutQuart 3D launch shockwave ring(s)!
-        VertexConsumer ringVc = buf.getBuffer(BeyVfxRenderTypes.SHOCKWAVE_RING);
-        float ringR = 0.20f + ease * (perfect ? 1.35f : 0.90f);
-        emitShockwaveDisc(mat, ringVc, -0.10f * ease, ringR, time * 0.5f, r1, g1, b1, fade * 0.95f);
-        if (perfect) {
-            emitShockwaveDisc(mat, ringVc, -0.18f * ease, ringR * 0.74f, -time * 0.6f, 1.0f, 1.0f, 0.88f, fade * 0.90f);
-        }
+        emitCelRing(ps.last().pose(), buf.getBuffer(BeyVfxRenderTypes.RING_CEL),
+                -0.06f * ease, 0.18f + ease * (perfect ? 0.85f : 0.58f), time * 0.45f, r1, g1, b1, alpha * 0.92f);
 
-        // 2. Blinding anime camera-facing billboard starflash on release frame 0..6!
-        if (camRot != null && t < 0.45f) {
-            float ft = t / 0.45f;
-            float ff = (1.0f - ft) * (1.0f - ft);
-            VertexConsumer flashVc = buf.getBuffer(BeyVfxRenderTypes.IMPACT_STARFLASH);
-            float sz = (perfect ? 1.25f : 0.78f) * (0.55f + 0.65f * ease);
-            emitBillboardFlash(ps, flashVc, camRot, sz, time * 0.35f, r1, g1, b1, ff);
-            emitBillboardFlash(ps, flashVc, camRot, sz * 0.62f, -time * 0.45f, 1.0f, 1.0f, 1.0f, ff);
-        }
-
-        // 3. Textured scrolling plasma Ripcord Energy Slash Beam!
-        VertexConsumer ribVc = buf.getBuffer(BeyVfxRenderTypes.ENERGY_RIBBON);
-        float slashLen = (perfect ? 1.45f : 0.96f) * ease;
-        float slashW = (perfect ? 0.16f : 0.10f) * fade;
-        float uOff = -time * 0.35f;
-        emitTexQuad(mat, ribVc,
-                -rx * slashLen, 0.04f - slashW * 0.5f, -rz * slashLen, uOff, 0.0f, r1, g1, b1, 0.0f,
-                rx * slashLen * 0.35f, -0.02f - slashW * 0.5f, rz * slashLen * 0.35f, uOff + 1.5f, 0.0f, 1.0f, 1.0f, 1.0f, fade,
-                rx * slashLen * 0.35f, -0.02f + slashW * 0.5f, rz * slashLen * 0.35f, uOff + 1.5f, 1.0f, r2, g2, b2, fade,
-                -rx * slashLen, 0.04f + slashW * 0.5f, -rz * slashLen, uOff, 1.0f, r1, g1, b1, 0.0f);
-
-        // 4. Flying textured tapered 3D launch spark streaks!
-        int sparkCount = perfect ? 16 : (strong ? 12 : 8);
-        for (int i = 0; i < sparkCount; i++) {
-            float ang = i * ((float) Math.PI * 2.0f / sparkCount) + 0.35f;
-            float spread = 0.55f + (i % 3) * 0.25f;
-            float dx = Mth.cos(ang) * spread + fx * 0.55f;
-            float dz = Mth.sin(ang) * spread + fz * 0.55f;
-            float dy = -0.35f - (i % 4) * 0.14f;
-            float dist0 = ease * (perfect ? 1.25f : 0.88f);
-            float streak = (perfect ? 0.44f : 0.30f) * (1.0f - t * 0.45f);
-            float dist1 = dist0 + streak;
-
-            float sx = -dz * 0.042f;
-            float sz = dx * 0.042f;
-            float cr = (i & 1) == 0 ? 1.0f : r1;
-            float cg = (i & 1) == 0 ? 0.96f : g1;
-            float cb = (i & 1) == 0 ? 0.65f : b1;
-
-            emitTexQuad(mat, ribVc,
-                    dx * dist0 - sx, dy * dist0, dz * dist0 - sz, 0.0f, 0.0f, cr, cg, cb, fade,
-                    dx * dist0 + sx, dy * dist0, dz * dist0 + sz, 0.0f, 1.0f, cr, cg, cb, fade,
-                    dx * dist1 + sx * 0.2f, dy * dist1, dz * dist1 + sz * 0.2f, 1.0f, 1.0f, r2, g2, b2, 0.0f,
-                    dx * dist1 - sx * 0.2f, dy * dist1, dz * dist1 - sz * 0.2f, 1.0f, 0.0f, r2, g2, b2, 0.0f);
+        if (camRot != null && nt < 0.55f) {
+            float ft = nt / 0.55f;
+            float sz = (perfect ? 0.85f : 0.55f) * (0.55f + 0.50f * (1.0f - ft));
+            emitBillboard(ps, buf.getBuffer(BeyVfxRenderTypes.STARFLASH_CEL), camRot, sz, time * 0.35f, r1, g1, b1, 1.0f - ft);
+            emitBillboard(ps, buf.getBuffer(BeyVfxRenderTypes.STARFLASH_ADD), camRot, sz * 0.55f, -time * 0.45f, 1.0f, 1.0f, 0.95f, 1.0f - ft);
         }
     }
 
-    private static void emitBillboardFlash(
-            PoseStack ps,
-            VertexConsumer vc,
-            Quaternionf camRot,
-            float halfSize,
-            float rollRad,
-            float r, float g, float b, float alpha
+    private static void emitBillboard(
+            PoseStack ps, VertexConsumer vc, Quaternionf camRot,
+            float halfSize, float rollRad, float r, float g, float b, float alpha
     ) {
         ps.pushPose();
         ps.mulPose(camRot);
@@ -343,12 +258,9 @@ public final class PlayerLaunchAnimator {
         ps.popPose();
     }
 
-    private static void emitShockwaveDisc(
-            Matrix4f mat,
-            VertexConsumer vc,
-            float y,
-            float radius,
-            float rotRad,
+    private static void emitCelRing(
+            Matrix4f mat, VertexConsumer vc,
+            float y, float radius, float rotRad,
             float r, float g, float b, float alpha
     ) {
         float c = Mth.cos(rotRad) * radius;
@@ -361,8 +273,7 @@ public final class PlayerLaunchAnimator {
     }
 
     private static void emitTexQuad(
-            Matrix4f mat,
-            VertexConsumer vc,
+            Matrix4f mat, VertexConsumer vc,
             float x0, float y0, float z0, float u0, float v0, float r0, float g0, float b0, float a0,
             float x1, float y1, float z1, float u1, float v1, float r1, float g1, float b1, float a1,
             float x2, float y2, float z2, float u2, float v2, float r2, float g2, float b2, float a2,

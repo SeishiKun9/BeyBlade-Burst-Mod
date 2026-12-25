@@ -168,8 +168,10 @@ public class BeybladeEntity extends Entity implements GeoEntity {
     private final Vec3[] clientTrail = new Vec3[TRAIL_CAPACITY];
     private int clientTrailCount = 0;
     private int clientLastVfxId = 0;
+    private int clientSpawnedVfxId = 0;
     private int clientVfxAge = 999;
     private int clientBurstAge = 0;
+    private int clientLastSkillCmd = 0;
     private float clientLeanX = 0.0f;
     private float clientLeanZ = 0.0f;
 
@@ -598,6 +600,31 @@ public class BeybladeEntity extends Entity implements GeoEntity {
 
     public int getClientVfxAge() {
         return clientVfxAge;
+    }
+
+    /**
+     * Returns true once per new synced VFX event ID so BeybladeEntityRenderer spawns
+     * real world-space sparks/bursts at the exact impact coordinates without client imports in entity code.
+     */
+    public boolean consumePendingClientVfx() {
+        int curId = this.entityData.get(DATA_VFX_EVENT_ID);
+        if (curId != this.clientSpawnedVfxId && curId > 0) {
+            this.clientSpawnedVfxId = curId;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean consumePendingSkillSlash() {
+        int curCmd = getActiveCommand();
+        if (curCmd == BeybladeCommandPayload.CMD_ATTACK && this.clientLastSkillCmd != curCmd) {
+            this.clientLastSkillCmd = curCmd;
+            return true;
+        }
+        if (curCmd != BeybladeCommandPayload.CMD_ATTACK) {
+            this.clientLastSkillCmd = curCmd;
+        }
+        return false;
     }
 
     public int getClientBurstAge() {

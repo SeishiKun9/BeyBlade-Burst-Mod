@@ -1,8 +1,13 @@
 """
-Generates seamless, alpha-feathered, white-hot-core anime VFX textures for the
-custom additive-textured 3D VFX renderer (BeyVfxRenderTypes / BeybladeEntityRenderer / PlayerLaunchAnimator).
+Generates crisp, hard-edged, cel-shaded pixel-anime VFX textures for Minecraft 1.21.1
+(rendered with blur=false nearest-neighbor filtering — zero blurry airbrush blobs!).
 
-Zero external dependencies (pure Python + zlib/struct PNG encoder).
+Textures:
+  - energy_ribbon.png    (64x32): hard-edged cel-shaded anime motion smear with stepped core & speed notches
+  - shockwave_ring.png   (64x64): crisp jagged anime kinetic shock-ring with sharp rim & cutout streaks
+  - impact_starflash.png (64x64): razor-sharp asymmetric 8-point Studio-OLM-style anime clash starburst
+  - hex_barrier.png      (64x64): crisp 1-2px honeycomb forcefield grid with fully transparent cell centers
+  - aura_pillar.png      (64x64): sharp cel-shaded upward anime spirit flame tongues & kinetic streaks
 """
 from __future__ import annotations
 
@@ -21,7 +26,7 @@ def clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
 def encode_rgba_png(width: int, height: int, pixels: list[tuple[int, int, int, int]]) -> bytes:
     raw = bytearray()
     for y in range(height):
-        raw.append(0)  # filter type None
+        raw.append(0)
         row_start = y * width
         for x in range(width):
             r, g, b, a = pixels[row_start + x]
@@ -40,36 +45,42 @@ def encode_rgba_png(width: int, height: int, pixels: list[tuple[int, int, int, i
     )
 
 
-def make_energy_ribbon(w: int = 128, h: int = 64) -> bytes:
-    """Horizontally seamless scrolling plasma/speed-streak ribbon with white-hot core & feathered edges."""
+def make_energy_ribbon(w: int = 64, h: int = 32) -> bytes:
+    """Crisp hard-edged cel-shaded anime smear ribbon with stepped core & sharp speed-line cutouts."""
     px: list[tuple[int, int, int, int]] = []
     tau = math.tau
     for y in range(h):
         v = (y + 0.5) / h
-        dy = abs(v - 0.5) * 2.0  # 0 at center, 1 at edges
-        # Soft Gaussian outer bloom + razor-bright core
-        outer = math.exp(-dy * dy * 4.2) * clamp(1.0 - dy * dy)
-        core = math.exp(-dy * dy * 28.0)
+        dy = abs(v - 0.5) * 2.0  # 0 at center, 1 at edge
         for x in range(w):
             u = x / w
-            # Multi-harmonic horizontally seamless anime energy streaks
-            w1 = 0.5 + 0.5 * math.sin(u * tau * 2.0 + math.sin(v * tau * 2.0) * 0.7)
-            w2 = 0.5 + 0.5 * math.sin(u * tau * 5.0 - dy * 3.2)
-            w3 = 0.5 + 0.5 * math.sin(u * tau * 9.0 + dy * 5.5)
-            streak = 0.42 + 0.34 * w1 + 0.16 * w2 + 0.08 * w3
-            # Fine speed-line filaments
-            filament = math.exp(-((dy - 0.34 - 0.07 * math.sin(u * tau * 3.0)) ** 2) * 90.0) * (0.45 + 0.55 * w2)
+            # Crisp wavy anime ribbon silhouette (hard stepped edge, NOT Gaussian blur!)
+            edge_wave = 0.72 + 0.14 * math.sin(u * tau * 2.0) + 0.08 * math.cos(u * tau * 5.0)
+            # Sharp diagonal anime speed-notches carved into the outer edges
+            notch = ((x + int(dy * 10)) % 16) < 3 and dy > 0.48
+            if dy > edge_wave or notch:
+                px.append((0, 0, 0, 0))
+                continue
 
-            intensity = clamp(core * 1.15 + outer * streak * 0.85 + filament * 0.65)
-            alpha = clamp(core * 1.0 + outer * streak * 0.92 + filament * 0.75)
-            val = int(round(intensity * 255))
-            a = int(round(alpha * 255))
-            px.append((val, val, val, a))
+            # Stepped 3-tone cel-shaded bands:
+            #   1) Razor-sharp white-hot core stripe (with broken kinetic dashes)
+            #   2) Bright mid-energy band
+            #   3) Deep rich outer anime ink/body rim
+            dash_core = ((x + 3) % 16) < 12
+            if dy < 0.18 and dash_core:
+                px.append((255, 255, 255, 255))
+            elif dy < 0.44:
+                px.append((235, 235, 235, 235))
+            elif dy < edge_wave - 0.10:
+                px.append((195, 195, 195, 210))
+            else:
+                # Sharp darker cel-shaded silhouette edge so it pops clearly against bright stadiums!
+                px.append((135, 135, 135, 230))
     return encode_rgba_png(w, h, px)
 
 
-def make_shockwave_ring(size: int = 128) -> bytes:
-    """Radial expanding anime shockwave ring with crisp leading edge & feathered trailing plasma."""
+def make_shockwave_ring(size: int = 64) -> bytes:
+    """Crisp cel-shaded jagged anime kinetic shock-ring (hard edges, clear interior)."""
     px: list[tuple[int, int, int, int]] = []
     for y in range(size):
         ny = ((y + 0.5) / size) * 2.0 - 1.0
@@ -77,107 +88,127 @@ def make_shockwave_ring(size: int = 128) -> bytes:
             nx = ((x + 0.5) / size) * 2.0 - 1.0
             r = math.hypot(nx, ny)
             ang = math.atan2(ny, nx)
-            # Subtle 12-lobe anime kinetic wave ripple along the shock rim
-            ripple = 0.025 * math.sin(ang * 12.0) + 0.015 * math.cos(ang * 20.0)
-            rr = r + ripple
-            # Sharp bright leading edge near r=0.80, soft trailing fade inward
-            lead = math.exp(-((rr - 0.80) ** 2) * 145.0)
-            trail = math.exp(-((rr - 0.62) ** 2) * 18.0) * (1.0 if rr < 0.84 else 0.0) * 0.58
-            outer_halo = math.exp(-((rr - 0.84) ** 2) * 55.0) * 0.35
-            radial_streaks = 0.78 + 0.22 * math.sin(ang * 24.0 + rr * 14.0)
-            edge_clip = clamp((1.0 - r) * 8.0)
+            # Sharp irregular anime kinetic spikes around outer rim (12 jagged bursts)
+            spike = 0.065 * abs(math.sin(ang * 6.0)) + 0.035 * math.cos(ang * 14.0)
+            outer_r = 0.88 + spike
+            inner_r = 0.68 + spike * 0.45
 
-            intensity = clamp((lead * 1.15 + trail * radial_streaks + outer_halo) * edge_clip)
-            alpha = clamp((lead + trail * radial_streaks + outer_halo) * edge_clip)
-            val = int(round(intensity * 255))
-            px.append((val, val, val, int(round(alpha * 255))))
+            # Crisp broken inner speed-ring arc for anime kinetic punch
+            inner_arc = (0.48 <= r <= 0.55) and (math.sin(ang * 4.0 + 0.5) > 0.15)
+            if inner_arc:
+                px.append((255, 255, 255, 210))
+            elif inner_r <= r <= outer_r and r <= 0.96:
+                t = (r - inner_r) / max(0.01, outer_r - inner_r)
+                if t >= 0.62:
+                    # Razor-bright leading edge
+                    px.append((255, 255, 255, 255))
+                elif t >= 0.25:
+                    # Saturated main shock band
+                    px.append((215, 215, 215, 225))
+                else:
+                    # Sharp trailing dark-accent edge
+                    px.append((155, 155, 155, 185))
+            else:
+                px.append((0, 0, 0, 0))
     return encode_rgba_png(size, size, px)
 
 
-def make_impact_starflash(size: int = 128) -> bytes:
-    """Camera-facing billboard anime impact flash: white-hot core + bloom halo + 8-point lens star."""
+def make_impact_starflash(size: int = 64) -> bytes:
+    """Razor-sharp Studio-OLM-style anime clash starburst polygon (NO blurry radial smog!)."""
     px: list[tuple[int, int, int, int]] = []
+    # 8 asymmetric anime spikes: (angle_rad, tip_length, half_width)
+    spikes = [
+        (0.0, 0.96, 0.13),
+        (math.pi, 0.96, 0.13),
+        (math.pi * 0.5, 0.90, 0.12),
+        (-math.pi * 0.5, 0.90, 0.12),
+        (math.pi * 0.24, 0.68, 0.095),
+        (-math.pi * 0.76, 0.68, 0.095),
+        (math.pi * 0.74, 0.58, 0.085),
+        (-math.pi * 0.26, 0.58, 0.085),
+    ]
     for y in range(size):
         ny = ((y + 0.5) / size) * 2.0 - 1.0
         for x in range(size):
             nx = ((x + 0.5) / size) * 2.0 - 1.0
             r = math.hypot(nx, ny)
-            edge_clip = clamp((1.0 - r) * 5.0)
+            in_outer = r <= 0.24
+            in_core = r <= 0.14
+            for ang, length, hw in spikes:
+                ca, sa = math.cos(ang), math.sin(ang)
+                along = nx * ca + ny * sa
+                perp = abs(-nx * sa + ny * ca)
+                if 0.0 <= along <= length:
+                    # Crisp tapered diamond needle width!
+                    w_at = hw * (1.0 - along / length)
+                    if perp <= w_at:
+                        in_outer = True
+                    if perp <= w_at * 0.52 and along <= length * 0.78:
+                        in_core = True
 
-            # White-hot center + smooth radial bloom halo
-            core = math.exp(-r * r * 24.0)
-            halo = math.exp(-r * r * 4.5) * 0.58
-
-            # Razor-sharp primary 4-point anime cross flare
-            ax = abs(nx)
-            ay = abs(ny)
-            cross_h = math.exp(-ay * ay * 420.0) * math.exp(-ax * 2.4)
-            cross_v = math.exp(-ax * ax * 420.0) * math.exp(-ay * 2.4)
-
-            # Secondary 45-degree diagonal star spikes
-            d1 = abs(nx + ny) * 0.70710678
-            d2 = abs(nx - ny) * 0.70710678
-            diag1 = math.exp(-d1 * d1 * 560.0) * math.exp(-d2 * 3.6) * 0.72
-            diag2 = math.exp(-d2 * d2 * 560.0) * math.exp(-d1 * 3.6) * 0.72
-
-            val_f = clamp((core * 1.2 + halo + cross_h + cross_v + diag1 + diag2) * edge_clip)
-            val = int(round(val_f * 255))
-            px.append((val, val, val, val))
+            if in_core:
+                px.append((255, 255, 255, 255))
+            elif in_outer:
+                px.append((220, 220, 220, 240))
+            else:
+                px.append((0, 0, 0, 0))
     return encode_rgba_png(size, size, px)
 
 
-def make_hex_barrier(size: int = 128) -> bytes:
-    """Seamlessly tileable glowing hexagonal anime Defense Forcefield grid."""
+def make_hex_barrier(size: int = 64) -> bytes:
+    """Crisp pixel-sharp hexagonal forcefield grid with 90% transparent open interiors."""
     px: list[tuple[int, int, int, int]] = []
-    # Tileable hex grid scale: 4 hexes across X, 4*sqrt(3)/2 ≈ 4 across Y (exact seamless periodicity!)
     cols = 4.0
     rows = 4.0
     for y in range(size):
         v = y / size
         for x in range(size):
             u = x / size
-            # Compute distance to nearest hex border using 3-axis periodic cosine honeycomb!
-            # Exact seamless hex pattern on [0, 1]^2:
             gx = u * cols * math.tau
             gy = v * rows * math.tau
             h1 = math.cos(gx)
             h2 = math.cos(0.5 * gx + gy)
             h3 = math.cos(-0.5 * gx + gy)
-            # Hex cell interior peaks where all 3 are high; cell edges sit along the sharp valleys
-            hex_val = (h1 + h2 + h3) / 3.0  # [-0.5 .. 1.0]
-            # Sharp glowing hexagonal grid lines around hex_val ≈ -0.18..0.05
+            hex_val = (h1 + h2 + h3) / 3.0
             edge_dist = abs(hex_val + 0.08)
-            grid_line = math.exp(-(edge_dist ** 2) * 160.0)
-            node_glow = clamp((-hex_val - 0.15) * 2.4) ** 2
-            scanline = 0.08 + 0.07 * math.sin(v * math.tau * 8.0)
 
-            alpha = clamp(grid_line * 0.92 + node_glow * 0.45 + scanline)
-            bright = clamp(0.45 + grid_line * 0.55 + node_glow * 0.45)
-            val = int(round(bright * 255))
-            px.append((val, val, val, int(round(alpha * 255))))
+            # Crisp 1-2px bright hex lines + glowing vertices; cell centers stay clean & transparent!
+            if hex_val < -0.30:
+                px.append((255, 255, 255, 255))
+            elif edge_dist < 0.075:
+                px.append((235, 235, 235, 235))
+            elif edge_dist < 0.12:
+                px.append((175, 175, 175, 110))
+            else:
+                px.append((0, 0, 0, 0))
     return encode_rgba_png(size, size, px)
 
 
-def make_aura_pillar(size: int = 128) -> bytes:
-    """Seamlessly tileable rising anime Spirit Aura flames & vertical energy streams."""
+def make_aura_pillar(size: int = 64) -> bytes:
+    """Crisp stepped cel-shaded upward-licking anime spirit flames (seamlessly tileable)."""
     px: list[tuple[int, int, int, int]] = []
     tau = math.tau
     for y in range(size):
         v = y / size
         for x in range(size):
             u = x / size
-            # Smooth wavy flame/energy columns seamless in both U and V with zero aliasing
-            wobble = 0.05 * math.sin(v * tau * 2.0 + u * tau * 2.0) + 0.025 * math.cos(v * tau * 3.0 - u * tau * 2.0)
-            uu = u + wobble
-            s1 = (0.5 + 0.5 * math.sin(uu * tau * 2.0)) ** 1.8
-            s2 = (0.5 + 0.5 * math.sin(uu * tau * 4.0 + v * tau * 2.0)) ** 2.2
-            s3 = (0.5 + 0.5 * math.cos(uu * tau * 6.0 - v * tau * 2.0)) ** 2.6
-            pulse = 0.74 + 0.26 * math.sin(v * tau * 2.0 + uu * tau * 2.0)
+            # 3 sharp sinuous flame tongues rising seamlessly along V
+            wobble = 0.055 * math.sin(v * tau * 2.0 + u * tau * 2.0)
+            uu = (u + wobble) % 1.0
+            # Distance to nearest of 3 flame centers (0.16, 0.50, 0.83)
+            flame_dist = min(abs(uu - c) for c in (0.167, 0.500, 0.833))
+            width = 0.075 + 0.035 * math.sin(v * tau * 2.0 + uu * tau * 3.0)
+            # Crisp flame cutout gaps along V
+            gap = math.sin(v * tau * 2.0 + int(uu * 3.0) * 2.1) < -0.78
 
-            val_f = clamp((s1 * 0.62 + s2 * 0.50 + s3 * 0.38) * pulse + 0.14)
-            alpha = clamp((s1 * 0.60 + s2 * 0.48 + s3 * 0.36) * pulse)
-            val = int(round(val_f * 255))
-            px.append((val, val, val, int(round(alpha * 255))))
+            if not gap and flame_dist < width * 0.42:
+                px.append((255, 255, 255, 245))
+            elif not gap and flame_dist < width:
+                px.append((210, 210, 210, 210))
+            elif not gap and flame_dist < width * 1.22:
+                px.append((145, 145, 145, 175))
+            else:
+                px.append((0, 0, 0, 0))
     return encode_rgba_png(size, size, px)
 
 
@@ -192,7 +223,7 @@ def main() -> None:
     }
     for name, data in files.items():
         (OUT_DIR / name).write_bytes(data)
-    print(f"Generated {len(files)} seamless anime VFX textures in {OUT_DIR}")
+    print(f"Generated {len(files)} crisp cel-shaded pixel-anime VFX textures in {OUT_DIR}")
 
 
 if __name__ == "__main__":

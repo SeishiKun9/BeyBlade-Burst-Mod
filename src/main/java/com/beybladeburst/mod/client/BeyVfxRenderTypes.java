@@ -9,9 +9,11 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Custom additive-blended, bilinearly-filtered, self-illuminated (fullbright) textured RenderTypes
- * for anime-grade Beyblade VFX: scrolling energy ribbons, feathered shockwaves, camera-facing starflashes,
- * hexagonal shield forcefields, and rising Resonance spirit pillars.
+ * Crisp, pixel-sharp (blur=false) cel-shaded anime VFX RenderTypes:
+ *   - *_CEL uses TRANSLUCENT_TRANSPARENCY (SRC_ALPHA, 1-SRC_ALPHA) so Beyblade colors stay rich, deep,
+ *     and razor-sharp instead of washing out into blurry white additive fog.
+ *   - *_ADD uses LIGHTNING_TRANSPARENCY (SRC_ALPHA, ONE) ONLY for surgical white-hot impact star cores
+ *     and ballistic metal spark needles.
  */
 public final class BeyVfxRenderTypes extends RenderType {
     public static final ResourceLocation TEX_ENERGY_RIBBON =
@@ -25,11 +27,16 @@ public final class BeyVfxRenderTypes extends RenderType {
     public static final ResourceLocation TEX_AURA_PILLAR =
             ResourceLocation.fromNamespaceAndPath(BeybladeBurstMod.MOD_ID, "textures/vfx/aura_pillar.png");
 
-    public static final RenderType ENERGY_RIBBON = createAdditiveVfx("bey_vfx_energy_ribbon", TEX_ENERGY_RIBBON);
-    public static final RenderType SHOCKWAVE_RING = createAdditiveVfx("bey_vfx_shockwave_ring", TEX_SHOCKWAVE_RING);
-    public static final RenderType IMPACT_STARFLASH = createAdditiveVfx("bey_vfx_impact_starflash", TEX_IMPACT_STARFLASH);
-    public static final RenderType HEX_BARRIER = createAdditiveVfx("bey_vfx_hex_barrier", TEX_HEX_BARRIER);
-    public static final RenderType AURA_PILLAR = createAdditiveVfx("bey_vfx_aura_pillar", TEX_AURA_PILLAR);
+    // Crisp cel-shaded alpha-blended types (rich saturated anime color, zero white-wash!)
+    public static final RenderType RIBBON_CEL = createVfx("bey_vfx_ribbon_cel", TEX_ENERGY_RIBBON, false);
+    public static final RenderType RING_CEL = createVfx("bey_vfx_ring_cel", TEX_SHOCKWAVE_RING, false);
+    public static final RenderType STARFLASH_CEL = createVfx("bey_vfx_starflash_cel", TEX_IMPACT_STARFLASH, false);
+    public static final RenderType HEX_CEL = createVfx("bey_vfx_hex_cel", TEX_HEX_BARRIER, false);
+    public static final RenderType AURA_CEL = createVfx("bey_vfx_aura_cel", TEX_AURA_PILLAR, false);
+
+    // Surgical additive highlight types (sharp white-hot clash flashes & metal sparks!)
+    public static final RenderType STARFLASH_ADD = createVfx("bey_vfx_starflash_add", TEX_IMPACT_STARFLASH, true);
+    public static final RenderType SPARK_ADD = createVfx("bey_vfx_spark_add", TEX_ENERGY_RIBBON, true);
 
     private BeyVfxRenderTypes(
             String name,
@@ -44,14 +51,14 @@ public final class BeyVfxRenderTypes extends RenderType {
         super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
     }
 
-    private static RenderType createAdditiveVfx(String name, ResourceLocation texture) {
+    private static RenderType createVfx(String name, ResourceLocation texture, boolean additive) {
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionTexColorShader))
-                .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
-                .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                .setTransparencyState(additive ? LIGHTNING_TRANSPARENCY : TRANSLUCENT_TRANSPARENCY)
                 .setCullState(NO_CULL)
                 .setWriteMaskState(COLOR_WRITE)
-                .setOutputState(TRANSLUCENT_TARGET)
+                .setOutputState(MAIN_TARGET)
                 .createCompositeState(false);
         return RenderType.create(
                 name,
